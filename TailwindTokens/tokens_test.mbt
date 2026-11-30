@@ -1,0 +1,153 @@
+///|
+test "font slots 0..22 round-trip" {
+  let mut slot = 0
+  while slot <= 22 {
+    match @TailwindTokens.font_slot_info(slot) {
+      None => fail("missing face for \{slot}")
+      Some(face) => {
+        let px = face.px.to_int()
+        match @TailwindTokens.font_slot_for_weight(px, face.weight, face.mono) {
+          None => fail("no slot for \{px}px weight \{face.weight}")
+          Some(got) => assert_eq(got, slot)
+        }
+      }
+    }
+    slot = slot + 1
+  }
+}
+
+///|
+test "font slot table matches expected slots" {
+  assert_eq(
+    @TailwindTokens.font_slot_for(16, false, false),
+    Some(@TailwindTokens.DEFAULT_FONT_SLOT),
+  )
+  assert_eq(@TailwindTokens.font_slot_for(14, false, false), Some(1))
+  assert_eq(@TailwindTokens.font_slot_for(12, true, false), Some(7))
+  assert_eq(@TailwindTokens.font_slot_for(16, true, false), Some(9))
+  assert_eq(@TailwindTokens.font_slot_for(20, true, false), Some(11))
+  assert_eq(@TailwindTokens.font_slot_for(54, false, false), Some(14))
+  assert_eq(@TailwindTokens.font_slot_for(12, false, true), Some(16))
+  assert_eq(@TailwindTokens.font_slot_for_weight(14, 500, false), Some(21))
+  assert_eq(@TailwindTokens.font_slot_for_weight(14, 600, false), Some(22))
+  assert_eq(@TailwindTokens.font_slot_for(13, false, false), None)
+  assert_eq(@TailwindTokens.font_slot_info(23), None)
+  assert_eq(
+    @TailwindTokens.font_slot_info(2),
+    Some({ px: 16.0, bold: false, mono: false, weight: 400, }),
+  )
+  assert_eq(
+    @TailwindTokens.font_slot_info(18),
+    Some({ px: 16.0, bold: false, mono: true, weight: 400, }),
+  )
+}
+
+///|
+test "spacing, text scale, and static v4 tables" {
+  assert_eq(@TailwindTokens.spacing_px("0"), Some(0.0))
+  assert_eq(@TailwindTokens.spacing_px("px"), Some(1.0))
+  assert_eq(@TailwindTokens.spacing_px("4"), Some(16.0))
+  assert_eq(@TailwindTokens.spacing_px("96"), Some(384.0))
+  assert_eq(@TailwindTokens.spacing_px("7.5"), None)
+  let defs = @TailwindTokens.spacing_defaults()
+  assert_eq(defs.length(), 35)
+  assert_eq(defs[9], ("4", 16.0))
+  assert_eq(@TailwindTokens.text_size_px("xs"), Some(12.0))
+  assert_eq(@TailwindTokens.text_size_px("3xl"), Some(30.0))
+  assert_eq(@TailwindTokens.text_size_px("5xl"), Some(54.0))
+  assert_eq(@TailwindTokens.text_size_px("9xl"), Some(128.0))
+  assert_eq(@TailwindTokens.text_size_px("huge"), None)
+  assert_eq(@TailwindTokens.text_scale_entry("xs"), Some((12.0, 16.0)))
+  assert_eq(@TailwindTokens.text_scale_entry("5xl"), Some((48.0, 48.0)))
+  assert_eq(@TailwindTokens.breakpoint_px("sm"), Some(640.0))
+  assert_eq(@TailwindTokens.container_px("xl"), Some(576.0))
+  assert_eq(@TailwindTokens.font_weight_value("semibold"), Some(600))
+  assert_eq(@TailwindTokens.leading_multiple("loose"), Some(2.0))
+  assert_eq(@TailwindTokens.tracking_em("tight"), Some(-0.025))
+  assert_eq(@TailwindTokens.blur_px("md"), Some(12.0))
+  assert_eq(@TailwindTokens.aspect_ratio_value("square"), Some(1.0))
+  assert_eq(@TailwindTokens.radius_defaults().length(), 10)
+}
+
+///|
+test "palette v3 vs v4 RGB lookup and RgbaColor CSS parser" {
+  assert_eq(@TailwindTokens.palette_rgb("white"), Some(0xFFFFFFU))
+  assert_eq(@TailwindTokens.palette_rgb("black"), Some(0x000000U))
+  assert_eq(@TailwindTokens.palette_rgb("transparent"), None)
+  assert_eq(@TailwindTokens.palette_rgb("slate-900"), Some(0x0F172AU))
+  assert_eq(@TailwindTokens.palette_rgb("blue-500"), Some(0x3B82F6U))
+  assert_eq(@TailwindTokens.palette_rgb("lime-500"), None)
+  assert_eq(@TailwindTokens.palette_v4_rgb("lime-500"), Some(0x84CC16U))
+  assert_eq(@TailwindTokens.palette_v4_rgb("neutral-900"), Some(0x171717U))
+  assert_eq(@TailwindTokens.palette_v4_rgb("stone-500"), Some(0x78716CU))
+
+  assert_eq(
+    @TailwindTokens.RgbaColor::parse("#f0a"),
+    Some(@TailwindTokens.RgbaColor::rgba(255, 0, 170)),
+  )
+  assert_eq(
+    @TailwindTokens.RgbaColor::parse("#1e293b80"),
+    Some(@TailwindTokens.RgbaColor::rgba(0x1E, 0x29, 0x3B, a=0x80)),
+  )
+  assert_eq(
+    @TailwindTokens.RgbaColor::parse("rgb(37, 99, 235)"),
+    Some(@TailwindTokens.RgbaColor::rgba(37, 99, 235)),
+  )
+  assert_eq(
+    @TailwindTokens.RgbaColor::parse("rgba(255, 0, 0, 0.5)"),
+    Some(@TailwindTokens.RgbaColor::rgba(255, 0, 0, a=128)),
+  )
+  assert_eq(
+    @TailwindTokens.RgbaColor::parse("hsl(0, 100%, 50%)"),
+    Some(@TailwindTokens.RgbaColor::rgba(255, 0, 0)),
+  )
+  assert_eq(@TailwindTokens.RgbaColor::rgba(37, 99, 235).to_hex(), "#2563eb")
+}
+
+///|
+test "neutral effect types and DesignSystemSpec presets and JSON round-trip" {
+  let lin = @TailwindTokens.LinearGradientSpec::new(90.0, [
+    @TailwindTokens.GradientStop::new(0xFF0000FFU, 0.0),
+    @TailwindTokens.GradientStop::new(0x0000FFFFU, 1.0),
+  ])
+  assert_true(lin.to_css().contains("linear-gradient(90deg"))
+  let rad = @TailwindTokens.RadialGradientSpec::new([
+    @TailwindTokens.GradientStop::new(0xFF0000FFU, 0.0),
+    @TailwindTokens.GradientStop::new(0x00000000U, 1.0),
+  ])
+  assert_true(rad.to_css().contains("radial-gradient("))
+
+  let f = @TailwindTokens.FilterSpec::default()
+  assert_true(f.is_empty())
+  f.blur_px = Some(8.0)
+  f.brightness = Some(1.1)
+  assert_eq(f.to_css(), "blur(8px) brightness(1.1)")
+
+  let tr = @TailwindTokens.TransitionSpec::new(duration_ms=200.0, delay_ms=50.0)
+  assert_eq(tr.total_seconds(), 0.25)
+
+  let ds = @TailwindTokens.default_design_system()
+  let sh = @TailwindTokens.shadcn_design_system()
+  let eb = @TailwindTokens.eightbit_design_system()
+  assert_eq(ds.name, "default")
+  assert_eq(sh.name, "shadcn")
+  assert_eq(eb.name, "8bit")
+
+  let json_str = "{\"name\":\"custom-ds\",\"tokens\":{\"spacingUnit\":6,\"cornerCurve\":\"square\",\"light\":{\"accent\":\"#ff3366\"}},\"parts\":{\"card.title\":\"text-2xl\"}}"
+  let parsed = match @TailwindTokens.DesignSystemSpec::from_json_str(json_str) {
+    Some(s) => s
+    None => fail("expected valid DesignSystemSpec JSON")
+  }
+  assert_eq(parsed.name, "custom-ds")
+  assert_eq(parsed.tokens.spacing_unit, 6.0)
+  assert_eq(parsed.tokens.corner_curve, @TailwindTokens.CornerCurve::Square)
+  assert_eq(parsed.resolve_color("accent", dark=false), Some(0xFF3366FFU))
+  let rt = @TailwindTokens.DesignSystemSpec::from_json_str(parsed.to_json_str())
+  assert_true(rt is Some(_))
+  assert_eq(rt.unwrap().name, "custom-ds")
+  assert_eq(rt.unwrap().tokens.spacing_unit, 6.0)
+  assert_eq(parsed.cache_key(), rt.unwrap().cache_key())
+  assert_true(
+    eb.to_css_variables_stylesheet().contains("--corner-curve: square;"),
+  )
+}

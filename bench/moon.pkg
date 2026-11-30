@@ -1,0 +1,11 @@
+import {
+  "opraying/tailwind/Tailwind" @tw,
+  "opraying/tailwind/TailwindMerge" @merge,
+  "moonbitlang/core/env",
+}
+
+options(
+  "is-main": true,
+)
+
+supported_targets = "native+js"

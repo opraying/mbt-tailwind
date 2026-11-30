@@ -1,0 +1,9 @@
+// Tailwind v3/v4 static token tables, neutral value IR types, and multi-dimensional DesignSystemSpec (`native + js`).
+
+import {
+  "opraying/tailwind/TailwindMerge" @merge,
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+}
+
+supported_targets = "native+js"

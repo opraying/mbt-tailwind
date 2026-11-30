@@ -1,0 +1,560 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "opraying/tailwind/TailwindTokens"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub const DEFAULT_FONT_SLOT : Int32 = 2
+
+pub fn aspect_ratio_value(StringView) -> Double?
+
+pub fn blur_px(StringView) -> Double?
+
+pub fn box_shadows_to_css(ArrayView[BoxShadowSpec]) -> String
+
+pub fn breakpoint_px(StringView) -> Double?
+
+pub fn container_px(StringView) -> Double?
+
+pub fn default_design_parts() -> Map[String, String]
+
+pub fn default_design_system() -> DesignSystemSpec
+
+pub fn default_design_tokens() -> DesignTokens
+
+pub fn default_shadows() -> Map[String, Array[BoxShadowSpec]]
+
+pub fn default_text_scale() -> Map[String, TextScaleEntry]
+
+pub fn eightbit_design_system() -> DesignSystemSpec
+
+pub fn font_slot_for(Int32, Bool, Bool) -> Int32?
+
+pub fn font_slot_for_weight(Int32, Int32, Bool) -> Int32?
+
+pub fn font_slot_info(Int32) -> FontFace?
+
+pub fn font_weight_value(StringView) -> Int32?
+
+pub fn leading_multiple(StringView) -> Double?
+
+pub fn normalize_font_family_stack(StringView) -> String
+
+pub fn palette_rgb(StringView) -> UInt32?
+
+pub fn palette_v4_rgb(StringView) -> UInt32?
+
+pub fn parse_box_shadows(StringView) -> Array[BoxShadowSpec]?
+
+pub fn parse_css_color(StringView) -> UInt32?
+
+pub fn radius_defaults() -> Array[(String, Double)]
+
+pub fn rgb_u32(UInt32, a? : Int32) -> UInt32
+
+pub fn rgba_u32(Int32, Int32, Int32, a? : Int32) -> UInt32
+
+pub fn rgba_u32_to_css(UInt32) -> String
+
+pub fn rgba_u32_to_hex(UInt32) -> String
+
+pub fn rgba_u32_with_alpha(UInt32, Double) -> UInt32
+
+pub fn shadcn_design_system() -> DesignSystemSpec
+
+pub fn spacing_defaults() -> Array[(String, Double)]
+
+pub fn spacing_px(StringView) -> Double?
+
+pub fn strip_css_var_prefix(StringView) -> String
+
+pub fn text_scale_entry(StringView) -> (Double, Double)?
+
+pub fn text_scale_v4_defaults() -> Array[(String, Double, Double)]
+
+pub fn text_size_px(StringView) -> Double?
+
+pub fn tracking_em(StringView) -> Double?
+
+pub fn transforms_to_css(ArrayView[TransformOp]) -> String
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum AlignContent {
+  FlexStart
+  Center
+  FlexEnd
+  SpaceBetween
+  SpaceAround
+  SpaceEvenly
+  Stretch
+}
+pub fn AlignContent::name(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AlignItems {
+  FlexStart
+  Center
+  FlexEnd
+  Stretch
+  Baseline
+}
+pub fn AlignItems::name(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AlignSelf {
+  Auto
+  FlexStart
+  Center
+  FlexEnd
+  Stretch
+  Baseline
+}
+pub fn AlignSelf::name(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum BorderLineStyle {
+  Solid
+  Dashed
+  Dotted
+  Double
+  None
+}
+pub fn BorderLineStyle::default() -> Self
+pub fn BorderLineStyle::name(Self) -> String
+pub fn BorderLineStyle::parse(StringView) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BorderSides {
+  mut top_width : Double
+  mut right_width : Double
+  mut bottom_width : Double
+  mut left_width : Double
+  mut top_color : UInt32
+  mut right_color : UInt32
+  mut bottom_color : UInt32
+  mut left_color : UInt32
+  mut style : BorderLineStyle
+}
+pub fn BorderSides::copy(Self) -> Self
+pub fn BorderSides::is_visible(Self) -> Bool
+pub fn BorderSides::none() -> Self
+pub fn BorderSides::uniform(Double, UInt32, style? : BorderLineStyle) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BoxShadowSpec {
+  dx : Double
+  dy : Double
+  blur : Double
+  spread : Double
+  color : UInt32
+  inset : Bool
+}
+pub fn BoxShadowSpec::is_visible(Self) -> Bool
+pub fn BoxShadowSpec::new(dx? : Double, dy? : Double, blur? : Double, spread? : Double, color? : UInt32, inset? : Bool) -> Self
+pub fn BoxShadowSpec::to_css(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CornerCurve {
+  Circular
+  Continuous
+  Bevel
+  Square
+}
+pub fn CornerCurve::name(Self) -> String
+pub fn CornerCurve::parse(StringView) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CornerRadiiSpec {
+  mut tl : Double
+  mut tr : Double
+  mut br : Double
+  mut bl : Double
+  mut curve : CornerCurve
+}
+pub fn CornerRadiiSpec::all(Double, curve? : CornerCurve) -> Self
+pub fn CornerRadiiSpec::copy(Self) -> Self
+pub fn CornerRadiiSpec::from_corners(tl~ : Double, tr~ : Double, br~ : Double, bl~ : Double, curve? : CornerCurve) -> Self
+pub fn CornerRadiiSpec::to_css(Self) -> String
+pub fn CornerRadiiSpec::zero(curve? : CornerCurve) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CssLength {
+  Auto
+  Points(Double)
+  Percent(Double)
+  Screen
+  Svw
+  Svh
+  Lvw
+  Lvh
+  Dvw
+  Dvh
+  MinContent
+  MaxContent
+  FitContent
+}
+pub fn CssLength::parse_keyword(StringView) -> Self?
+pub fn CssLength::to_css(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CursorStyleSpec {
+  Auto
+  Default
+  Pointer
+  Text
+  NotAllowed
+  Grab
+  Grabbing
+  ColResize
+  RowResize
+  Crosshair
+  Move
+  ZoomIn
+  ZoomOut
+  None
+}
+pub fn CursorStyleSpec::name(Self) -> String
+pub fn CursorStyleSpec::parse(StringView) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DesignSystemSpec {
+  name : String
+  tokens : DesignTokens
+  parts : Map[String, String]
+}
+pub fn DesignSystemSpec::cache_key(Self) -> String
+pub fn DesignSystemSpec::extend_spec(Self, name? : StringView, tokens_patch? : DesignTokensPatch, parts_patch? : Map[String, String]) -> Self
+pub fn DesignSystemSpec::from_json(@json.Json, base? : Self) -> Self
+pub fn DesignSystemSpec::from_json_str(StringView, base? : Self) -> Self?
+pub fn DesignSystemSpec::part(Self, StringView) -> String?
+pub fn DesignSystemSpec::part_class(Self, StringView, extra? : StringView) -> String
+pub fn DesignSystemSpec::resolve_color(Self, StringView, dark? : Bool) -> UInt32?
+pub fn DesignSystemSpec::resolve_font(Self, StringView) -> String?
+pub fn DesignSystemSpec::resolve_number(Self, StringView) -> Double?
+pub fn DesignSystemSpec::resolve_shadow(Self, StringView) -> Array[BoxShadowSpec]?
+pub fn DesignSystemSpec::to_css_variables_stylesheet(Self) -> String
+pub fn DesignSystemSpec::to_json(Self) -> @json.Json
+pub fn DesignSystemSpec::to_json_str(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DesignTokens {
+  light : Map[String, UInt32]
+  dark : Map[String, UInt32]
+  spacing_unit : Double
+  numbers : Map[String, Double]
+  radii : Map[String, Double]
+  corner_curve : CornerCurve
+  border_widths : Map[String, Double]
+  fonts : Map[String, String]
+  text_scale : Map[String, TextScaleEntry]
+  shadows : Map[String, Array[BoxShadowSpec]]
+  durations : Map[String, Double]
+  springs : Map[String, (Double, Double, Double)]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DesignTokensPatch {
+  light : Map[String, UInt32]?
+  dark : Map[String, UInt32]?
+  spacing_unit : Double?
+  numbers : Map[String, Double]?
+  radii : Map[String, Double]?
+  corner_curve : CornerCurve?
+  border_widths : Map[String, Double]?
+  fonts : Map[String, String]?
+  text_scale : Map[String, TextScaleEntry]?
+  shadows : Map[String, Array[BoxShadowSpec]]?
+  durations : Map[String, Double]?
+  springs : Map[String, (Double, Double, Double)]?
+}
+pub fn DesignTokensPatch::empty() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Display {
+  Block
+  Inline
+  InlineBlock
+  Flex
+  InlineFlex
+  Grid
+  InlineGrid
+  Contents
+  FlowRoot
+  Table
+  TableRow
+  TableCell
+  NoneDisplay
+}
+pub fn Display::name(Self) -> String
+pub fn Display::parse(StringView) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) enum EllipsizeMode {
+  Tail
+  Clip
+}
+pub fn EllipsizeMode::name(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FilterSpec {
+  mut blur_px : Double?
+  mut brightness : Double?
+  mut contrast : Double?
+  mut grayscale : Double?
+  mut saturate : Double?
+  mut sepia : Double?
+  mut hue_rotate_deg : Double?
+  mut invert : Double?
+}
+pub fn FilterSpec::copy(Self) -> Self
+pub fn FilterSpec::default() -> Self
+pub fn FilterSpec::is_empty(Self) -> Bool
+pub fn FilterSpec::to_css(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FlexDirection {
+  Row
+  RowReverse
+  Column
+  ColumnReverse
+}
+pub fn FlexDirection::name(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FlexWrap {
+  NoWrap
+  Wrap
+  WrapReverse
+}
+pub fn FlexWrap::name(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FontFace {
+  px : Double
+  bold : Bool
+  mono : Bool
+  weight : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GradientKindSpec {
+  Linear(Double)
+  Radial
+  Conic
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GradientSpec {
+  kind : GradientKindSpec
+  stops : Array[GradientStop]
+}
+pub fn GradientSpec::new(GradientKindSpec, ArrayView[GradientStop]) -> Self
+pub fn GradientSpec::to_css(Self) -> String
+pub fn GradientSpec::to_linear(Self) -> LinearGradientSpec?
+pub fn GradientSpec::to_radial(Self) -> RadialGradientSpec?
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GradientStop {
+  color : UInt32
+  position : Double
+}
+pub fn GradientStop::new(UInt32, Double) -> Self
+pub fn GradientStop::to_css(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GridAutoFlowSpec {
+  Row
+  Column
+  RowDense
+  ColumnDense
+}
+pub fn GridAutoFlowSpec::name(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GridTrackSpec {
+  Fr(Double)
+  Px(Double)
+  Percent(Double)
+  Auto
+}
+pub fn GridTrackSpec::to_css(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum JustifyContent {
+  FlexStart
+  Center
+  FlexEnd
+  SpaceBetween
+  SpaceAround
+  SpaceEvenly
+  Stretch
+  Normal
+}
+pub fn JustifyContent::name(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct LinearGradientSpec {
+  angle_deg : Double
+  stops : Array[GradientStop]
+}
+pub fn LinearGradientSpec::new(Double, ArrayView[GradientStop]) -> Self
+pub fn LinearGradientSpec::to_css(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct OutlineSpec {
+  width : Double
+  offset : Double
+  color : UInt32
+  style : BorderLineStyle
+}
+pub fn OutlineSpec::is_visible(Self) -> Bool
+pub fn OutlineSpec::none() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum OverflowMode {
+  Visible
+  Hidden
+  Clip
+  Scroll
+  Auto
+}
+pub fn OverflowMode::clips_content(Self) -> Bool
+pub fn OverflowMode::name(Self) -> String
+pub fn OverflowMode::parse(StringView) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PointerEvents {
+  Auto
+  None_
+}
+pub fn PointerEvents::name(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Position {
+  Static
+  Relative
+  Absolute
+  Fixed
+  Sticky
+}
+pub fn Position::name(Self) -> String
+pub fn Position::parse(StringView) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RadialGradientSpec {
+  stops : Array[GradientStop]
+}
+pub fn RadialGradientSpec::new(ArrayView[GradientStop]) -> Self
+pub fn RadialGradientSpec::to_css(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub struct RgbaColor(UInt32)
+pub fn RgbaColor::a(Self) -> Int32
+pub fn RgbaColor::b(Self) -> Int32
+pub fn RgbaColor::black() -> Self
+pub fn RgbaColor::from_rgb(UInt32, a? : Int32) -> Self
+pub fn RgbaColor::from_u32(UInt32) -> Self
+pub fn RgbaColor::g(Self) -> Int32
+pub fn RgbaColor::parse(StringView) -> Self?
+pub fn RgbaColor::r(Self) -> Int32
+pub fn RgbaColor::rgba(Int32, Int32, Int32, a? : Int32) -> Self
+pub fn RgbaColor::to_css(Self) -> String
+pub fn RgbaColor::to_hex(Self) -> String
+pub fn RgbaColor::to_u32(Self) -> UInt32
+pub fn RgbaColor::transparent() -> Self
+pub fn RgbaColor::white() -> Self
+pub fn RgbaColor::with_alpha(Self, Double) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TextAlign {
+  Start
+  Center
+  End
+  Justify
+}
+pub fn TextAlign::name(Self) -> String
+pub fn TextAlign::parse(StringView) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TextDecoration {
+  None_
+  Underline
+  LineThrough
+  UnderlineLineThrough
+}
+pub fn TextDecoration::line_through() -> Self
+pub fn TextDecoration::name(Self) -> String
+pub fn TextDecoration::none() -> Self
+pub fn TextDecoration::underline() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TextScaleEntry {
+  font_size : Double
+  line_height : Double
+}
+pub fn TextScaleEntry::new(Double, Double) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TextTransform {
+  None_
+  Uppercase
+  Lowercase
+  Capitalize
+}
+pub fn TextTransform::name(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TransformOp {
+  TranslateX(Double)
+  TranslateY(Double)
+  TranslateZ(Double)
+  TranslateXPercent(Double)
+  TranslateYPercent(Double)
+  ScaleX(Double)
+  ScaleY(Double)
+  RotateDeg(Double)
+  SkewX(Double)
+  SkewY(Double)
+  Perspective(Double)
+}
+pub fn TransformOp::to_css(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TransformSpec {
+  ops : Array[TransformOp]
+  mut origin : String?
+}
+pub fn TransformSpec::copy(Self) -> Self
+pub fn TransformSpec::default() -> Self
+pub fn TransformSpec::to_css(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TransitionSpec {
+  duration_ms : Double
+  delay_ms : Double
+  spring : (Double, Double, Double)?
+}
+pub fn TransitionSpec::new(duration_ms? : Double, delay_ms? : Double, spring? : (Double, Double, Double)?) -> Self
+pub fn TransitionSpec::to_css(Self) -> String
+pub fn TransitionSpec::total_seconds(Self) -> Double
+
+#derive(Eq, @debug.Debug)
+pub(all) enum WhiteSpace {
+  Normal
+  Nowrap
+  Pre
+  PreLine
+  PreWrap
+}
+pub fn WhiteSpace::name(Self) -> String
+pub fn WhiteSpace::parse(StringView) -> Self?
+
+// Type aliases
+
+// Traits
