@@ -1,54 +1,24 @@
 /// - **Overlay**: builder-values — Tailwind v4 value, arbitrary-expression, color-alpha, and compound-variant parsers.
 
 ///|
-fn tw_is_ws(c : Char) -> Bool {
-  c == ' ' || c == '\t' || c == '\n' || c == '\r'
-}
-
-///|
 fn tw_split_ws(s : String) -> Array[String] {
   let out : Array[String] = []
-  let mut start = -1
+  let len = s.length()
   let mut i = 0
-  for c in s {
-    if tw_is_ws(c) {
-      if start >= 0 {
-        out.push(s.clamped_view(start~, end=i).to_owned())
-        start = -1
-      }
-    } else if start < 0 {
-      start = i
+  while i < len {
+    while i < len && is_ws_cu(s.unsafe_get(i)) {
+      i = i + 1
     }
-    i = i + 1
-  }
-  if start >= 0 {
-    out.push(s.clamped_view(start~).to_owned())
+    if i >= len {
+      break
+    }
+    let start = i
+    while i < len && !is_ws_cu(s.unsafe_get(i)) {
+      i = i + 1
+    }
+    out.push(s.clamped_view(start~, end=i).to_owned())
   }
   out
-}
-
-///|
-/// Split `token` at `:` outside `[...]` and `(...)`.
-fn split_variants(token : String) -> Array[String] {
-  let parts : Array[String] = []
-  let mut depth = 0
-  let mut start = 0
-  let mut i = 0
-  for c in token {
-    if c == '[' || c == '(' {
-      depth = depth + 1
-    } else if c == ']' || c == ')' {
-      if depth > 0 {
-        depth = depth - 1
-      }
-    } else if c == ':' && depth == 0 {
-      parts.push(token.clamped_view(start~, end=i).to_owned())
-      start = i + 1
-    }
-    i = i + 1
-  }
-  parts.push(token.clamped_view(start~).to_owned())
-  parts
 }
 
 ///|

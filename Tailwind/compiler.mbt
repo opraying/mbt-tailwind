@@ -1,15 +1,136 @@
-/// - **Overlay**: builder-values — Bounded-LRU `TailwindCompiler` and shared `compile_tw_classes` entrypoint.
+/// - **Overlay**: builder-values — O(1) arena doubly-linked LRU `TailwindCompiler` and shared `compile_tw_classes` entrypoint.
 
 ///|
 const DEFAULT_CACHE_MAX : Int32 = 4096
 
 ///|
-/// Bounded-LRU Tailwind v4 compiler parameterized by a `DesignSystemSpec`.
+priv struct ArenaLru {
+  max_entries : Int32
+  index : Map[StringView, Int32]
+  keys : Array[String]
+  vals : Array[CompiledClassList]
+  prev : Array[Int32]
+  next : Array[Int32]
+  mut head : Int32
+  mut tail : Int32
+}
+
+///|
+fn ArenaLru::new(max_entries : Int32) -> ArenaLru {
+  let cap = if max_entries > 0 { max_entries } else { DEFAULT_CACHE_MAX }
+  {
+    max_entries: cap,
+    index: Map([]),
+    keys: [],
+    vals: [],
+    prev: [],
+    next: [],
+    head: -1,
+    tail: -1,
+  }
+}
+
+///|
+fn ArenaLru::clear(self : ArenaLru) -> Unit {
+  self.index.clear()
+  self.keys.clear()
+  self.vals.clear()
+  self.prev.clear()
+  self.next.clear()
+  self.head = -1
+  self.tail = -1
+}
+
+///|
+fn ArenaLru::len(self : ArenaLru) -> Int32 {
+  self.index.length()
+}
+
+///|
+fn ArenaLru::move_to_head(self : ArenaLru, slot : Int32) -> Unit {
+  if self.head == slot {
+    return
+  }
+  let p = self.prev[slot]
+  let n = self.next[slot]
+  if p >= 0 {
+    self.next[p] = n
+  }
+  if n >= 0 {
+    self.prev[n] = p
+  } else {
+    self.tail = p
+  }
+  let old_head = self.head
+  self.prev[slot] = -1
+  self.next[slot] = old_head
+  if old_head >= 0 {
+    self.prev[old_head] = slot
+  }
+  self.head = slot
+  if self.tail < 0 {
+    self.tail = slot
+  }
+}
+
+///|
+fn ArenaLru::get(self : ArenaLru, key : StringView) -> CompiledClassList? {
+  match self.index.get(key) {
+    Some(slot) => {
+      self.move_to_head(slot)
+      Some(self.vals[slot])
+    }
+    None => None
+  }
+}
+
+///|
+fn ArenaLru::put(
+  self : ArenaLru,
+  key_view : StringView,
+  val : CompiledClassList,
+) -> Unit {
+  match self.index.get(key_view) {
+    Some(slot) => {
+      self.vals[slot] = val
+      self.move_to_head(slot)
+      return
+    }
+    None => ()
+  }
+  let key = key_view.to_owned()
+  if self.index.length() >= self.max_entries && self.tail >= 0 {
+    // Evict LRU tail in O(1) and reuse its arena slot directly
+    let victim = self.tail
+    let old_key = self.keys[victim]
+    ignore(self.index.remove(old_key))
+    self.keys[victim] = key
+    self.vals[victim] = val
+    self.index[key] = victim
+    self.move_to_head(victim)
+    return
+  }
+  let slot = self.keys.length()
+  let old_head = self.head
+  self.keys.push(key)
+  self.vals.push(val)
+  self.prev.push(-1)
+  self.next.push(old_head)
+  if old_head >= 0 {
+    self.prev[old_head] = slot
+  }
+  self.head = slot
+  if self.tail < 0 {
+    self.tail = slot
+  }
+  self.index[key] = slot
+}
+
+///|
+/// Bounded-LRU Tailwind v4 compiler with O(1) arena doubly-linked eviction, parameterized by a `DesignSystemSpec`.
 pub struct TailwindCompiler {
   mut design : DesignSystemSpec
-  max_entries : Int32
-  cache : Map[String, CompiledClassList]
-  order : Array[String]
+  priv lru : ArenaLru
   mut hit_count : Int64
   mut miss_count : Int64
 }
@@ -20,15 +141,7 @@ pub fn TailwindCompiler::new(
   design~ : DesignSystemSpec = default_design_system(),
   max_entries~ : Int32 = DEFAULT_CACHE_MAX,
 ) -> TailwindCompiler {
-  let cap = if max_entries > 0 { max_entries } else { DEFAULT_CACHE_MAX }
-  {
-    design,
-    max_entries: cap,
-    cache: Map([]),
-    order: [],
-    hit_count: 0L,
-    miss_count: 0L,
-  }
+  { design, lru: ArenaLru::new(max_entries), hit_count: 0L, miss_count: 0L, }
 }
 
 ///|
@@ -45,22 +158,20 @@ pub fn TailwindCompiler::set_design(
 ) -> Unit {
   if self.design != design {
     self.design = design
-    self.cache.clear()
-    self.order.clear()
+    self.lru.clear()
   }
 }
 
 ///|
 /// Clear all cached compilations without resetting cumulative hit/miss counters.
 pub fn TailwindCompiler::clear_cache(self : TailwindCompiler) -> Unit {
-  self.cache.clear()
-  self.order.clear()
+  self.lru.clear()
 }
 
 ///|
 /// Return the number of entries currently stored in the bounded LRU cache.
 pub fn TailwindCompiler::cache_len(self : TailwindCompiler) -> Int32 {
-  self.cache.length()
+  self.lru.len()
 }
 
 ///|
@@ -76,45 +187,20 @@ pub fn TailwindCompiler::misses(self : TailwindCompiler) -> Int64 {
 }
 
 ///|
-fn touch_lru(order : Array[String], key : String) -> Unit {
-  let n = order.length()
-  if n == 0 || order[n - 1] == key {
-    return
-  }
-  let mut i = n - 2
-  while i >= 0 {
-    if order[i] == key {
-      ignore(order.remove(i))
-      order.push(key)
-      return
-    }
-    i = i - 1
-  }
-  order.push(key)
-}
-
-///|
-/// Compile a Tailwind v4 class string using this compiler's bounded LRU cache.
+/// Compile a Tailwind v4 class string using this compiler's O(1) bounded LRU cache.
 pub fn TailwindCompiler::compile(
   self : TailwindCompiler,
   cls : StringView,
 ) -> CompiledClassList {
-  let key = cls.to_owned()
-  match self.cache.get(key) {
+  match self.lru.get(cls) {
     Some(hit) => {
       self.hit_count = self.hit_count + 1L
-      touch_lru(self.order, key)
       hit
     }
     None => {
       self.miss_count = self.miss_count + 1L
-      let compiled = parse_tw_classes(key, design=self.design)
-      if self.cache.length() >= self.max_entries && self.order.length() > 0 {
-        let oldest = self.order.remove(0)
-        ignore(self.cache.remove(oldest))
-      }
-      self.cache[key] = compiled
-      self.order.push(key)
+      let compiled = parse_tw_classes(cls, design=self.design)
+      self.lru.put(cls, compiled)
       compiled
     }
   }
@@ -131,33 +217,20 @@ pub fn TailwindCompiler::resolve(
 }
 
 ///|
-let global_tw_cache : Map[String, CompiledClassList] = Map([])
+let global_tw_lru : ArenaLru = ArenaLru::new(DEFAULT_CACHE_MAX)
 
 ///|
-let global_tw_order : Array[String] = []
-
-///|
-/// Compile a Tailwind v4 class string against `design` using a shared bounded LRU cache (4096 entries).
+/// Compile a Tailwind v4 class string against `design` using a shared O(1) bounded LRU cache (4096 entries).
 pub fn compile_tw_classes(
   cls : StringView,
   design~ : DesignSystemSpec = default_design_system(),
 ) -> CompiledClassList {
-  let cls_str = cls.to_owned()
-  let cache_key = design.cache_key() + "||" + cls_str
-  match global_tw_cache.get(cache_key) {
-    Some(hit) => {
-      touch_lru(global_tw_order, cache_key)
-      hit
-    }
+  let cache_key = design.cache_key() + "||" + cls.to_owned()
+  match global_tw_lru.get(cache_key) {
+    Some(hit) => hit
     None => {
-      let compiled = parse_tw_classes(cls_str, design~)
-      if global_tw_cache.length() >= DEFAULT_CACHE_MAX &&
-        global_tw_order.length() > 0 {
-        let oldest = global_tw_order.remove(0)
-        ignore(global_tw_cache.remove(oldest))
-      }
-      global_tw_cache[cache_key] = compiled
-      global_tw_order.push(cache_key)
+      let compiled = parse_tw_classes(cls, design~)
+      global_tw_lru.put(cache_key, compiled)
       compiled
     }
   }

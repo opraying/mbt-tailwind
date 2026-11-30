@@ -47,11 +47,15 @@ pub const TW_POS_ONLY : UInt32 = 16
 
 pub const TW_STATE_ARIA_PRESSED : UInt32 = 1024
 
+pub const TW_STATE_AUTOFILL : UInt32 = 262144
+
 pub const TW_STATE_BUSY : UInt32 = 2048
 
 pub const TW_STATE_CHECKED : UInt32 = 64
 
 pub const TW_STATE_DISABLED : UInt32 = 8
+
+pub const TW_STATE_EMPTY : UInt32 = 16384
 
 pub const TW_STATE_EXPANDED : UInt32 = 512
 
@@ -65,13 +69,21 @@ pub const TW_STATE_HOVERED : UInt32 = 2
 
 pub const TW_STATE_INDETERMINATE : UInt32 = 128
 
+pub const TW_STATE_INERT : UInt32 = 524288
+
 pub const TW_STATE_INTERACTION : UInt32 = 279
 
 pub const TW_STATE_INVALID : UInt32 = 4096
 
 pub const TW_STATE_OPEN : UInt32 = 8192
 
+pub const TW_STATE_PLACEHOLDER_SHOWN : UInt32 = 131072
+
 pub const TW_STATE_PRESSED : UInt32 = 1
+
+pub const TW_STATE_READ_ONLY : UInt32 = 65536
+
+pub const TW_STATE_REQUIRED : UInt32 = 32768
 
 pub const TW_STATE_SELECTED : UInt32 = 32
 
@@ -118,6 +130,9 @@ pub(all) struct ClassProps {
   mut divide_x : Double?
   mut divide_y : Double?
   mut divide_color : UInt32?
+  mut divide_style : @TailwindTokens.BorderLineStyle?
+  mut divide_reverse_x : Bool
+  mut divide_reverse_y : Bool
   mut user_select : Bool?
   mut blur_radius : Double?
 }
@@ -170,6 +185,12 @@ pub(all) enum CornerMask {
   TopRight
   BottomRight
   BottomLeft
+  Start
+  End
+  StartStart
+  StartEnd
+  EndStart
+  EndEnd
 }
 
 #derive(Eq, @debug.Debug)
@@ -186,6 +207,8 @@ pub fn RankKey::simple(Int32) -> Self
 pub(all) struct ResolvedStyle {
   mut display : @TailwindTokens.Display?
   mut position : @TailwindTokens.Position?
+  mut box_sizing : @TailwindTokens.BoxSizing?
+  mut order : Int32?
   mut z_index : Int32
   mut width : @TailwindTokens.CssLength?
   mut height : @TailwindTokens.CssLength?
@@ -223,8 +246,17 @@ pub(all) struct ResolvedStyle {
   mut align_self : @TailwindTokens.AlignSelf?
   mut align_content : @TailwindTokens.AlignContent?
   mut justify_content : @TailwindTokens.JustifyContent?
+  mut justify_items : String?
+  mut justify_self : String?
+  mut place_content : String?
+  mut place_items : String?
+  mut place_self : String?
   mut grid_cols : Int32?
   mut grid_rows : Int32?
+  mut grid_cols_subgrid : Bool
+  mut grid_rows_subgrid : Bool
+  mut grid_auto_cols : String?
+  mut grid_auto_rows : String?
   mut col_span : Int32?
   mut row_span : Int32?
   mut grid_col_start : Int32?
@@ -238,6 +270,7 @@ pub(all) struct ResolvedStyle {
   mut font_size : Double?
   mut font_weight : Int32?
   mut font_family : String?
+  mut font_variant_numeric : String?
   mut italic : Bool?
   mut line_height : Double?
   mut line_height_points : Double?
@@ -245,6 +278,15 @@ pub(all) struct ResolvedStyle {
   mut letter_spacing : Double?
   mut text_align : @TailwindTokens.TextAlign?
   mut text_decoration : @TailwindTokens.TextDecoration?
+  mut text_decoration_color : @TailwindTokens.RgbaColor?
+  mut text_decoration_style : String?
+  mut text_decoration_thickness : String?
+  mut underline_offset : String?
+  mut text_indent : @TailwindTokens.CssLength?
+  mut vertical_align : String?
+  mut overflow_wrap : String?
+  mut word_break : String?
+  mut text_wrap : String?
   mut text_transform : @TailwindTokens.TextTransform?
   mut truncate : Bool
   mut ellipsize : @TailwindTokens.EllipsizeMode?
@@ -273,6 +315,18 @@ pub(all) struct ResolvedStyle {
   mut transforms : Array[@TailwindTokens.TransformOp]
   mut transform_origin : String?
   mut transition : @TailwindTokens.TransitionSpec?
+  mut transition_property : String?
+  mut transition_timing : String?
+  mut animation : String?
+  mut fill : String?
+  mut stroke : String?
+  mut stroke_width : String?
+  mut object_fit : String?
+  mut object_position : String?
+  mut mix_blend_mode : String?
+  mut isolation : String?
+  mut accent_color : String?
+  mut caret_color : String?
   mut overflow_x : @TailwindTokens.OverflowMode?
   mut overflow_y : @TailwindTokens.OverflowMode?
   mut overflow_hidden : Bool
@@ -280,8 +334,12 @@ pub(all) struct ResolvedStyle {
   mut cursor : @TailwindTokens.CursorStyleSpec?
   mut pointer_events : @TailwindTokens.PointerEvents?
   mut user_select : Bool?
+  mut appearance : String?
+  mut resize : String?
+  mut will_change : String?
   mut is_container : Bool
   mut container_name : String?
+  custom_props : Map[String, String]
 }
 pub fn ResolvedStyle::default() -> Self
 pub fn ResolvedStyle::resolved_line_height_points(Self, fallback_font_size? : Double) -> Double?
@@ -289,11 +347,9 @@ pub impl Show for ResolvedStyle
 
 pub struct TailwindCompiler {
   mut design : @TailwindTokens.DesignSystemSpec
-  max_entries : Int32
-  cache : Map[String, CompiledClassList]
-  order : Array[String]
   mut hit_count : Int64
   mut miss_count : Int64
+  // private fields
 }
 pub fn TailwindCompiler::cache_len(Self) -> Int32
 pub fn TailwindCompiler::clear_cache(Self) -> Unit
@@ -342,9 +398,10 @@ pub impl Show for TwContext
 
 #derive(Eq, @debug.Debug)
 pub(all) enum TwDecl {
-  DefaultFlexRow
   SetDisplay(@TailwindTokens.Display)
   SetPosition(@TailwindTokens.Position)
+  SetBoxSizing(@TailwindTokens.BoxSizing)
+  SetOrder(Int32)
   SetZIndex(Int32)
   SetOverflow(@TailwindTokens.OverflowMode)
   SetOverflowX(@TailwindTokens.OverflowMode)
@@ -359,6 +416,11 @@ pub(all) enum TwDecl {
   SetAlignSelf(@TailwindTokens.AlignSelf)
   SetAlignContent(@TailwindTokens.AlignContent)
   SetJustifyContent(@TailwindTokens.JustifyContent)
+  SetJustifyItems(String)
+  SetJustifySelf(String)
+  SetPlaceContent(String)
+  SetPlaceItems(String)
+  SetPlaceSelf(String)
   SetWidth(@TailwindTokens.CssLength)
   SetHeight(@TailwindTokens.CssLength)
   SetMinWidth(@TailwindTokens.CssLength)
@@ -366,8 +428,13 @@ pub(all) enum TwDecl {
   SetMinHeight(@TailwindTokens.CssLength)
   SetMaxHeight(@TailwindTokens.CssLength)
   SetAspectRatio(Double?)
+  SetAspectRatioFraction(Int32, Int32)
   SetGridCols(Int32?)
   SetGridRows(Int32?)
+  SetGridColsSubgrid
+  SetGridRowsSubgrid
+  SetGridAutoCols(String)
+  SetGridAutoRows(String)
   SetColSpan(Int32?)
   SetRowSpan(Int32?)
   SetGridColStart(Int32?)
@@ -409,10 +476,22 @@ pub(all) enum TwDecl {
   SetLineHeightEm(Double)
   SetFontFamily(String?)
   SetFontWeight(Int32)
+  SetFontVariantNumeric(String)
   SetItalic(Bool)
   SetLetterSpacing(Double)
   SetTextAlign(@TailwindTokens.TextAlign)
   SetTextDecoration(@TailwindTokens.TextDecoration)
+  SetTextDecorationColor(UInt32)
+  SetTextDecorationColorCurrent(Double)
+  SetTextDecorationColorTheme(String, Double)
+  SetTextDecorationStyle(String)
+  SetTextDecorationThickness(String)
+  SetUnderlineOffset(String)
+  SetTextIndent(@TailwindTokens.CssLength)
+  SetVerticalAlign(String)
+  SetOverflowWrap(String)
+  SetWordBreak(String)
+  SetTextWrap(String)
   SetTextTransform(@TailwindTokens.TextTransform)
   SetTruncate(Bool)
   SetEllipsize(@TailwindTokens.EllipsizeMode)
@@ -433,6 +512,8 @@ pub(all) enum TwDecl {
   SetOutlineStyle(@TailwindTokens.BorderLineStyle)
   SetShadow(Array[@TailwindTokens.BoxShadowSpec])
   SetShadowColor(UInt32)
+  SetInsetShadow(Array[@TailwindTokens.BoxShadowSpec])
+  SetInsetShadowColor(UInt32)
   SetRingWidth(Double)
   SetRingInset(Bool)
   SetRingColor(UInt32)
@@ -440,10 +521,17 @@ pub(all) enum TwDecl {
   SetRingTheme(String, Double)
   SetRingOffset(Double)
   SetRingOffsetColor(UInt32)
+  SetInsetRingWidth(Double)
+  SetInsetRingColor(UInt32)
+  SetInsetRingCurrent(Double)
+  SetInsetRingTheme(String, Double)
   SetGradientKind(@TailwindTokens.GradientKindSpec?)
   SetGradientFrom(UInt32, Double?)
   SetGradientVia(UInt32, Double?)
   SetGradientTo(UInt32, Double?)
+  SetGradientFromPos(Double)
+  SetGradientViaPos(Double)
+  SetGradientToPos(Double)
   SetBackdropBlur(Double)
   SetBlur(Double)
   SetFilterBrightness(Double)
@@ -460,12 +548,32 @@ pub(all) enum TwDecl {
   SetTransformOrigin(String)
   SetTransformNone
   SetTransition(Double, Double, (Double, Double, Double)?)
+  SetTransitionProperty(String)
+  SetTransitionDuration(Double)
+  SetTransitionDelay(Double)
+  SetTransitionTiming(String)
+  SetAnimation(String)
+  SetFill(String)
+  SetStroke(String)
+  SetStrokeWidth(String)
+  SetObjectFit(String)
+  SetObjectPosition(String)
+  SetMixBlendMode(String)
+  SetIsolation(String)
+  SetAccentColor(String)
+  SetCaretColor(String)
+  SetAppearance(String)
+  SetResize(String)
+  SetWillChange(String)
+  SetCssProp(String, String)
   SetSpaceX(@TailwindTokens.CssLength)
   SetSpaceY(@TailwindTokens.CssLength)
   SetSpaceReverse(Bool, Bool)
   SetDivideX(Double)
   SetDivideY(Double)
   SetDivideColor(UInt32)
+  SetDivideStyle(@TailwindTokens.BorderLineStyle)
+  SetDivideReverse(Bool, Bool)
   SetContainer(String)
 }
 pub impl Show for TwDecl
@@ -490,6 +598,15 @@ pub(all) struct VariantCondition {
   peer_selectors : Array[(String, String)]
   data_attrs : Array[(String, String?)]
   aria_attrs : Array[(String, String?)]
+  mut child_scope : Int32
+  mut print_media : Bool
+  mut contrast_more : Bool?
+  mut forced_colors : Bool
+  mut starting_style : Bool
+  extra_pseudos : Array[String]
+  ancestor_selectors : Array[String]
+  arbitrary_variants : Array[String]
+  at_rules : Array[String]
 }
 pub fn VariantCondition::copy(Self) -> Self
 pub fn VariantCondition::default() -> Self
@@ -518,6 +635,8 @@ pub using @TailwindTokens {type BorderLineStyle}
 pub using @TailwindTokens {type BorderSides}
 
 pub using @TailwindTokens {type BoxShadowSpec}
+
+pub using @TailwindTokens {type BoxSizing}
 
 pub using @TailwindTokens {type CornerCurve}
 

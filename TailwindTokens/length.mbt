@@ -1,12 +1,14 @@
 /// - **Overlay**: builder-values — Consumer-neutral CSS length, layout, typography, and interactivity value types.
 
 ///|
-/// Consumer-neutral CSS length value supporting points, percentages, viewport units, and intrinsic keywords.
+/// Consumer-neutral CSS length value supporting points, percentages, ch, viewport units, and intrinsic keywords.
 #derive(Eq, Debug)
 pub(all) enum CssLength {
   Auto
+  None_
   Points(Double)
   Percent(Double)
+  Ch(Double)
   Screen
   Svw
   Svh
@@ -20,10 +22,11 @@ pub(all) enum CssLength {
 }
 
 ///|
-/// Parse a CSS / Tailwind length keyword (`auto`, `screen`, `svw`..`dvh`, `min`, `max`, `fit`).
+/// Parse a CSS / Tailwind length keyword (`auto`, `none`, `screen`, `svw`..`dvh`, `min`, `max`, `fit`).
 pub fn CssLength::parse_keyword(s : StringView) -> CssLength? {
-  match s.to_owned() {
+  match s {
     "auto" => Some(Auto)
+    "none" => Some(None_)
     "screen" => Some(Screen)
     "svw" => Some(Svw)
     "svh" => Some(Svh)
@@ -39,12 +42,14 @@ pub fn CssLength::parse_keyword(s : StringView) -> CssLength? {
 }
 
 ///|
-/// Format a `CssLength` as a CSS value string (`auto`, `16px`, `50%`, `100vw`, `fit-content`, ...).
+/// Format a `CssLength` as a CSS value string (`auto`, `none`, `16px`, `50%`, `65ch`, `100vw`, `fit-content`, ...).
 pub fn CssLength::to_css(self : CssLength) -> String {
   match self {
     Auto => "auto"
+    None_ => "none"
     Points(p) => "\{p}px"
     Percent(pct) => "\{pct}%"
+    Ch(v) => "\{v}ch"
     Screen => "100vw"
     Svw => "100svw"
     Svh => "100svh"
@@ -389,6 +394,8 @@ pub fn OverflowMode::clips_content(self : OverflowMode) -> Bool {
 /// CSS `text-align` mode.
 #derive(Eq, Debug)
 pub(all) enum TextAlign {
+  Left
+  Right
   Start
   Center
   End
@@ -396,12 +403,14 @@ pub(all) enum TextAlign {
 }
 
 ///|
-/// Parse a CSS / Tailwind text-align keyword (`left` -> `Start`, `right` -> `End`).
+/// Parse a CSS / Tailwind text-align keyword.
 pub fn TextAlign::parse(name : StringView) -> TextAlign? {
-  match name.to_owned() {
-    "start" | "left" => Some(Start)
+  match name {
+    "left" => Some(Left)
+    "right" => Some(Right)
+    "start" => Some(Start)
     "center" => Some(Center)
-    "end" | "right" => Some(End)
+    "end" => Some(End)
     "justify" => Some(Justify)
     _ => None
   }
@@ -411,6 +420,8 @@ pub fn TextAlign::parse(name : StringView) -> TextAlign? {
 /// Return the CSS keyword for this `TextAlign`.
 pub fn TextAlign::name(self : TextAlign) -> String {
   match self {
+    Left => "left"
+    Right => "right"
     Start => "start"
     Center => "center"
     End => "end"
@@ -424,6 +435,7 @@ pub fn TextAlign::name(self : TextAlign) -> String {
 pub(all) enum TextDecoration {
   None_
   Underline
+  Overline
   LineThrough
   UnderlineLineThrough
 }
@@ -441,6 +453,12 @@ pub fn TextDecoration::underline() -> TextDecoration {
 }
 
 ///|
+/// Return `TextDecoration::Overline`.
+pub fn TextDecoration::overline() -> TextDecoration {
+  Overline
+}
+
+///|
 /// Return `TextDecoration::LineThrough`.
 pub fn TextDecoration::line_through() -> TextDecoration {
   LineThrough
@@ -452,8 +470,26 @@ pub fn TextDecoration::name(self : TextDecoration) -> String {
   match self {
     None_ => "none"
     Underline => "underline"
+    Overline => "overline"
     LineThrough => "line-through"
     UnderlineLineThrough => "underline line-through"
+  }
+}
+
+///|
+/// CSS `box-sizing` mode.
+#derive(Eq, Debug)
+pub(all) enum BoxSizing {
+  BorderBox
+  ContentBox
+}
+
+///|
+/// Return the CSS `box-sizing` keyword.
+pub fn BoxSizing::name(self : BoxSizing) -> String {
+  match self {
+    BorderBox => "border-box"
+    ContentBox => "content-box"
   }
 }
 

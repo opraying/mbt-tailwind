@@ -1,10 +1,10 @@
 /// - **Overlay**: builder-values — Tailwind v4 token parser, keyword utilities, and deterministic cascade sorter (`parse_tw_classes`).
 
 ///|
-fn parse_keyword_utility(u : String) -> Array[TwDecl]? {
+fn parse_keyword_utility(u : StringView) -> Array[TwDecl]? {
   match u {
-    "flex" => Some([SetDisplay(Display::Flex), DefaultFlexRow])
-    "inline-flex" => Some([SetDisplay(Display::InlineFlex), DefaultFlexRow])
+    "flex" => Some([SetDisplay(Display::Flex)])
+    "inline-flex" => Some([SetDisplay(Display::InlineFlex)])
     "block" => Some([SetDisplay(Display::Block)])
     "inline-block" => Some([SetDisplay(Display::InlineBlock)])
     "inline" => Some([SetDisplay(Display::Inline)])
@@ -21,8 +21,21 @@ fn parse_keyword_utility(u : String) -> Array[TwDecl]? {
     "absolute" => Some([SetPosition(Position::Absolute)])
     "fixed" => Some([SetPosition(Position::Fixed)])
     "sticky" => Some([SetPosition(Position::Sticky)])
+    "box-border" => Some([SetBoxSizing(BoxSizing::BorderBox)])
+    "box-content" => Some([SetBoxSizing(BoxSizing::ContentBox)])
+    "order-first" => Some([SetOrder(-9999)])
+    "order-last" => Some([SetOrder(9999)])
+    "order-none" => Some([SetOrder(0)])
     "visible" => Some([SetVisibilityHidden(false)])
     "invisible" | "collapse" => Some([SetVisibilityHidden(true)])
+    "isolate" => Some([SetIsolation("isolate")])
+    "isolation-auto" => Some([SetIsolation("auto")])
+    "appearance-none" => Some([SetAppearance("none")])
+    "appearance-auto" => Some([SetAppearance("auto")])
+    "resize" => Some([SetResize("both")])
+    "resize-none" => Some([SetResize("none")])
+    "resize-x" => Some([SetResize("horizontal")])
+    "resize-y" => Some([SetResize("vertical")])
     "overflow-visible" => Some([SetOverflow(OverflowMode::Visible)])
     "overflow-hidden" => Some([SetOverflow(OverflowMode::Hidden)])
     "overflow-clip" => Some([SetOverflow(OverflowMode::Clip)])
@@ -93,6 +106,8 @@ fn parse_keyword_utility(u : String) -> Array[TwDecl]? {
       Some([SetAlignContent(AlignContent::Stretch)])
     "grid-cols-none" => Some([SetGridCols(None)])
     "grid-rows-none" => Some([SetGridRows(None)])
+    "grid-cols-subgrid" => Some([SetGridColsSubgrid])
+    "grid-rows-subgrid" => Some([SetGridRowsSubgrid])
     "grid-flow-row" => Some([SetGridAutoFlow(GridAutoFlowSpec::Row)])
     "grid-flow-col" => Some([SetGridAutoFlow(GridAutoFlowSpec::Column)])
     "grid-flow-row-dense" => Some([SetGridAutoFlow(GridAutoFlowSpec::RowDense)])
@@ -105,19 +120,41 @@ fn parse_keyword_utility(u : String) -> Array[TwDecl]? {
     "aspect-auto" => Some([SetAspectRatio(None)])
     "italic" => Some([SetItalic(true)])
     "not-italic" => Some([SetItalic(false)])
+    "normal-nums" => Some([SetFontVariantNumeric("normal")])
+    "ordinal" => Some([SetFontVariantNumeric("ordinal")])
+    "slashed-zero" => Some([SetFontVariantNumeric("slashed-zero")])
+    "lining-nums" => Some([SetFontVariantNumeric("lining-nums")])
+    "oldstyle-nums" => Some([SetFontVariantNumeric("oldstyle-nums")])
+    "proportional-nums" => Some([SetFontVariantNumeric("proportional-nums")])
+    "tabular-nums" => Some([SetFontVariantNumeric("tabular-nums")])
+    "diagonal-fractions" => Some([SetFontVariantNumeric("diagonal-fractions")])
+    "stacked-fractions" => Some([SetFontVariantNumeric("stacked-fractions")])
     "underline" => Some([SetTextDecoration(TextDecoration::underline())])
+    "overline" => Some([SetTextDecoration(TextDecoration::overline())])
     "line-through" => Some([SetTextDecoration(TextDecoration::line_through())])
     "no-underline" => Some([SetTextDecoration(TextDecoration::none())])
     "uppercase" => Some([SetTextTransform(TextTransform::Uppercase)])
     "lowercase" => Some([SetTextTransform(TextTransform::Lowercase)])
     "capitalize" => Some([SetTextTransform(TextTransform::Capitalize)])
     "normal-case" => Some([SetTextTransform(TextTransform::None_)])
-    "text-left" | "text-start" => Some([SetTextAlign(TextAlign::Start)])
+    "text-left" => Some([SetTextAlign(TextAlign::Left)])
+    "text-start" => Some([SetTextAlign(TextAlign::Start)])
     "text-center" => Some([SetTextAlign(TextAlign::Center)])
-    "text-right" | "text-end" => Some([SetTextAlign(TextAlign::End)])
+    "text-right" => Some([SetTextAlign(TextAlign::Right)])
+    "text-end" => Some([SetTextAlign(TextAlign::End)])
     "text-justify" => Some([SetTextAlign(TextAlign::Justify)])
     "text-ellipsis" => Some([SetEllipsize(EllipsizeMode::Tail)])
     "text-clip" => Some([SetEllipsize(EllipsizeMode::Clip)])
+    "text-wrap" => Some([SetTextWrap("wrap")])
+    "text-nowrap" => Some([SetTextWrap("nowrap")])
+    "text-balance" => Some([SetTextWrap("balance")])
+    "text-pretty" => Some([SetTextWrap("pretty")])
+    "break-normal" => Some([SetOverflowWrap("normal"), SetWordBreak("normal")])
+    "break-words" | "wrap-break-word" => Some([SetOverflowWrap("break-word")])
+    "wrap-anywhere" => Some([SetOverflowWrap("anywhere")])
+    "wrap-normal" => Some([SetOverflowWrap("normal")])
+    "break-all" => Some([SetWordBreak("break-all")])
+    "break-keep" => Some([SetWordBreak("keep-all")])
     "truncate" =>
       Some([
         SetTruncate(true),
@@ -126,10 +163,8 @@ fn parse_keyword_utility(u : String) -> Array[TwDecl]? {
         SetWhiteSpace(WhiteSpace::Nowrap),
         SetOverflow(OverflowMode::Hidden),
       ])
-    "whitespace-nowrap" | "text-nowrap" =>
-      Some([SetWhiteSpace(WhiteSpace::Nowrap)])
-    "whitespace-normal" | "text-wrap" =>
-      Some([SetWhiteSpace(WhiteSpace::Normal)])
+    "whitespace-nowrap" => Some([SetWhiteSpace(WhiteSpace::Nowrap)])
+    "whitespace-normal" => Some([SetWhiteSpace(WhiteSpace::Normal)])
     "whitespace-pre" => Some([SetWhiteSpace(WhiteSpace::Pre)])
     "whitespace-pre-line" => Some([SetWhiteSpace(WhiteSpace::PreLine)])
     "whitespace-pre-wrap" => Some([SetWhiteSpace(WhiteSpace::PreWrap)])
@@ -140,6 +175,13 @@ fn parse_keyword_utility(u : String) -> Array[TwDecl]? {
     "border-double" => Some([SetBorderStyle(BorderLineStyle::Double)])
     "border-none" | "border-hidden" =>
       Some([SetBorderStyle(BorderLineStyle::None)])
+    "divide-solid" => Some([SetDivideStyle(BorderLineStyle::Solid)])
+    "divide-dashed" => Some([SetDivideStyle(BorderLineStyle::Dashed)])
+    "divide-dotted" => Some([SetDivideStyle(BorderLineStyle::Dotted)])
+    "divide-double" => Some([SetDivideStyle(BorderLineStyle::Double)])
+    "divide-none" => Some([SetDivideStyle(BorderLineStyle::None)])
+    "divide-x-reverse" => Some([SetDivideReverse(true, false)])
+    "divide-y-reverse" => Some([SetDivideReverse(false, true)])
     "outline-solid" => Some([SetOutlineStyle(BorderLineStyle::Solid)])
     "outline-dashed" => Some([SetOutlineStyle(BorderLineStyle::Dashed)])
     "outline-dotted" => Some([SetOutlineStyle(BorderLineStyle::Dotted)])
@@ -148,6 +190,7 @@ fn parse_keyword_utility(u : String) -> Array[TwDecl]? {
       Some([SetOutlineStyle(BorderLineStyle::None)])
     "ring-inset" => Some([SetRingInset(true)])
     "shadow-none" => Some([SetShadow([])])
+    "inset-shadow-none" => Some([SetInsetShadow([])])
     "bg-none" => Some([SetGradientKind(None)])
     "bg-linear-to-t" | "bg-gradient-to-t" =>
       Some([SetGradientKind(Some(GradientKindSpec::Linear(0.0)))])
@@ -171,7 +214,8 @@ fn parse_keyword_utility(u : String) -> Array[TwDecl]? {
     "sepia" => Some([SetFilterSepia(1.0)])
     "invert" => Some([SetFilterInvert(1.0)])
     "transform-none" => Some([SetTransformNone])
-    "transition-none" => Some([SetTransition(0.0, 0.0, None)])
+    "transition-none" =>
+      Some([SetTransitionProperty("none"), SetTransition(0.0, 0.0, None)])
     "pointer-events-none" => Some([SetPointerEvents(PointerEvents::None_)])
     "pointer-events-auto" => Some([SetPointerEvents(PointerEvents::Auto)])
     "select-none" => Some([SetUserSelect(Some(false))])
@@ -190,9 +234,13 @@ fn parse_keyword_utility(u : String) -> Array[TwDecl]? {
 }
 
 ///|
-fn parse_bare_utility(design : DesignSystemSpec, u : String) -> Array[TwDecl]? {
+fn parse_bare_utility(
+  design : DesignSystemSpec,
+  u : StringView,
+) -> Array[TwDecl]? {
   let def_bw = design.tokens.border_widths.get("default").unwrap_or(1.0)
   let def_r = design.tokens.radii.get("sm").unwrap_or(4.0)
+  let def_dur = design.tokens.durations.get("normal").unwrap_or(150.0)
   match u {
     "border" => Some([SetBorderWidth(All, def_bw)])
     "border-t" => Some([SetBorderWidth(Top, def_bw)])
@@ -201,9 +249,12 @@ fn parse_bare_utility(design : DesignSystemSpec, u : String) -> Array[TwDecl]? {
     "border-l" => Some([SetBorderWidth(Left, def_bw)])
     "border-x" => Some([SetBorderWidth(Horizontal, def_bw)])
     "border-y" => Some([SetBorderWidth(Vertical, def_bw)])
+    "border-s" => Some([SetBorderWidth(Start, def_bw)])
+    "border-e" => Some([SetBorderWidth(End, def_bw)])
     "outline" =>
       Some([SetOutlineWidth(1.0), SetOutlineStyle(BorderLineStyle::Solid)])
-    "ring" => Some([SetRingWidth(3.0)])
+    "ring" => Some([SetRingWidth(1.0)])
+    "inset-ring" => Some([SetInsetRingWidth(1.0)])
     "shadow" => Some([SetShadow(design.resolve_shadow("").unwrap_or([]))])
     "rounded" => Some([SetCornerRadius(All, def_r)])
     "rounded-t" => Some([SetCornerRadius(Top, def_r)])
@@ -214,22 +265,43 @@ fn parse_bare_utility(design : DesignSystemSpec, u : String) -> Array[TwDecl]? {
     "rounded-tr" => Some([SetCornerRadius(TopRight, def_r)])
     "rounded-br" => Some([SetCornerRadius(BottomRight, def_r)])
     "rounded-bl" => Some([SetCornerRadius(BottomLeft, def_r)])
+    "rounded-s" => Some([SetCornerRadius(Start, def_r)])
+    "rounded-e" => Some([SetCornerRadius(End, def_r)])
+    "rounded-ss" => Some([SetCornerRadius(StartStart, def_r)])
+    "rounded-se" => Some([SetCornerRadius(StartEnd, def_r)])
+    "rounded-es" => Some([SetCornerRadius(EndStart, def_r)])
+    "rounded-ee" => Some([SetCornerRadius(EndEnd, def_r)])
     "backdrop-blur" => Some([SetBackdropBlur(8.0)])
     "blur" => Some([SetBlur(8.0)])
     "divide-x" => Some([SetDivideX(1.0)])
     "divide-y" => Some([SetDivideY(1.0)])
-    "transition"
-    | "transition-all"
-    | "transition-colors"
-    | "transition-opacity"
-    | "transition-shadow"
-    | "transition-transform" =>
+    "transition" =>
       Some([
-        SetTransition(
-          design.tokens.durations.get("normal").unwrap_or(150.0),
-          0.0,
-          None,
+        SetTransitionProperty(
+          "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, translate, scale, rotate, filter, backdrop-filter",
         ),
+        SetTransition(def_dur, 0.0, None),
+      ])
+    "transition-all" =>
+      Some([SetTransitionProperty("all"), SetTransition(def_dur, 0.0, None)])
+    "transition-colors" =>
+      Some([
+        SetTransitionProperty(
+          "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke",
+        ),
+        SetTransition(def_dur, 0.0, None),
+      ])
+    "transition-opacity" =>
+      Some([SetTransitionProperty("opacity"), SetTransition(def_dur, 0.0, None)])
+    "transition-shadow" =>
+      Some([
+        SetTransitionProperty("box-shadow"),
+        SetTransition(def_dur, 0.0, None),
+      ])
+    "transition-transform" =>
+      Some([
+        SetTransitionProperty("transform, translate, scale, rotate"),
+        SetTransition(def_dur, 0.0, None),
       ])
     _ => None
   }
@@ -248,7 +320,7 @@ fn parse_size_val(design : DesignSystemSpec, v : String) -> CssLength? {
     "lvh" => Some(CssLength::Lvh)
     "dvw" => Some(CssLength::Dvw)
     "dvh" => Some(CssLength::Dvh)
-    "prose" => Some(CssLength::Points(65.0 * 8.0))
+    "prose" => Some(CssLength::Ch(65.0))
     _ =>
       match @tokens.container_px(v) {
         Some(cw) => Some(CssLength::Points(cw))
@@ -304,7 +376,14 @@ fn parse_text_utility(design : DesignSystemSpec, v : String) -> Array[TwDecl]? {
     Some((b, l)) => {
       let bs = b.to_owned()
       if design.tokens.text_scale.contains(bs) ||
-        (bs.has_prefix("[") && !bs.has_prefix("[#")) ||
+        (
+          bs.has_prefix("[") &&
+          !bs.has_prefix("[#") &&
+          !bs.has_prefix("[rgb") &&
+          !bs.has_prefix("[hsl") &&
+          !bs.has_prefix("[oklch") &&
+          !bs.has_prefix("[color:")
+        ) ||
         bs.has_prefix("(length:") {
         (bs, Some(l.to_owned()))
       } else {
@@ -339,7 +418,16 @@ fn parse_text_utility(design : DesignSystemSpec, v : String) -> Array[TwDecl]? {
     Some(raw) => {
       if raw.has_prefix("length:") {
         return parse_css_length_px(strip_hint(raw, "length")).map(fn(fs) {
-          [SetFontSize(fs)]
+          let decls : Array[TwDecl] = [SetFontSize(fs)]
+          match lh_opt {
+            Some(lh_str) =>
+              match parse_line_height_decl(design, lh_str) {
+                Some(d) => decls.push(d)
+                None => ()
+              }
+            None => ()
+          }
+          decls
         })
       }
       if !raw.has_prefix("color:") {
@@ -389,27 +477,69 @@ fn parse_border_utility(
 }
 
 ///|
+fn parse_arbitrary_css_prop(u : String) -> Array[TwDecl]? {
+  if u.length() < 5 ||
+    u.unsafe_get(0) != 91 ||
+    u.unsafe_get(u.length() - 1) != 93 {
+    return None
+  }
+  match unwrap_bracket(u) {
+    Some(raw) =>
+      match raw.split_once(":") {
+        Some((prop_v, val_v)) => {
+          let prop = prop_v.trim().to_owned()
+          let val = val_v.trim().to_owned()
+          if prop.length() > 0 && val.length() > 0 {
+            Some([SetCssProp(prop, val)])
+          } else {
+            None
+          }
+        }
+        None => None
+      }
+    None => None
+  }
+}
+
+///|
 fn parse_utility_decls(
   design : DesignSystemSpec,
-  utility : String,
+  utility_view : StringView,
 ) -> Array[TwDecl]? {
-  match parse_keyword_utility(utility) {
+  if utility_view.length() == 0 {
+    return None
+  }
+  if utility_view.unsafe_get(0) == 91 {
+    return parse_arbitrary_css_prop(utility_view.to_owned())
+  }
+  match parse_keyword_utility(utility_view) {
     Some(d) => return Some(d)
     None => ()
   }
-  match parse_bare_utility(design, utility) {
+  match parse_bare_utility(design, utility_view) {
     Some(d) => return Some(d)
     None => ()
   }
-  let (neg, u) = match utility.strip_prefix("-") {
-    Some(rest) => (true, rest.to_owned())
-    None => (false, utility)
+  let (neg, u) = if utility_view.unsafe_get(0) == 45 {
+    (true, utility_view.clamped_view(start=1).to_owned())
+  } else {
+    (false, utility_view.to_owned())
   }
   match parse_spacing_inset_transform(design, u, neg) {
     Some(d) => return Some(d)
     None => ()
   }
   if neg {
+    if u.has_prefix("bg-linear-") {
+      return parse_angle_deg(slice_after(u, "bg-linear-"), true).map(fn(d) {
+        [SetGradientKind(Some(GradientKindSpec::Linear(d)))]
+      })
+    }
+    if u.has_prefix("bg-conic-") {
+      return parse_angle_deg(slice_after(u, "bg-conic-"), true).map(fn(_) {
+        [SetGradientKind(Some(GradientKindSpec::Conic))]
+      })
+    }
     return None
   }
   match parse_sizing_flex_grid_typo(design, u) {
@@ -427,54 +557,119 @@ priv enum ParsedToken {
 }
 
 ///|
-fn parse_single_token(
+fn find_top_level_colons(tok : StringView) -> Array[Int32] {
+  let positions : Array[Int32] = []
+  let len = tok.length()
+  let mut depth = 0
+  let mut i = 0
+  while i < len {
+    let cu = tok.unsafe_get(i)
+    if cu == 91 || cu == 40 {
+      depth = depth + 1
+    } else if cu == 93 || cu == 41 {
+      if depth > 0 {
+        depth = depth - 1
+      }
+    } else if cu == 58 && depth == 0 {
+      positions.push(i)
+    }
+    i = i + 1
+  }
+  positions
+}
+
+///|
+fn parse_single_token_view(
   design : DesignSystemSpec,
-  token : String,
+  token_view : StringView,
 ) -> ParsedToken? {
-  let parts = split_variants(token)
-  if parts.length() == 0 {
+  let len = token_view.length()
+  if len == 0 {
     return None
   }
-  let mut utility = parts[parts.length() - 1]
-  let mut important = false
-  if utility.has_prefix("!") && utility.length() > 1 {
-    utility = utility.clamped_view(start=1).to_owned()
-    important = true
-  } else if utility.has_suffix("!") && utility.length() > 1 {
-    utility = utility.clamped_view(end=utility.length() - 1).to_owned()
-    important = true
+  // Fast scan for top-level ':' (avoids Array allocation on plain tokens)
+  let mut has_colon = false
+  let mut depth = 0
+  let mut i = 0
+  while i < len {
+    let cu = token_view.unsafe_get(i)
+    if cu == 91 || cu == 40 {
+      depth = depth + 1
+    } else if cu == 93 || cu == 41 {
+      if depth > 0 {
+        depth = depth - 1
+      }
+    } else if cu == 58 && depth == 0 {
+      has_colon = true
+      break
+    }
+    i = i + 1
   }
-  if parts.length() == 1 && !important {
-    if utility == "group" {
-      return Some(Group(""))
+  if !has_colon {
+    let mut u_view = token_view
+    let mut important = false
+    if len > 1 && token_view.unsafe_get(0) == 33 {
+      u_view = token_view.clamped_view(start=1)
+      important = true
+    } else if len > 1 && token_view.unsafe_get(len - 1) == 33 {
+      u_view = token_view.clamped_view(end=len - 1)
+      important = true
     }
-    match utility.strip_prefix("group/") {
-      Some(gname) if gname.length() > 0 => return Some(Group(gname.to_owned()))
-      _ => ()
+    if !important {
+      if u_view == "group" {
+        return Some(Group(""))
+      }
+      if u_view.has_prefix("group/") && u_view.length() > 6 {
+        return Some(Group(u_view.clamped_view(start=6).to_owned()))
+      }
+      if u_view == "peer" {
+        return Some(Peer(""))
+      }
+      if u_view.has_prefix("peer/") && u_view.length() > 5 {
+        return Some(Peer(u_view.clamped_view(start=5).to_owned()))
+      }
     }
-    if utility == "peer" {
-      return Some(Peer(""))
-    }
-    match utility.strip_prefix("peer/") {
-      Some(pname) if pname.length() > 0 => return Some(Peer(pname.to_owned()))
-      _ => ()
-    }
+    return parse_utility_decls(design, u_view).map(fn(decls) {
+      Rule({
+        cond: VariantCondition::default(),
+        rank: VariantRank::empty(),
+        important,
+        decls,
+        raw_token: token_view.to_owned(),
+      })
+    })
+  }
+  let colons = find_top_level_colons(token_view)
+  let last_colon = colons[colons.length() - 1]
+  let mut u_view = token_view.clamped_view(start=last_colon + 1)
+  if u_view.length() == 0 {
+    return None
+  }
+  let mut important = false
+  let ulen = u_view.length()
+  if ulen > 1 && u_view.unsafe_get(0) == 33 {
+    u_view = u_view.clamped_view(start=1)
+    important = true
+  } else if ulen > 1 && u_view.unsafe_get(ulen - 1) == 33 {
+    u_view = u_view.clamped_view(end=ulen - 1)
+    important = true
   }
   let cond = VariantCondition::default()
   let rank = VariantRank::empty()
-  let mut i = 0
-  while i < parts.length() - 1 {
-    match parse_variant(parts[i], cond) {
+  let mut seg_start = 0
+  for cpos in colons {
+    let seg = token_view.clamped_view(start=seg_start, end=cpos)
+    match parse_variant(seg, cond) {
       Some(rk) => rank.add(rk)
       None => return None
     }
-    i = i + 1
+    seg_start = cpos + 1
   }
   if (cond.states & TW_STATE_INTERACTION) != 0U {
     cond.not_states = cond.not_states | TW_STATE_DISABLED
   }
-  parse_utility_decls(design, utility).map(fn(decls) {
-    Rule({ cond, rank, important, decls, raw_token: token, })
+  parse_utility_decls(design, u_view).map(fn(decls) {
+    Rule({ cond, rank, important, decls, raw_token: token_view.to_owned(), })
   })
 }
 
@@ -484,13 +679,22 @@ fn decl_deps(d : TwDecl) -> UInt32 {
     SetBgTheme(_, _)
     | SetTextTheme(_, _)
     | SetBorderTheme(_, _, _)
-    | SetRingTheme(_, _) => TW_DEP_DARK | TW_DEP_THEME
+    | SetRingTheme(_, _)
+    | SetInsetRingTheme(_, _)
+    | SetTextDecorationColorTheme(_, _) => TW_DEP_DARK | TW_DEP_THEME
     SetBgCurrent(_)
     | SetBorderCurrent(_, _)
     | SetOutlineCurrent(_)
-    | SetRingCurrent(_) => TW_DEP_CURRENT_COLOR
+    | SetRingCurrent(_)
+    | SetInsetRingCurrent(_)
+    | SetTextDecorationColorCurrent(_) => TW_DEP_CURRENT_COLOR
     _ => 0U
   }
+}
+
+///|
+fn is_ws_cu(cu : UInt16) -> Bool {
+  cu == 32 || cu == 9 || cu == 10 || cu == 13
 }
 
 ///|
@@ -508,8 +712,21 @@ pub fn parse_tw_classes(
   let mut deps = 0U
   let mut tracked = 0U
   let mut has_display_flex = false
-  for tok in tw_split_ws(cls.to_owned()) {
-    match parse_single_token(design, tok) {
+  let len = cls.length()
+  let mut i = 0
+  while i < len {
+    while i < len && is_ws_cu(cls.unsafe_get(i)) {
+      i = i + 1
+    }
+    if i >= len {
+      break
+    }
+    let start = i
+    while i < len && !is_ws_cu(cls.unsafe_get(i)) {
+      i = i + 1
+    }
+    let tok_view = cls.clamped_view(start~, end=i)
+    match parse_single_token_view(design, tok_view) {
       Some(Group(g)) => {
         tracked = tracked |
           TW_STATE_PRESSED |
@@ -532,22 +749,23 @@ pub fn parse_tw_classes(
         for d in r.decls {
           deps = deps | decl_deps(d)
           match d {
-            DefaultFlexRow => has_display_flex = true
+            SetDisplay(Display::Flex) | SetDisplay(Display::InlineFlex) =>
+              has_display_flex = true
             SetContainer(cname) => containers.push(cname)
             _ => ()
           }
         }
         rules.push(r)
       }
-      None => unknown.push(tok)
+      None => unknown.push(tok_view.to_owned())
     }
   }
   // Stable insertion sort by Tailwind v4 cascade: non-important before important, then VariantRank
   let n = rules.length()
-  let mut i = 1
-  while i < n {
-    let cur = rules[i]
-    let mut j = i
+  let mut idx = 1
+  while idx < n {
+    let cur = rules[idx]
+    let mut j = idx
     while j > 0 {
       let prev = rules[j - 1]
       let swap = if prev.important != cur.important {
@@ -562,7 +780,7 @@ pub fn parse_tw_classes(
       j = j - 1
     }
     rules[j] = cur
-    i = i + 1
+    idx = idx + 1
   }
   {
     rules,

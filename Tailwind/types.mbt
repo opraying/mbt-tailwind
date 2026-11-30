@@ -1,4 +1,4 @@
-/// - **Overlay**: builder-values — Canonical Tailwind v4 bitmasks, `TwContext`, `VariantRank`, `VariantCondition`, `TwDecl` IR, and `CompiledClassList`.
+/// - **Overlay**: builder-values — Canonical Tailwind v4 bitmasks, `TwContext`, `VariantRank`, and `VariantCondition`.
 
 ///|
 /// Interaction state bit: `:active` / pressed.
@@ -55,6 +55,30 @@ pub const TW_STATE_INVALID : UInt32 = 4096U
 ///|
 /// Interaction state bit: `open:` (`[open]` / `data-open`).
 pub const TW_STATE_OPEN : UInt32 = 8192U
+
+///|
+/// Element state bit: `:empty`.
+pub const TW_STATE_EMPTY : UInt32 = 16384U
+
+///|
+/// Element state bit: `:required`.
+pub const TW_STATE_REQUIRED : UInt32 = 32768U
+
+///|
+/// Element state bit: `:read-only`.
+pub const TW_STATE_READ_ONLY : UInt32 = 65536U
+
+///|
+/// Element state bit: `:placeholder-shown`.
+pub const TW_STATE_PLACEHOLDER_SHOWN : UInt32 = 131072U
+
+///|
+/// Element state bit: `:autofill`.
+pub const TW_STATE_AUTOFILL : UInt32 = 262144U
+
+///|
+/// Element state bit: `inert:` (`[inert]`).
+pub const TW_STATE_INERT : UInt32 = 524288U
 
 ///|
 /// Combined interaction mask gated off automatically when `TW_STATE_DISABLED` is set.
@@ -346,6 +370,15 @@ pub(all) struct VariantCondition {
   peer_selectors : Array[(String, String)]
   data_attrs : Array[(String, String?)]
   aria_attrs : Array[(String, String?)]
+  mut child_scope : Int32
+  mut print_media : Bool
+  mut contrast_more : Bool?
+  mut forced_colors : Bool
+  mut starting_style : Bool
+  extra_pseudos : Array[String]
+  ancestor_selectors : Array[String]
+  arbitrary_variants : Array[String]
+  at_rules : Array[String]
 }
 
 ///|
@@ -370,6 +403,15 @@ pub fn VariantCondition::default() -> VariantCondition {
     peer_selectors: [],
     data_attrs: [],
     aria_attrs: [],
+    child_scope: 0,
+    print_media: false,
+    contrast_more: None,
+    forced_colors: false,
+    starting_style: false,
+    extra_pseudos: [],
+    ancestor_selectors: [],
+    arbitrary_variants: [],
+    at_rules: [],
   }
 }
 
@@ -395,6 +437,15 @@ pub fn VariantCondition::copy(self : VariantCondition) -> VariantCondition {
     peer_selectors: self.peer_selectors.copy(),
     data_attrs: self.data_attrs.copy(),
     aria_attrs: self.aria_attrs.copy(),
+    child_scope: self.child_scope,
+    print_media: self.print_media,
+    contrast_more: self.contrast_more,
+    forced_colors: self.forced_colors,
+    starting_style: self.starting_style,
+    extra_pseudos: self.extra_pseudos.copy(),
+    ancestor_selectors: self.ancestor_selectors.copy(),
+    arbitrary_variants: self.arbitrary_variants.copy(),
+    at_rules: self.at_rules.copy(),
   }
 }
 
@@ -460,6 +511,16 @@ pub fn VariantCondition::matches(
   self : VariantCondition,
   ctx : TwContext,
 ) -> Bool {
+  if self.child_scope != 0 ||
+    self.print_media ||
+    self.forced_colors ||
+    self.starting_style ||
+    self.contrast_more is Some(_) ||
+    self.ancestor_selectors.length() > 0 ||
+    self.arbitrary_variants.length() > 0 ||
+    self.at_rules.length() > 0 {
+    return false
+  }
   match self.dark {
     Some(d) => if d != ctx.dark { return false }
     None => ()
@@ -616,236 +677,4 @@ pub fn VariantCondition::deps(self : VariantCondition) -> UInt32 {
     d = d | TW_DEP_DATA
   }
   d
-}
-
-///|
-/// Border target sides for border declarations.
-#derive(Eq, Debug)
-pub(all) enum BorderSideMask {
-  All
-  Horizontal
-  Vertical
-  Top
-  Right
-  Bottom
-  Left
-  Start
-  End
-}
-
-///|
-/// Corner target mask for border-radius declarations.
-#derive(Eq, Debug)
-pub(all) enum CornerMask {
-  All
-  Top
-  Right
-  Bottom
-  Left
-  TopLeft
-  TopRight
-  BottomRight
-  BottomLeft
-}
-
-///|
-/// Consumer-neutral atomic declaration produced by the Tailwind v4 compiler.
-#derive(Eq, Debug)
-pub(all) enum TwDecl {
-  DefaultFlexRow
-  SetDisplay(Display)
-  SetPosition(Position)
-  SetZIndex(Int32)
-  SetOverflow(OverflowMode)
-  SetOverflowX(OverflowMode)
-  SetOverflowY(OverflowMode)
-  SetVisibilityHidden(Bool)
-  SetFlexDir(FlexDirection)
-  SetFlexWrap(FlexWrap)
-  SetFlexGrow(Double)
-  SetFlexShrink(Double)
-  SetFlexBasis(CssLength)
-  SetAlignItems(AlignItems)
-  SetAlignSelf(AlignSelf)
-  SetAlignContent(AlignContent)
-  SetJustifyContent(JustifyContent)
-  SetWidth(CssLength)
-  SetHeight(CssLength)
-  SetMinWidth(CssLength)
-  SetMaxWidth(CssLength)
-  SetMinHeight(CssLength)
-  SetMaxHeight(CssLength)
-  SetAspectRatio(Double?)
-  SetGridCols(Int32?)
-  SetGridRows(Int32?)
-  SetColSpan(Int32?)
-  SetRowSpan(Int32?)
-  SetGridColStart(Int32?)
-  SetGridRowStart(Int32?)
-  SetGridColEnd(Int32?)
-  SetGridRowEnd(Int32?)
-  SetGridAutoFlow(GridAutoFlowSpec)
-  SetGridColTracks(Array[GridTrackSpec])
-  SetGridRowTracks(Array[GridTrackSpec])
-  SetMarginTop(CssLength)
-  SetMarginRight(CssLength)
-  SetMarginBottom(CssLength)
-  SetMarginLeft(CssLength)
-  SetMarginStart(CssLength)
-  SetMarginEnd(CssLength)
-  SetPaddingTop(CssLength)
-  SetPaddingRight(CssLength)
-  SetPaddingBottom(CssLength)
-  SetPaddingLeft(CssLength)
-  SetPaddingStart(CssLength)
-  SetPaddingEnd(CssLength)
-  SetRowGap(CssLength)
-  SetColumnGap(CssLength)
-  SetTop(CssLength)
-  SetRight(CssLength)
-  SetBottom(CssLength)
-  SetLeft(CssLength)
-  SetInsetStart(CssLength)
-  SetInsetEnd(CssLength)
-  SetBgColor(UInt32)
-  SetBgCurrent(Double)
-  SetBgTheme(String, Double)
-  SetTextColor(UInt32?)
-  SetTextTheme(String, Double)
-  SetFontSize(Double)
-  SetDefaultLineHeightPoints(Double)
-  SetLineHeightMult(Double)
-  SetLineHeightPoints(Double)
-  SetLineHeightEm(Double)
-  SetFontFamily(String?)
-  SetFontWeight(Int32)
-  SetItalic(Bool)
-  SetLetterSpacing(Double)
-  SetTextAlign(TextAlign)
-  SetTextDecoration(TextDecoration)
-  SetTextTransform(TextTransform)
-  SetTruncate(Bool)
-  SetEllipsize(EllipsizeMode)
-  SetWhiteSpace(WhiteSpace)
-  SetNumberOfLines(Int32)
-  SetOpacity(Double)
-  SetCornerRadius(CornerMask, Double)
-  SetCornerCurve(CornerCurve)
-  SetBorderWidth(BorderSideMask, Double)
-  SetBorderColor(BorderSideMask, UInt32)
-  SetBorderCurrent(BorderSideMask, Double)
-  SetBorderTheme(BorderSideMask, String, Double)
-  SetBorderStyle(BorderLineStyle)
-  SetOutlineWidth(Double)
-  SetOutlineOffset(Double)
-  SetOutlineColor(UInt32)
-  SetOutlineCurrent(Double)
-  SetOutlineStyle(BorderLineStyle)
-  SetShadow(Array[BoxShadowSpec])
-  SetShadowColor(UInt32)
-  SetRingWidth(Double)
-  SetRingInset(Bool)
-  SetRingColor(UInt32)
-  SetRingCurrent(Double)
-  SetRingTheme(String, Double)
-  SetRingOffset(Double)
-  SetRingOffsetColor(UInt32)
-  SetGradientKind(GradientKindSpec?)
-  SetGradientFrom(UInt32, Double?)
-  SetGradientVia(UInt32, Double?)
-  SetGradientTo(UInt32, Double?)
-  SetBackdropBlur(Double)
-  SetBlur(Double)
-  SetFilterBrightness(Double)
-  SetFilterContrast(Double)
-  SetFilterGrayscale(Double)
-  SetFilterSaturate(Double)
-  SetFilterSepia(Double)
-  SetFilterHueRotate(Double)
-  SetFilterInvert(Double)
-  SetCursor(CursorStyleSpec)
-  SetPointerEvents(PointerEvents)
-  SetUserSelect(Bool?)
-  SetTransformOp(TransformOp)
-  SetTransformOrigin(String)
-  SetTransformNone
-  SetTransition(Double, Double, (Double, Double, Double)?)
-  SetSpaceX(CssLength)
-  SetSpaceY(CssLength)
-  SetSpaceReverse(Bool, Bool)
-  SetDivideX(Double)
-  SetDivideY(Double)
-  SetDivideColor(UInt32)
-  SetContainer(String)
-}
-
-///|
-/// One compiled Tailwind utility token with its variant condition, cascade rank, and declarations.
-#derive(Eq, Debug)
-pub(all) struct CompiledRule {
-  cond : VariantCondition
-  rank : VariantRank
-  important : Bool
-  decls : Array[TwDecl]
-  raw_token : String
-}
-
-///|
-/// Non-box child-distribution and auxiliary properties emitted alongside `ResolvedStyle`.
-#derive(Eq, Debug)
-pub(all) struct ClassProps {
-  mut space_x : CssLength?
-  mut space_y : CssLength?
-  mut space_reverse_x : Bool
-  mut space_reverse_y : Bool
-  mut divide_x : Double?
-  mut divide_y : Double?
-  mut divide_color : UInt32?
-  mut user_select : Bool?
-  mut blur_radius : Double?
-}
-
-///|
-/// Construct a default empty `ClassProps`.
-pub fn ClassProps::default() -> ClassProps {
-  {
-    space_x: None,
-    space_y: None,
-    space_reverse_x: false,
-    space_reverse_y: false,
-    divide_x: None,
-    divide_y: None,
-    divide_color: None,
-    user_select: None,
-    blur_radius: None,
-  }
-}
-
-///|
-/// Compiled Tailwind v4 class list ready for IR inspection, cached style resolution, or CSS generation.
-#derive(Eq, Debug)
-pub(all) struct CompiledClassList {
-  rules : Array[CompiledRule]
-  deps : UInt32
-  tracked_states : UInt32
-  groups : Array[String]
-  peers : Array[String]
-  containers : Array[String]
-  unknown : Array[String]
-  has_display_flex : Bool
-}
-
-///|
-/// Return an empty `CompiledClassList`.
-pub fn CompiledClassList::empty() -> CompiledClassList {
-  {
-    rules: [],
-    deps: 0U,
-    tracked_states: 0U,
-    groups: [],
-    peers: [],
-    containers: [],
-    unknown: [],
-    has_display_flex: false,
-  }
 }

@@ -1,37 +1,69 @@
-/// - **Overlay**: builder-values — Standard Tailwind v4 CSS rule emission (`to_css_rules`) and deduplicated `TailwindSheet` stylesheet collector.
+/// - **Overlay**: builder-values — Standard Tailwind v4 CSS selector/at-rule emission (`to_css_rules`) and deduplicated `TailwindSheet` stylesheet collector.
+
+///|
+fn needs_css_escape(cu : UInt16) -> Bool {
+  cu == 58 || // ':'
+  cu == 47 || // '/'
+  cu == 91 || // '['
+  cu == 93 || // ']'
+  cu == 40 || // '('
+  cu == 41 || // ')'
+  cu == 35 || // '#'
+  cu == 37 || // '%'
+  cu == 46 || // '.'
+  cu == 33 || // '!'
+  cu == 64 || // '@'
+  cu == 44 || // ','
+  cu == 61 || // '='
+  cu == 92 || // '\\'
+  cu == 32 || // ' '
+  cu == 34 || // '"'
+  cu == 39 || // '\''
+  cu == 43 || // '+'
+  cu == 42 || // '*'
+  cu == 38 || // '&'
+  cu == 62 || // '>'
+  cu == 60 || // '<'
+  cu == 126 || // '~'
+  cu == 36 || // '$'
+  cu == 94 || // '^'
+  cu == 123 || // '{'
+  cu == 125 || // '}'
+  cu == 59 || // ';'
+  cu == 63 // '?'
+}
 
 ///|
 /// Escape a Tailwind utility token into a valid CSS class identifier (without leading `.`).
 pub fn css_escape_class(token : StringView) -> String {
-  let s = token.to_owned()
+  let len = token.length()
+  if len == 0 {
+    return ""
+  }
+  let c0 = token.unsafe_get(0)
+  let mut any_escape = c0 >= 48 && c0 <= 57
+  if !any_escape {
+    let mut i = 0
+    while i < len {
+      if needs_css_escape(token.unsafe_get(i)) {
+        any_escape = true
+        break
+      }
+      i = i + 1
+    }
+  }
+  if !any_escape {
+    return token.to_owned()
+  }
   let buf = StringBuilder()
   let mut idx = 0
-  for c in s {
-    let needs_escape = c == ':' ||
-      c == '/' ||
-      c == '[' ||
-      c == ']' ||
-      c == '(' ||
-      c == ')' ||
-      c == '#' ||
-      c == '%' ||
-      c == '.' ||
-      c == '!' ||
-      c == '@' ||
-      c == ',' ||
-      c == '=' ||
-      c == '\\' ||
-      c == ' ' ||
-      c == '"' ||
-      c == '\'' ||
-      c == '+' ||
-      c == '*' ||
-      c == '&'
+  for c in token {
+    let cu = c.to_int().to_uint16()
     if idx == 0 && c >= '0' && c <= '9' {
       buf.write_string("\\3")
       buf.write_char(c)
       buf.write_char(' ')
-    } else if needs_escape {
+    } else if needs_css_escape(cu) {
       buf.write_char('\\')
       buf.write_char(c)
     } else {
@@ -43,346 +75,22 @@ pub fn css_escape_class(token : StringView) -> String {
 }
 
 ///|
-fn css_theme_color_expr(name : String, alpha : Double) -> String {
-  if alpha >= 0.9999 {
-    "var(--color-\{name})"
-  } else {
-    let pct = (alpha * 1000.0).round() / 10.0
-    "color-mix(in srgb, var(--color-\{name}) \{pct}%, transparent)"
-  }
-}
-
-///|
-fn css_decl_lines(
-  decl : TwDecl,
-  design : DesignSystemSpec,
-  imp : String,
-) -> Array[String] {
-  match decl {
-    DefaultFlexRow => ["flex-direction: row;"]
-    SetDisplay(d) => ["display: \{d.name()}\{imp};"]
-    SetPosition(p) => ["position: \{p.name()}\{imp};"]
-    SetZIndex(z) => ["z-index: \{z}\{imp};"]
-    SetOverflow(m) => ["overflow: \{m.name()}\{imp};"]
-    SetOverflowX(m) => ["overflow-x: \{m.name()}\{imp};"]
-    SetOverflowY(m) => ["overflow-y: \{m.name()}\{imp};"]
-    SetVisibilityHidden(h) => {
-      let kw = if h { "hidden" } else { "visible" }
-      ["visibility: \{kw}\{imp};"]
-    }
-    SetFlexDir(d) => ["flex-direction: \{d.name()}\{imp};"]
-    SetFlexWrap(w) => ["flex-wrap: \{w.name()}\{imp};"]
-    SetFlexGrow(g) => ["flex-grow: \{g}\{imp};"]
-    SetFlexShrink(s) => ["flex-shrink: \{s}\{imp};"]
-    SetFlexBasis(b) => ["flex-basis: \{b.to_css()}\{imp};"]
-    SetAlignItems(a) => ["align-items: \{a.name()}\{imp};"]
-    SetAlignSelf(a) => ["align-self: \{a.name()}\{imp};"]
-    SetAlignContent(a) => ["align-content: \{a.name()}\{imp};"]
-    SetJustifyContent(j) => ["justify-content: \{j.name()}\{imp};"]
-    SetWidth(l) => ["width: \{l.to_css()}\{imp};"]
-    SetHeight(l) => ["height: \{l.to_css()}\{imp};"]
-    SetMinWidth(l) => ["min-width: \{l.to_css()}\{imp};"]
-    SetMaxWidth(l) => ["max-width: \{l.to_css()}\{imp};"]
-    SetMinHeight(l) => ["min-height: \{l.to_css()}\{imp};"]
-    SetMaxHeight(l) => ["max-height: \{l.to_css()}\{imp};"]
-    SetAspectRatio(r) =>
-      match r {
-        Some(v) => ["aspect-ratio: \{v}\{imp};"]
-        None => ["aspect-ratio: auto\{imp};"]
-      }
-    SetGridCols(c) =>
-      match c {
-        Some(n) =>
-          ["grid-template-columns: repeat(\{n}, minmax(0, 1fr))\{imp};"]
-        None => ["grid-template-columns: none\{imp};"]
-      }
-    SetGridRows(r) =>
-      match r {
-        Some(n) => ["grid-template-rows: repeat(\{n}, minmax(0, 1fr))\{imp};"]
-        None => ["grid-template-rows: none\{imp};"]
-      }
-    SetColSpan(s) =>
-      match s {
-        Some(-1) => ["grid-column: 1 / -1\{imp};"]
-        Some(n) => ["grid-column: span \{n} / span \{n}\{imp};"]
-        None => ["grid-column: auto\{imp};"]
-      }
-    SetRowSpan(s) =>
-      match s {
-        Some(-1) => ["grid-row: 1 / -1\{imp};"]
-        Some(n) => ["grid-row: span \{n} / span \{n}\{imp};"]
-        None => ["grid-row: auto\{imp};"]
-      }
-    SetGridColStart(s) =>
-      match s {
-        Some(n) => ["grid-column-start: \{n}\{imp};"]
-        None => ["grid-column-start: auto\{imp};"]
-      }
-    SetGridRowStart(s) =>
-      match s {
-        Some(n) => ["grid-row-start: \{n}\{imp};"]
-        None => ["grid-row-start: auto\{imp};"]
-      }
-    SetGridColEnd(s) =>
-      match s {
-        Some(n) if n > 0 => ["grid-column-end: \{n}\{imp};"]
-        _ => ["grid-column-end: auto\{imp};"]
-      }
-    SetGridRowEnd(s) =>
-      match s {
-        Some(n) if n > 0 => ["grid-row-end: \{n}\{imp};"]
-        _ => ["grid-row-end: auto\{imp};"]
-      }
-    SetGridAutoFlow(f) => ["grid-auto-flow: \{f.name()}\{imp};"]
-    SetGridColTracks(ts) => {
-      let joined = ts.map(fn(t) { t.to_css() }).join(" ")
-      ["grid-template-columns: \{joined}\{imp};"]
-    }
-    SetGridRowTracks(ts) => {
-      let joined = ts.map(fn(t) { t.to_css() }).join(" ")
-      ["grid-template-rows: \{joined}\{imp};"]
-    }
-    SetMarginTop(l) => ["margin-top: \{l.to_css()}\{imp};"]
-    SetMarginRight(l) => ["margin-right: \{l.to_css()}\{imp};"]
-    SetMarginBottom(l) => ["margin-bottom: \{l.to_css()}\{imp};"]
-    SetMarginLeft(l) => ["margin-left: \{l.to_css()}\{imp};"]
-    SetMarginStart(l) => ["margin-inline-start: \{l.to_css()}\{imp};"]
-    SetMarginEnd(l) => ["margin-inline-end: \{l.to_css()}\{imp};"]
-    SetPaddingTop(l) => ["padding-top: \{l.to_css()}\{imp};"]
-    SetPaddingRight(l) => ["padding-right: \{l.to_css()}\{imp};"]
-    SetPaddingBottom(l) => ["padding-bottom: \{l.to_css()}\{imp};"]
-    SetPaddingLeft(l) => ["padding-left: \{l.to_css()}\{imp};"]
-    SetPaddingStart(l) => ["padding-inline-start: \{l.to_css()}\{imp};"]
-    SetPaddingEnd(l) => ["padding-inline-end: \{l.to_css()}\{imp};"]
-    SetRowGap(l) => ["row-gap: \{l.to_css()}\{imp};"]
-    SetColumnGap(l) => ["column-gap: \{l.to_css()}\{imp};"]
-    SetTop(l) => ["top: \{l.to_css()}\{imp};"]
-    SetRight(l) => ["right: \{l.to_css()}\{imp};"]
-    SetBottom(l) => ["bottom: \{l.to_css()}\{imp};"]
-    SetLeft(l) => ["left: \{l.to_css()}\{imp};"]
-    SetInsetStart(l) => ["inset-inline-start: \{l.to_css()}\{imp};"]
-    SetInsetEnd(l) => ["inset-inline-end: \{l.to_css()}\{imp};"]
-    SetBgColor(c) => ["background-color: \{@tokens.rgba_u32_to_css(c)}\{imp};"]
-    SetBgCurrent(_) => ["background-color: currentColor\{imp};"]
-    SetBgTheme(name, a) =>
-      ["background-color: \{css_theme_color_expr(name, a)}\{imp};"]
-    SetTextColor(opt) =>
-      match opt {
-        Some(c) => ["color: \{@tokens.rgba_u32_to_css(c)}\{imp};"]
-        None => ["color: currentColor\{imp};"]
-      }
-    SetTextTheme(name, a) => ["color: \{css_theme_color_expr(name, a)}\{imp};"]
-    SetFontSize(fs) => ["font-size: \{fs}px\{imp};"]
-    SetDefaultLineHeightPoints(lh) => ["line-height: \{lh}px;"]
-    SetLineHeightMult(m) => ["line-height: \{m}\{imp};"]
-    SetLineHeightPoints(p) => ["line-height: \{p}px\{imp};"]
-    SetLineHeightEm(e) => ["line-height: \{e}em\{imp};"]
-    SetFontFamily(opt) =>
-      match opt {
-        Some(f) => ["font-family: \{f}\{imp};"]
-        None => ["font-family: inherit\{imp};"]
-      }
-    SetFontWeight(w) => ["font-weight: \{w}\{imp};"]
-    SetItalic(b) => {
-      let kw = if b { "italic" } else { "normal" }
-      ["font-style: \{kw}\{imp};"]
-    }
-    SetLetterSpacing(ls) => ["letter-spacing: \{ls}px\{imp};"]
-    SetTextAlign(a) => ["text-align: \{a.name()}\{imp};"]
-    SetTextDecoration(td) => ["text-decoration-line: \{td.name()}\{imp};"]
-    SetTextTransform(tt) => ["text-transform: \{tt.name()}\{imp};"]
-    SetTruncate(_) =>
-      ["overflow: hidden\{imp};", "text-overflow: ellipsis\{imp};"]
-    SetEllipsize(em) => ["text-overflow: \{em.name()}\{imp};"]
-    SetWhiteSpace(ws) => ["white-space: \{ws.name()}\{imp};"]
-    SetNumberOfLines(n) =>
-      if n <= 0 {
-        ["-webkit-line-clamp: none\{imp};"]
-      } else {
-        ["-webkit-line-clamp: \{n}\{imp};"]
-      }
-    SetOpacity(o) => ["opacity: \{o}\{imp};"]
-    SetCornerRadius(mask, r) => {
-      let rv = if design.tokens.corner_curve == Square { 0.0 } else { r }
-      match mask {
-        All => ["border-radius: \{rv}px\{imp};"]
-        Top =>
-          [
-            "border-top-left-radius: \{rv}px\{imp};",
-            "border-top-right-radius: \{rv}px\{imp};",
-          ]
-        Right =>
-          [
-            "border-top-right-radius: \{rv}px\{imp};",
-            "border-bottom-right-radius: \{rv}px\{imp};",
-          ]
-        Bottom =>
-          [
-            "border-bottom-right-radius: \{rv}px\{imp};",
-            "border-bottom-left-radius: \{rv}px\{imp};",
-          ]
-        Left =>
-          [
-            "border-top-left-radius: \{rv}px\{imp};",
-            "border-bottom-left-radius: \{rv}px\{imp};",
-          ]
-        TopLeft => ["border-top-left-radius: \{rv}px\{imp};"]
-        TopRight => ["border-top-right-radius: \{rv}px\{imp};"]
-        BottomRight => ["border-bottom-right-radius: \{rv}px\{imp};"]
-        BottomLeft => ["border-bottom-left-radius: \{rv}px\{imp};"]
-      }
-    }
-    SetCornerCurve(c) => ["/* corner-curve: \{c.name()} */"]
-    SetBorderWidth(side, w) =>
-      match side {
-        All => ["border-width: \{w}px\{imp};"]
-        Horizontal =>
-          [
-            "border-left-width: \{w}px\{imp};",
-            "border-right-width: \{w}px\{imp};",
-          ]
-        Vertical =>
-          [
-            "border-top-width: \{w}px\{imp};",
-            "border-bottom-width: \{w}px\{imp};",
-          ]
-        Top => ["border-top-width: \{w}px\{imp};"]
-        Right => ["border-right-width: \{w}px\{imp};"]
-        Bottom => ["border-bottom-width: \{w}px\{imp};"]
-        Left => ["border-left-width: \{w}px\{imp};"]
-        Start => ["border-inline-start-width: \{w}px\{imp};"]
-        End => ["border-inline-end-width: \{w}px\{imp};"]
-      }
-    SetBorderColor(side, c) => {
-      let cs = @tokens.rgba_u32_to_css(c)
-      match side {
-        All => ["border-color: \{cs}\{imp};"]
-        Horizontal =>
-          [
-            "border-left-color: \{cs}\{imp};",
-            "border-right-color: \{cs}\{imp};",
-          ]
-        Vertical =>
-          [
-            "border-top-color: \{cs}\{imp};",
-            "border-bottom-color: \{cs}\{imp};",
-          ]
-        Top => ["border-top-color: \{cs}\{imp};"]
-        Right => ["border-right-color: \{cs}\{imp};"]
-        Bottom => ["border-bottom-color: \{cs}\{imp};"]
-        Left => ["border-left-color: \{cs}\{imp};"]
-        Start => ["border-inline-start-color: \{cs}\{imp};"]
-        End => ["border-inline-end-color: \{cs}\{imp};"]
-      }
-    }
-    SetBorderCurrent(_, _) => ["border-color: currentColor\{imp};"]
-    SetBorderTheme(side, name, a) => {
-      let cs = css_theme_color_expr(name, a)
-      match side {
-        All => ["border-color: \{cs}\{imp};"]
-        Horizontal =>
-          [
-            "border-left-color: \{cs}\{imp};",
-            "border-right-color: \{cs}\{imp};",
-          ]
-        Vertical =>
-          [
-            "border-top-color: \{cs}\{imp};",
-            "border-bottom-color: \{cs}\{imp};",
-          ]
-        Top => ["border-top-color: \{cs}\{imp};"]
-        Right => ["border-right-color: \{cs}\{imp};"]
-        Bottom => ["border-bottom-color: \{cs}\{imp};"]
-        Left => ["border-left-color: \{cs}\{imp};"]
-        Start => ["border-inline-start-color: \{cs}\{imp};"]
-        End => ["border-inline-end-color: \{cs}\{imp};"]
-      }
-    }
-    SetBorderStyle(st) => ["border-style: \{st.name()}\{imp};"]
-    SetOutlineWidth(w) => ["outline-width: \{w}px\{imp};"]
-    SetOutlineOffset(o) => ["outline-offset: \{o}px\{imp};"]
-    SetOutlineColor(c) =>
-      ["outline-color: \{@tokens.rgba_u32_to_css(c)}\{imp};"]
-    SetOutlineCurrent(_) => ["outline-color: currentColor\{imp};"]
-    SetOutlineStyle(st) => ["outline-style: \{st.name()}\{imp};"]
-    SetShadow(layers) =>
-      ["box-shadow: \{@tokens.box_shadows_to_css(layers)}\{imp};"]
-    SetShadowColor(c) =>
-      ["--tw-shadow-color: \{@tokens.rgba_u32_to_css(c)}\{imp};"]
-    SetRingWidth(w) =>
-      ["box-shadow: 0 0 0 \{w}px var(--tw-ring-color, currentColor)\{imp};"]
-    SetRingInset(_) => ["--tw-ring-inset: inset;"]
-    SetRingColor(c) => ["--tw-ring-color: \{@tokens.rgba_u32_to_css(c)}\{imp};"]
-    SetRingCurrent(_) => ["--tw-ring-color: currentColor\{imp};"]
-    SetRingTheme(name, a) =>
-      ["--tw-ring-color: \{css_theme_color_expr(name, a)}\{imp};"]
-    SetRingOffset(w) => ["--tw-ring-offset-width: \{w}px\{imp};"]
-    SetRingOffsetColor(c) =>
-      ["--tw-ring-offset-color: \{@tokens.rgba_u32_to_css(c)}\{imp};"]
-    SetGradientKind(opt) =>
-      match opt {
-        Some(Linear(a)) =>
-          [
-            "background-image: linear-gradient(\{a}deg, var(--tw-gradient-from, transparent), var(--tw-gradient-to, transparent))\{imp};",
-          ]
-        Some(Radial) =>
-          [
-            "background-image: radial-gradient(var(--tw-gradient-from, transparent), var(--tw-gradient-to, transparent))\{imp};",
-          ]
-        Some(Conic) =>
-          [
-            "background-image: conic-gradient(var(--tw-gradient-from, transparent), var(--tw-gradient-to, transparent))\{imp};",
-          ]
-        None => ["background-image: none\{imp};"]
-      }
-    SetGradientFrom(c, _) =>
-      ["--tw-gradient-from: \{@tokens.rgba_u32_to_css(c)}\{imp};"]
-    SetGradientVia(c, _) =>
-      ["--tw-gradient-via: \{@tokens.rgba_u32_to_css(c)}\{imp};"]
-    SetGradientTo(c, _) =>
-      ["--tw-gradient-to: \{@tokens.rgba_u32_to_css(c)}\{imp};"]
-    SetBackdropBlur(r) => ["backdrop-filter: blur(\{r}px)\{imp};"]
-    SetBlur(r) => ["filter: blur(\{r}px)\{imp};"]
-    SetFilterBrightness(v) => ["filter: brightness(\{v})\{imp};"]
-    SetFilterContrast(v) => ["filter: contrast(\{v})\{imp};"]
-    SetFilterGrayscale(v) => ["filter: grayscale(\{v})\{imp};"]
-    SetFilterSaturate(v) => ["filter: saturate(\{v})\{imp};"]
-    SetFilterSepia(v) => ["filter: sepia(\{v})\{imp};"]
-    SetFilterHueRotate(v) => ["filter: hue-rotate(\{v}deg)\{imp};"]
-    SetFilterInvert(v) => ["filter: invert(\{v})\{imp};"]
-    SetCursor(c) => ["cursor: \{c.name()}\{imp};"]
-    SetPointerEvents(pe) => ["pointer-events: \{pe.name()}\{imp};"]
-    SetUserSelect(us) => {
-      let kw = match us {
-        Some(true) => "text"
-        Some(false) => "none"
-        None => "auto"
-      }
-      ["user-select: \{kw}\{imp};"]
-    }
-    SetTransformOp(op) => ["transform: \{op.to_css()}\{imp};"]
-    SetTransformOrigin(orig) => ["transform-origin: \{orig}\{imp};"]
-    SetTransformNone => ["transform: none\{imp};"]
-    SetTransition(dur, del, _) =>
-      [
-        "transition-duration: \{dur}ms\{imp};",
-        "transition-delay: \{del}ms\{imp};",
-      ]
-    SetContainer(cname) =>
-      if cname.length() > 0 {
-        [
-          "container-type: inline-size\{imp};",
-          "container-name: \{cname}\{imp};",
-        ]
-      } else {
-        ["container-type: inline-size\{imp};"]
-      }
-    _ => []
-  }
-}
-
-///|
 fn write_state_pseudos(buf : StringBuilder, states : UInt32) -> Unit {
+  if (states & TW_STATE_EMPTY) != 0U {
+    buf.write_string(":empty")
+  }
+  if (states & TW_STATE_REQUIRED) != 0U {
+    buf.write_string(":required")
+  }
+  if (states & TW_STATE_READ_ONLY) != 0U {
+    buf.write_string(":read-only")
+  }
+  if (states & TW_STATE_PLACEHOLDER_SHOWN) != 0U {
+    buf.write_string(":placeholder-shown")
+  }
+  if (states & TW_STATE_AUTOFILL) != 0U {
+    buf.write_string(":autofill")
+  }
   if (states & TW_STATE_CHECKED) != 0U {
     buf.write_string(":checked")
   }
@@ -410,6 +118,9 @@ fn write_state_pseudos(buf : StringBuilder, states : UInt32) -> Unit {
   if (states & TW_STATE_DISABLED) != 0U {
     buf.write_string(":disabled")
   }
+  if (states & TW_STATE_INERT) != 0U {
+    buf.write_string(":is([inert], [inert] *)")
+  }
   if (states & TW_STATE_EXPANDED) != 0U {
     buf.write_string("[aria-expanded=\"true\"]")
   }
@@ -428,7 +139,11 @@ fn write_state_pseudos(buf : StringBuilder, states : UInt32) -> Unit {
 }
 
 ///|
-fn build_selector(base : String, cond : VariantCondition) -> String {
+fn build_selector(
+  base : String,
+  cond : VariantCondition,
+  child_combinator : Bool,
+) -> String {
   let buf = StringBuilder()
   if cond.dark is Some(true) {
     buf.write_string(".dark ")
@@ -439,6 +154,11 @@ fn build_selector(base : String, cond : VariantCondition) -> String {
     Some(true) => buf.write_string("[dir=\"rtl\"] ")
     Some(false) => buf.write_string("[dir=\"ltr\"] ")
     None => ()
+  }
+  for anc in cond.ancestor_selectors {
+    buf.write_string(":where(")
+    buf.write_string(anc)
+    buf.write_string(") ")
   }
   match cond.group {
     Some((gname, gstates)) => {
@@ -493,7 +213,8 @@ fn build_selector(base : String, cond : VariantCondition) -> String {
   buf.write_string(base)
   write_state_pseudos(buf, cond.states)
   if (cond.not_states & TW_STATE_DISABLED) != 0U &&
-    (cond.states & TW_STATE_INTERACTION) == 0U {
+    (cond.states & TW_STATE_INTERACTION) == 0U &&
+    !cond.extra_pseudos.contains(":not(:disabled)") {
     buf.write_string(":enabled")
   }
   if (cond.position & TW_POS_FIRST) != 0U {
@@ -525,7 +246,26 @@ fn build_selector(base : String, cond : VariantCondition) -> String {
       None => buf.write_string("[aria-\{k}]")
     }
   }
-  buf.to_string()
+  for ep in cond.extra_pseudos {
+    buf.write_string(ep)
+  }
+  let mut sel = buf.to_string()
+  for arb in cond.arbitrary_variants {
+    if arb.contains("&") {
+      sel = arb.replace(old="&", new=sel)
+    } else {
+      sel = "\{sel}\{arb}"
+    }
+  }
+  if cond.child_scope == 1 {
+    sel = "\{sel} > *"
+  } else if cond.child_scope == 2 {
+    sel = "\{sel} *"
+  }
+  if child_combinator {
+    sel = "\{sel} > :not(:last-child)"
+  }
+  sel
 }
 
 ///|
@@ -536,7 +276,11 @@ fn render_rule_css(
 ) -> String? {
   let imp = if rule.important { " !important" } else { "" }
   let props : Array[String] = []
+  let mut has_child_comb = false
   for d in rule.decls {
+    if is_child_combinator_decl(d) {
+      has_child_comb = true
+    }
     for line in css_decl_lines(d, design, imp) {
       props.push(line)
     }
@@ -544,8 +288,14 @@ fn render_rule_css(
   if props.length() == 0 {
     return None
   }
-  let selector = build_selector(sel_base, rule.cond)
+  let selector = build_selector(sel_base, rule.cond, has_child_comb)
   let mut block = "\{selector} { " + props.join(" ") + " }"
+  for ar in rule.cond.at_rules {
+    block = "\{ar} { \{block} }"
+  }
+  if rule.cond.starting_style {
+    block = "@starting-style { \{block} }"
+  }
   for cq in rule.cond.container_queries {
     let name_part = if cq.name.length() > 0 { cq.name + " " } else { "" }
     match cq.min_width {
@@ -585,6 +335,17 @@ fn render_rule_css(
     Some(false) =>
       block = "@media (prefers-reduced-motion: no-preference) { \{block} }"
     None => ()
+  }
+  match rule.cond.contrast_more {
+    Some(true) => block = "@media (prefers-contrast: more) { \{block} }"
+    Some(false) => block = "@media (prefers-contrast: less) { \{block} }"
+    None => ()
+  }
+  if rule.cond.forced_colors {
+    block = "@media (forced-colors: active) { \{block} }"
+  }
+  if rule.cond.print_media {
+    block = "@media print { \{block} }"
   }
   Some(block)
 }
@@ -682,6 +443,50 @@ pub fn TailwindSheet::clear(self : TailwindSheet) -> Unit {
 }
 
 ///|
+fn append_used_keyframes(
+  out : StringBuilder,
+  rules : Array[CompiledRule],
+) -> Unit {
+  let mut has_spin = false
+  let mut has_ping = false
+  let mut has_pulse = false
+  let mut has_bounce = false
+  for r in rules {
+    for d in r.decls {
+      match d {
+        SetAnimation(a) =>
+          if a.has_prefix("spin ") {
+            has_spin = true
+          } else if a.has_prefix("ping ") {
+            has_ping = true
+          } else if a.has_prefix("pulse ") {
+            has_pulse = true
+          } else if a.has_prefix("bounce ") {
+            has_bounce = true
+          }
+        _ => ()
+      }
+    }
+  }
+  if has_spin {
+    out.write_string("@keyframes spin { to { transform: rotate(360deg); } }\n")
+  }
+  if has_ping {
+    out.write_string(
+      "@keyframes ping { 75%, 100% { transform: scale(2); opacity: 0; } }\n",
+    )
+  }
+  if has_pulse {
+    out.write_string("@keyframes pulse { 50% { opacity: 0.5; } }\n")
+  }
+  if has_bounce {
+    out.write_string(
+      "@keyframes bounce { 0%, 100% { transform: translateY(-25%); animation-timing-function: cubic-bezier(0.8, 0, 1, 1); } 50% { transform: none; animation-timing-function: cubic-bezier(0, 0, 0.2, 1); } }\n",
+    )
+  }
+}
+
+///|
 /// Emit a deterministic, cascade-sorted CSS stylesheet for all collected utility classes.
 /// When `include_theme_vars` is `true`, prepends the design system's CSS custom-properties block.
 pub fn TailwindSheet::to_css(
@@ -728,5 +533,6 @@ pub fn TailwindSheet::to_css(
       None => ()
     }
   }
+  append_used_keyframes(out, rules)
   out.to_string()
 }

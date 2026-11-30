@@ -21,6 +21,7 @@ pub using @tokens {
   type TransitionSpec,
   type Display,
   type Position,
+  type BoxSizing,
   type OverflowMode,
   type FlexDirection,
   type FlexWrap,
@@ -46,7 +47,7 @@ pub using @tokens {
 ///|
 /// Return the semantic version string of `opraying/tailwind`.
 pub fn version() -> String {
-  "0.1.0"
+  "0.2.0"
 }
 
 ///|

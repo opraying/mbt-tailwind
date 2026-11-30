@@ -3,7 +3,7 @@
 ///|
 /// Resolve a default Tailwind spacing scale step (`"0"`, `"px"`, `"0.5"`..`"96"`) to CSS pixels (`1rem = 16px`).
 pub fn spacing_px(scale : StringView) -> Double? {
-  match scale.to_owned() {
+  match scale {
     "0" => Some(0.0)
     "px" => Some(1.0)
     "0.5" => Some(2.0)
@@ -89,7 +89,7 @@ pub fn spacing_defaults() -> Array[(String, Double)] {
 /// Resolve a legacy Tailwind `text-*` font-size token (`xs`..`9xl`) to CSS pixels.
 /// Note: `5xl` returns `54.0` for legacy compatibility; use `text_scale_entry` for Tailwind v4 (`48.0`).
 pub fn text_size_px(scale : StringView) -> Double? {
-  match scale.to_owned() {
+  match scale {
     "xs" => Some(12.0)
     "sm" => Some(14.0)
     "base" => Some(16.0)
@@ -110,7 +110,7 @@ pub fn text_size_px(scale : StringView) -> Double? {
 ///|
 /// Resolve a Tailwind v4 paired `(font_size_px, line_height_px)` typography scale entry (`xs`..`9xl`).
 pub fn text_scale_entry(scale : StringView) -> (Double, Double)? {
-  match scale.to_owned() {
+  match scale {
     "xs" => Some((12.0, 16.0))
     "sm" => Some((14.0, 20.0))
     "base" => Some((16.0, 24.0))

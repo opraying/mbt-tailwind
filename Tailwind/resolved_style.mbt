@@ -1,4 +1,4 @@
-/// - **Overlay**: builder-values — Consumer-neutral `ResolvedStyle` container covering layout, typography, colors, borders, shadows, filters, transforms, and interactivity.
+/// - **Overlay**: builder-values — Consumer-neutral `ResolvedStyle` container covering layout, typography, colors, borders, shadows, filters, transforms, SVG, and interactivity.
 
 ///|
 /// Consumer-neutral resolved style produced by evaluating a `CompiledClassList` against a `TwContext`.
@@ -7,6 +7,8 @@ pub(all) struct ResolvedStyle {
   // Layout & Positioning
   mut display : Display?
   mut position : Position?
+  mut box_sizing : BoxSizing?
+  mut order : Int32?
   mut z_index : Int32
   mut width : CssLength?
   mut height : CssLength?
@@ -45,8 +47,17 @@ pub(all) struct ResolvedStyle {
   mut align_self : AlignSelf?
   mut align_content : AlignContent?
   mut justify_content : JustifyContent?
+  mut justify_items : String?
+  mut justify_self : String?
+  mut place_content : String?
+  mut place_items : String?
+  mut place_self : String?
   mut grid_cols : Int32?
   mut grid_rows : Int32?
+  mut grid_cols_subgrid : Bool
+  mut grid_rows_subgrid : Bool
+  mut grid_auto_cols : String?
+  mut grid_auto_rows : String?
   mut col_span : Int32?
   mut row_span : Int32?
   mut grid_col_start : Int32?
@@ -61,6 +72,7 @@ pub(all) struct ResolvedStyle {
   mut font_size : Double?
   mut font_weight : Int32?
   mut font_family : String?
+  mut font_variant_numeric : String?
   mut italic : Bool?
   mut line_height : Double?
   mut line_height_points : Double?
@@ -68,6 +80,15 @@ pub(all) struct ResolvedStyle {
   mut letter_spacing : Double?
   mut text_align : TextAlign?
   mut text_decoration : TextDecoration?
+  mut text_decoration_color : RgbaColor?
+  mut text_decoration_style : String?
+  mut text_decoration_thickness : String?
+  mut underline_offset : String?
+  mut text_indent : CssLength?
+  mut vertical_align : String?
+  mut overflow_wrap : String?
+  mut word_break : String?
+  mut text_wrap : String?
   mut text_transform : TextTransform?
   mut truncate : Bool
   mut ellipsize : EllipsizeMode?
@@ -96,11 +117,24 @@ pub(all) struct ResolvedStyle {
   mut backdrop_filter_css : String?
   mut backdrop_blur : Double?
   mut opacity : Double
-  // Transforms & Transitions
+  // Transforms, Transitions & Animations
   mut transforms : Array[TransformOp]
   mut transform_origin : String?
   mut transition : TransitionSpec?
-  // Overflow & Interactivity & Container
+  mut transition_property : String?
+  mut transition_timing : String?
+  mut animation : String?
+  // SVG, Media & Visual Effects
+  mut fill : String?
+  mut stroke : String?
+  mut stroke_width : String?
+  mut object_fit : String?
+  mut object_position : String?
+  mut mix_blend_mode : String?
+  mut isolation : String?
+  mut accent_color : String?
+  mut caret_color : String?
+  // Overflow & Interactivity & Container & Custom Props
   mut overflow_x : OverflowMode?
   mut overflow_y : OverflowMode?
   mut overflow_hidden : Bool
@@ -108,8 +142,12 @@ pub(all) struct ResolvedStyle {
   mut cursor : CursorStyleSpec?
   mut pointer_events : PointerEvents?
   mut user_select : Bool?
+  mut appearance : String?
+  mut resize : String?
+  mut will_change : String?
   mut is_container : Bool
   mut container_name : String?
+  custom_props : Map[String, String]
 }
 
 ///|
@@ -118,6 +156,8 @@ pub fn ResolvedStyle::default() -> ResolvedStyle {
   {
     display: None,
     position: None,
+    box_sizing: None,
+    order: None,
     z_index: 0,
     width: None,
     height: None,
@@ -155,8 +195,17 @@ pub fn ResolvedStyle::default() -> ResolvedStyle {
     align_self: None,
     align_content: None,
     justify_content: None,
+    justify_items: None,
+    justify_self: None,
+    place_content: None,
+    place_items: None,
+    place_self: None,
     grid_cols: None,
     grid_rows: None,
+    grid_cols_subgrid: false,
+    grid_rows_subgrid: false,
+    grid_auto_cols: None,
+    grid_auto_rows: None,
     col_span: None,
     row_span: None,
     grid_col_start: None,
@@ -170,6 +219,7 @@ pub fn ResolvedStyle::default() -> ResolvedStyle {
     font_size: None,
     font_weight: None,
     font_family: None,
+    font_variant_numeric: None,
     italic: None,
     line_height: None,
     line_height_points: None,
@@ -177,6 +227,15 @@ pub fn ResolvedStyle::default() -> ResolvedStyle {
     letter_spacing: None,
     text_align: None,
     text_decoration: None,
+    text_decoration_color: None,
+    text_decoration_style: None,
+    text_decoration_thickness: None,
+    underline_offset: None,
+    text_indent: None,
+    vertical_align: None,
+    overflow_wrap: None,
+    word_break: None,
+    text_wrap: None,
     text_transform: None,
     truncate: false,
     ellipsize: None,
@@ -205,6 +264,18 @@ pub fn ResolvedStyle::default() -> ResolvedStyle {
     transforms: [],
     transform_origin: None,
     transition: None,
+    transition_property: None,
+    transition_timing: None,
+    animation: None,
+    fill: None,
+    stroke: None,
+    stroke_width: None,
+    object_fit: None,
+    object_position: None,
+    mix_blend_mode: None,
+    isolation: None,
+    accent_color: None,
+    caret_color: None,
     overflow_x: None,
     overflow_y: None,
     overflow_hidden: false,
@@ -212,8 +283,12 @@ pub fn ResolvedStyle::default() -> ResolvedStyle {
     cursor: None,
     pointer_events: None,
     user_select: None,
+    appearance: None,
+    resize: None,
+    will_change: None,
     is_container: false,
     container_name: None,
+    custom_props: Map([]),
   }
 }
 

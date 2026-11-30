@@ -1,0 +1,59 @@
+{
+  "tag": "0.2.0",
+  "version": "0.2.0",
+  "timestamp": "2026-12-01T01:02:00Z",
+  "native": {
+    "cold_compile_corpus_x200": {
+      "checksum": 1275800,
+      "median_ms": 15.186,
+      "min_ms": 14.704
+    },
+    "warm_lru_lookup_50k": {
+      "checksum": 182955,
+      "median_ms": 7.415,
+      "min_ms": 7.33
+    },
+    "cn_merge_10k": {
+      "checksum": 475000,
+      "median_ms": 20.442,
+      "min_ms": 20.164
+    },
+    "restyle_1k_nodes_x20": {
+      "checksum": 168300,
+      "median_ms": 4.876,
+      "min_ms": 4.127
+    },
+    "sheet_css_gen_x200": {
+      "checksum": 1715000,
+      "median_ms": 38.359,
+      "min_ms": 37.529
+    }
+  },
+  "js": {
+    "cold_compile_corpus_x200": {
+      "checksum": 1275800,
+      "median_ms": 154.59,
+      "min_ms": 152.035
+    },
+    "warm_lru_lookup_50k": {
+      "checksum": 182955,
+      "median_ms": 121.141,
+      "min_ms": 118.548
+    },
+    "cn_merge_10k": {
+      "checksum": 475000,
+      "median_ms": 135.983,
+      "min_ms": 133.024
+    },
+    "restyle_1k_nodes_x20": {
+      "checksum": 168300,
+      "median_ms": 117.059,
+      "min_ms": 116.032
+    },
+    "sheet_css_gen_x200": {
+      "checksum": 1715000,
+      "median_ms": 211.695,
+      "min_ms": 209.997
+    }
+  }
+}

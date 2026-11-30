@@ -126,3 +126,84 @@ test "shadow, ring, gap, size, text, font, bg, and bracketed variants" {
   assert_eq(@TailwindMerge.cn_merge("glass glass-clear"), "glass-clear")
   assert_eq(@TailwindMerge.cn_merge("flex hidden"), "hidden")
 }
+
+///|
+test "Tailwind v4 cn_merge rules: text/leading, inset-ring/shadow, logical, space/divide, wrap/break, arbitrary" {
+  // text-sm/6 overrides leading-*, while leading-* preserves text-sm
+  assert_eq(@TailwindMerge.cn_merge("leading-6 text-sm/8"), "text-sm/8")
+  assert_eq(
+    @TailwindMerge.cn_merge("text-sm/8 leading-6"),
+    "text-sm/8 leading-6",
+  )
+  assert_eq(@TailwindMerge.cn_merge("text-sm leading-6"), "text-sm leading-6")
+  assert_eq(@TailwindMerge.cn_merge("text-sm text-lg/7"), "text-lg/7")
+
+  // inset-ring vs ring and inset-shadow vs shadow stay independent
+  assert_eq(
+    @TailwindMerge.cn_merge(
+      "ring-2 inset-ring inset-ring-2 inset-ring-blue-500",
+    ),
+    "ring-2 inset-ring-2 inset-ring-blue-500",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("shadow-md inset-shadow-xs inset-shadow-sm"),
+    "shadow-md inset-shadow-sm",
+  )
+
+  // Logical spacing, inset, border, and rounded corners
+  assert_eq(@TailwindMerge.cn_merge("ps-4 pe-2 p-6"), "p-6")
+  assert_eq(@TailwindMerge.cn_merge("ms-4 me-2 m-0"), "m-0")
+  assert_eq(@TailwindMerge.cn_merge("start-4 inset-s-2"), "inset-s-2")
+  assert_eq(@TailwindMerge.cn_merge("start-4 end-2 inset-0"), "inset-0")
+  assert_eq(
+    @TailwindMerge.cn_merge("border-s-2 border-e-4 border-2"),
+    "border-2",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("rounded-ss-md rounded-s-lg"),
+    "rounded-s-lg",
+  )
+  assert_eq(@TailwindMerge.cn_merge("rounded-s-lg rounded-xl"), "rounded-xl")
+
+  // space-x is distinct from gap-x; divide width/style/color stay separate
+  assert_eq(
+    @TailwindMerge.cn_merge("gap-x-4 space-x-2 space-x-6"),
+    "gap-x-4 space-x-6",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("divide-x divide-x-2 divide-dashed divide-blue-500"),
+    "divide-x-2 divide-dashed divide-blue-500",
+  )
+
+  // wrap-* / break-* / box-* / order-* / decoration-* / object-* / arbitrary [prop:val]
+  assert_eq(
+    @TailwindMerge.cn_merge("wrap-break-word wrap-anywhere"),
+    "wrap-anywhere",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("break-words break-all break-normal"),
+    "break-normal",
+  )
+  assert_eq(@TailwindMerge.cn_merge("box-border box-content"), "box-content")
+  assert_eq(@TailwindMerge.cn_merge("order-first -order-2"), "-order-2")
+  assert_eq(
+    @TailwindMerge.cn_merge(
+      "decoration-solid decoration-wavy decoration-2 decoration-blue-500",
+    ),
+    "decoration-wavy decoration-2 decoration-blue-500",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("object-cover object-top object-contain"),
+    "object-top object-contain",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("tabular-nums lining-nums normal-nums"),
+    "normal-nums",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge(
+      "[mask-type:luminance] [mask-type:alpha] [--card-pad:12px] [--card-pad:16px]",
+    ),
+    "[mask-type:alpha] [--card-pad:16px]",
+  )
+}

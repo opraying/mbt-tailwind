@@ -1,47 +1,26 @@
-/// - **Overlay**: builder-values — Conflict-group Tailwind class list deduplication preserving variant prefixes and important modifiers.
+/// - **Overlay**: builder-values — Zero-alloc `StringView`-scanning conflict-group Tailwind class deduplication preserving variant prefixes and important modifiers.
 
 ///|
-fn is_ws(c : Char) -> Bool {
-  c == ' ' || c == '\t' || c == '\n' || c == '\r'
+fn is_ws_cu(cu : UInt16) -> Bool {
+  cu == 32 || cu == 9 || cu == 10 || cu == 13
 }
 
 ///|
-fn split_ws(s : StringView) -> Array[String] {
-  let out : Array[String] = []
-  let src = s.to_owned()
-  let mut start = -1
-  let mut i = 0
-  for c in src {
-    if is_ws(c) {
-      if start >= 0 {
-        out.push(src.clamped_view(start~, end=i).to_owned())
-        start = -1
-      }
-    } else if start < 0 {
-      start = i
-    }
-    i = i + 1
-  }
-  if start >= 0 {
-    out.push(src.clamped_view(start~).to_owned())
-  }
-  out
-}
-
-///|
-/// Split a Tailwind token into `(variant_prefix, utility_body)` respecting `[...]` and `(...)`.
-fn split_prefix_body(token : String) -> (String, String) {
+/// Split a Tailwind token `StringView` into `(variant_prefix, utility_body)` respecting `[...]` and `(...)`.
+fn split_prefix_body_view(token : StringView) -> (StringView, StringView) {
+  let len = token.length()
   let mut depth = 0
   let mut last_colon = -1
   let mut i = 0
-  for c in token {
-    if c == '[' || c == '(' {
+  while i < len {
+    let cu = token.unsafe_get(i)
+    if cu == 91 || cu == 40 {
       depth = depth + 1
-    } else if c == ']' || c == ')' {
+    } else if cu == 93 || cu == 41 {
       if depth > 0 {
         depth = depth - 1
       }
-    } else if c == ':' && depth == 0 {
+    } else if cu == 58 && depth == 0 {
       last_colon = i
     }
     i = i + 1
@@ -50,49 +29,66 @@ fn split_prefix_body(token : String) -> (String, String) {
     ("", token)
   } else {
     (
-      token.clamped_view(end=last_colon).to_owned(),
-      token.clamped_view(start=last_colon + 1).to_owned(),
+      token.clamped_view(end=last_colon),
+      token.clamped_view(start=last_colon + 1),
     )
   }
 }
 
 ///|
-fn body_is_important(body : String) -> Bool {
-  (body.has_prefix("!") && body.length() > 1) ||
-  (body.has_suffix("!") && body.length() > 1)
-}
-
-///|
-fn merge_tokens(tokens : Array[String]) -> String {
-  let kept : Array[String?] = []
-  let index : Map[String, (Int32, Bool)] = Map([])
-  for token in tokens {
-    let (prefix, body) = split_prefix_body(token)
-    let family = body_family(body)
-    let key = if prefix.length() > 0 { prefix + ":" + family } else { family }
-    let incoming = body_is_important(body)
-    let mut blocked = false
-    fn drop(other : String) -> Unit {
-      let other_key = if prefix.length() > 0 {
-        prefix + ":" + other
-      } else {
-        other
-      }
-      match index.get(other_key) {
-        None => ()
-        Some((at, important)) =>
-          if important && !incoming {
-            blocked = true
-          } else {
-            kept[at] = None
-            ignore(index.remove(other_key))
-          }
-      }
+fn merge_into(
+  input : StringView,
+  kept : Array[StringView?],
+  index : Map[String, (Int32, Bool)],
+) -> Unit {
+  let len = input.length()
+  let mut i = 0
+  while i < len {
+    while i < len && is_ws_cu(input.unsafe_get(i)) {
+      i = i + 1
     }
-    drop(family)
+    if i >= len {
+      break
+    }
+    let start = i
+    while i < len && !is_ws_cu(input.unsafe_get(i)) {
+      i = i + 1
+    }
+    let token = input.clamped_view(start~, end=i)
+    let (prefix, body) = split_prefix_body_view(token)
+    let (_, incoming) = strip_important_view(body)
+    let (family, has_text_lh) = body_family_view(body)
+    let has_prefix = prefix.length() > 0
+    let prefix_colon = if has_prefix { prefix.to_owned() + ":" } else { "" }
+    let key = if has_prefix { prefix_colon + family } else { family }
+    let mut blocked = false
+    match index.get(key) {
+      None => ()
+      Some((at, important)) =>
+        if important && !incoming {
+          blocked = true
+        } else {
+          kept[at] = None
+          ignore(index.remove(key))
+        }
+    }
     if !blocked {
-      for other in supersede(family) {
-        drop(other)
+      let sup = supersede(family, has_text_lh)
+      if sup.length() > 0 {
+        for other in sup {
+          let other_key = if has_prefix { prefix_colon + other } else { other }
+          match index.get(other_key) {
+            None => ()
+            Some((at, important)) =>
+              if important && !incoming {
+                blocked = true
+                break
+              } else {
+                kept[at] = None
+                ignore(index.remove(other_key))
+              }
+          }
+        }
       }
     }
     if !blocked {
@@ -100,14 +96,25 @@ fn merge_tokens(tokens : Array[String]) -> String {
       kept.push(Some(token))
     }
   }
-  let out : Array[String] = []
-  for t in kept {
-    match t {
-      Some(s) => out.push(s)
+}
+
+///|
+fn join_kept(kept : Array[StringView?]) -> String {
+  let buf = StringBuilder()
+  let mut first = true
+  for item in kept {
+    match item {
+      Some(sv) => {
+        if !first {
+          buf.write_char(' ')
+        }
+        buf.write_view(sv)
+        first = false
+      }
       None => ()
     }
   }
-  out.join(" ")
+  buf.to_string()
 }
 
 ///|
@@ -115,24 +122,33 @@ fn merge_tokens(tokens : Array[String]) -> String {
 /// Later tokens win within the same variant prefix and conflict group.
 /// An earlier `!utility` or `utility!` important token is preserved over a later plain utility.
 pub fn cn_merge(input : StringView) -> String {
-  let tokens = split_ws(input)
-  if tokens.length() == 0 {
+  if input.length() == 0 {
     return ""
   }
-  merge_tokens(tokens)
+  let kept : Array[StringView?] = []
+  let index : Map[String, (Int32, Bool)] = Map([])
+  merge_into(input, kept, index)
+  if kept.length() == 0 {
+    return ""
+  }
+  join_kept(kept)
 }
 
 ///|
 /// Concatenate and deduplicate conflicting Tailwind utility classes across multiple strings.
 pub fn cn_merge_all(inputs : ArrayView[String]) -> String {
-  let tokens : Array[String] = []
-  for chunk in inputs {
-    for tok in split_ws(chunk) {
-      tokens.push(tok)
-    }
-  }
-  if tokens.length() == 0 {
+  if inputs.length() == 0 {
     return ""
   }
-  merge_tokens(tokens)
+  let kept : Array[StringView?] = []
+  let index : Map[String, (Int32, Bool)] = Map([])
+  for chunk in inputs {
+    if chunk.length() > 0 {
+      merge_into(chunk, kept, index)
+    }
+  }
+  if kept.length() == 0 {
+    return ""
+  }
+  join_kept(kept)
 }

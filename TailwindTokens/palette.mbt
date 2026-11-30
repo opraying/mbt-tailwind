@@ -1,20 +1,20 @@
-/// - **Overlay**: builder-values — Tailwind v3 and v4 static RGB color palette lookup tables.
+/// - **Overlay**: builder-values — Tailwind v3 (static sRGB) and Tailwind v4.3.2 (OKLCH gamut-mapped sRGB) color palette lookup tables.
 
 ///|
-fn last_dash(name : String) -> Int32? {
-  let mut last : Int32? = None
-  let mut i = 0
-  for c in name {
-    if c == '-' {
-      last = Some(i)
+fn last_dash_view(name : StringView) -> Int32? {
+  let len = name.length()
+  let mut i = len - 1
+  while i >= 0 {
+    if name.unsafe_get(i) == 45 {
+      return Some(i)
     }
-    i = i + 1
+    i = i - 1
   }
-  last
+  None
 }
 
 ///|
-fn shade_index(s : String) -> Int32? {
+fn shade_index_view(s : StringView) -> Int32? {
   match s {
     "50" => Some(0)
     "100" => Some(1)
@@ -33,7 +33,7 @@ fn shade_index(s : String) -> Int32? {
 
 ///|
 /// Tailwind v3 family shades 50..950 as `0xRRGGBB`.
-fn family_shades(fam : String) -> Array[UInt32]? {
+fn family_shades(fam : StringView) -> Array[UInt32]? {
   match fam {
     "slate" =>
       Some([
@@ -138,22 +138,21 @@ fn family_shades(fam : String) -> Array[UInt32]? {
 /// Look up a Tailwind v3 palette color (`slate-900`, `white`, `black`) as `0xRRGGBB`.
 /// Returns `None` for `transparent`, v4-only families (`neutral`, `stone`, `lime`), or unknown names.
 pub fn palette_rgb(name : StringView) -> UInt32? {
-  let s = name.to_owned()
-  if s == "white" {
+  if name == "white" {
     Some(0xFFFFFFU)
-  } else if s == "black" {
+  } else if name == "black" {
     Some(0x000000U)
   } else {
-    match last_dash(s) {
+    match last_dash_view(name) {
       None => None
       Some(dash) =>
         if dash <= 0 {
           None
         } else {
-          match family_shades(s.clamped_view(end=dash).to_owned()) {
+          match family_shades(name.clamped_view(end=dash)) {
             None => None
             Some(fam) =>
-              match shade_index(s.clamped_view(start=dash + 1).to_owned()) {
+              match shade_index_view(name.clamped_view(start=dash + 1)) {
                 None => None
                 Some(i) => if i < fam.length() { Some(fam[i]) } else { None }
               }
@@ -164,52 +163,147 @@ pub fn palette_rgb(name : StringView) -> UInt32? {
 }
 
 ///|
-/// Additional Tailwind v4 palette families (`neutral`, `stone`, `lime`).
-fn v4_extra_family_shades(fam : String) -> Array[UInt32]? {
+/// Official Tailwind CSS v4.3.2 22-family palette shades 50..950 (OKLCH gamut-mapped sRGB `0xRRGGBB`).
+fn v4_family_shades(fam : StringView) -> Array[UInt32]? {
   match fam {
+    "slate" =>
+      Some([
+        0xF8FAFCU, 0xF1F5F9U, 0xE2E8F0U, 0xCAD5E2U, 0x90A1B9U, 0x62748EU, 0x45556CU,
+        0x314158U, 0x1D293DU, 0x0F172BU, 0x020618U,
+      ])
+    "gray" =>
+      Some([
+        0xF9FAFBU, 0xF3F4F6U, 0xE5E7EBU, 0xD1D5DCU, 0x99A1AFU, 0x6A7282U, 0x4A5565U,
+        0x364153U, 0x1E2939U, 0x101828U, 0x030712U,
+      ])
+    "zinc" =>
+      Some([
+        0xFAFAFAU, 0xF4F4F5U, 0xE4E4E7U, 0xD4D4D8U, 0x9F9FA9U, 0x71717BU, 0x52525CU,
+        0x3F3F47U, 0x27272AU, 0x18181BU, 0x09090BU,
+      ])
     "neutral" =>
       Some([
-        0xFAFAFAU, 0xF5F5F5U, 0xE5E5E5U, 0xD4D4D4U, 0xA3A3A3U, 0x737373U, 0x525252U,
+        0xFAFAFAU, 0xF5F5F5U, 0xE5E5E5U, 0xD4D4D4U, 0xA1A1A1U, 0x737373U, 0x525252U,
         0x404040U, 0x262626U, 0x171717U, 0x0A0A0AU,
       ])
     "stone" =>
       Some([
-        0xFAFAF9U, 0xF5F5F4U, 0xE7E5E4U, 0xD6D3D1U, 0xA8A29EU, 0x78716CU, 0x57534EU,
-        0x44403CU, 0x292524U, 0x1C1917U, 0x0C0A09U,
+        0xFAFAF9U, 0xF5F5F4U, 0xE7E5E4U, 0xD6D3D1U, 0xA6A09BU, 0x79716BU, 0x57534DU,
+        0x44403BU, 0x292524U, 0x1C1917U, 0x0C0A09U,
+      ])
+    "red" =>
+      Some([
+        0xFEF2F2U, 0xFFE2E2U, 0xFFC9C9U, 0xFFA2A2U, 0xFF6467U, 0xFB2C36U, 0xE7000BU,
+        0xC10007U, 0x9F0712U, 0x82181AU, 0x460809U,
+      ])
+    "orange" =>
+      Some([
+        0xFFF7EDU, 0xFFEDD4U, 0xFFD6A8U, 0xFFB86AU, 0xFF8904U, 0xFF6900U, 0xF54A00U,
+        0xCA3500U, 0x9F2D00U, 0x7E2A0CU, 0x441306U,
+      ])
+    "amber" =>
+      Some([
+        0xFFFBEBU, 0xFEF3C6U, 0xFEE685U, 0xFFD230U, 0xFFB900U, 0xFE9A00U, 0xE17100U,
+        0xBB4D00U, 0x973C00U, 0x7B3306U, 0x461901U,
+      ])
+    "yellow" =>
+      Some([
+        0xFEFCE8U, 0xFEF9C2U, 0xFFF085U, 0xFFDF20U, 0xFDC700U, 0xF0B100U, 0xD08700U,
+        0xA65F00U, 0x894B00U, 0x733E0AU, 0x432004U,
       ])
     "lime" =>
       Some([
-        0xF7FEE7U, 0xECFCCBU, 0xD9F99DU, 0xBEF264U, 0xA3E635U, 0x84CC16U, 0x65A30DU,
-        0x4D7C0FU, 0x3F6212U, 0x365314U, 0x1A2E05U,
+        0xF7FEE7U, 0xECFCCAU, 0xD8F999U, 0xBBF451U, 0x9AE600U, 0x7CCF00U, 0x5EA500U,
+        0x497D00U, 0x3C6300U, 0x35530EU, 0x192E03U,
+      ])
+    "green" =>
+      Some([
+        0xF0FDF4U, 0xDBFCE7U, 0xB9F8CFU, 0x7BF1A8U, 0x05DF72U, 0x00C950U, 0x00A63EU,
+        0x008236U, 0x016630U, 0x0D542BU, 0x032E15U,
+      ])
+    "emerald" =>
+      Some([
+        0xECFDF5U, 0xD0FAE5U, 0xA4F4CFU, 0x5EE9B5U, 0x00D492U, 0x00BC7DU, 0x009966U,
+        0x007A55U, 0x006045U, 0x004F3BU, 0x002C22U,
+      ])
+    "teal" =>
+      Some([
+        0xF0FDFAU, 0xCBFBF1U, 0x96F7E4U, 0x46EDD5U, 0x00D5BEU, 0x00BBA7U, 0x009689U,
+        0x00786FU, 0x005F5AU, 0x0B4F4AU, 0x022F2EU,
+      ])
+    "cyan" =>
+      Some([
+        0xECFEFFU, 0xCEFAFEU, 0xA2F4FDU, 0x53EAFDU, 0x00D3F3U, 0x00B8DBU, 0x0092B8U,
+        0x007595U, 0x005F78U, 0x104E64U, 0x053345U,
+      ])
+    "sky" =>
+      Some([
+        0xF0F9FFU, 0xDFF2FEU, 0xB8E6FEU, 0x74D4FFU, 0x00BCFFU, 0x00A6F4U, 0x0084D1U,
+        0x0069A8U, 0x00598AU, 0x024A70U, 0x052F4AU,
+      ])
+    "blue" =>
+      Some([
+        0xEFF6FFU, 0xDBEAFEU, 0xBEDBFFU, 0x8EC5FFU, 0x50A2FFU, 0x2B7FFFU, 0x155DFCU,
+        0x1447E6U, 0x193CB8U, 0x1C398EU, 0x162556U,
+      ])
+    "indigo" =>
+      Some([
+        0xEEF2FFU, 0xE0E7FFU, 0xC6D2FFU, 0xA3B3FFU, 0x7C86FFU, 0x615FFFU, 0x4F39F6U,
+        0x432DD7U, 0x372AACU, 0x312C85U, 0x1E1A4DU,
+      ])
+    "violet" =>
+      Some([
+        0xF5F3FFU, 0xEDE9FEU, 0xDDD6FFU, 0xC4B4FFU, 0xA684FFU, 0x8E51FFU, 0x7F22FEU,
+        0x7008E7U, 0x5D0EC0U, 0x4D179AU, 0x2F0D68U,
+      ])
+    "purple" =>
+      Some([
+        0xFAF5FFU, 0xF3E8FFU, 0xE9D4FFU, 0xDAB2FFU, 0xC27AFFU, 0xAD46FFU, 0x9810FAU,
+        0x8200DBU, 0x6E11B0U, 0x59168BU, 0x3C0366U,
+      ])
+    "fuchsia" =>
+      Some([
+        0xFDF4FFU, 0xFAE8FFU, 0xF6CFFFU, 0xF4A8FFU, 0xED6AFFU, 0xE12AFBU, 0xC800DEU,
+        0xA800B7U, 0x8A0194U, 0x721378U, 0x4B004FU,
+      ])
+    "pink" =>
+      Some([
+        0xFDF2F8U, 0xFCE7F3U, 0xFCCEE8U, 0xFDA5D5U, 0xFB64B6U, 0xF6339AU, 0xE60076U,
+        0xC6005CU, 0xA3004CU, 0x861043U, 0x510424U,
+      ])
+    "rose" =>
+      Some([
+        0xFFF1F2U, 0xFFE4E6U, 0xFFCCD3U, 0xFFA1ADU, 0xFF637EU, 0xFF2056U, 0xEC003FU,
+        0xC70036U, 0xA50036U, 0x8B0836U, 0x4D0218U,
       ])
     _ => None
   }
 }
 
 ///|
-/// Look up any color in the full 22-family Tailwind v4 palette (`slate`, `gray`, `zinc`,
-/// `neutral`, `stone`, `red`..`rose`, `white`, `black`) as `0xRRGGBB`.
+/// Look up any color in the official Tailwind CSS v4.3.2 22-family OKLCH gamut-mapped sRGB palette
+/// (`slate`, `gray`, `zinc`, `neutral`, `stone`, `red`..`rose`, `white`, `black`) as `0xRRGGBB`.
 pub fn palette_v4_rgb(name : StringView) -> UInt32? {
-  match palette_rgb(name) {
-    Some(c) => Some(c)
-    None => {
-      let s = name.to_owned()
-      match last_dash(s) {
-        None => None
-        Some(dash) =>
-          if dash <= 0 {
-            None
-          } else {
-            match v4_extra_family_shades(s.clamped_view(end=dash).to_owned()) {
-              None => None
-              Some(fam) =>
-                match shade_index(s.clamped_view(start=dash + 1).to_owned()) {
-                  None => None
-                  Some(i) => if i < fam.length() { Some(fam[i]) } else { None }
-                }
-            }
+  if name == "white" {
+    Some(0xFFFFFFU)
+  } else if name == "black" {
+    Some(0x000000U)
+  } else {
+    match last_dash_view(name) {
+      None => None
+      Some(dash) =>
+        if dash <= 0 {
+          None
+        } else {
+          match v4_family_shades(name.clamped_view(end=dash)) {
+            None => None
+            Some(fam) =>
+              match shade_index_view(name.clamped_view(start=dash + 1)) {
+                None => None
+                Some(i) => if i < fam.length() { Some(fam[i]) } else { None }
+              }
           }
-      }
+        }
     }
   }
 }

@@ -84,7 +84,7 @@ test "43-case Tailwind v4 corpus compiles cleanly with zero unknown tokens and v
     "bg-blue-600 text-white border border-slate-200 rounded-lg",
     @Tailwind.TwContext::default(),
   )
-  assert_eq(btn.background_color, @Tailwind.RgbaColor::rgba(37, 99, 235))
+  assert_eq(btn.background_color, @Tailwind.RgbaColor::rgba(21, 93, 252))
   assert_eq(btn.text_color, Some(@Tailwind.RgbaColor::white()))
   assert_eq(btn.border_width, 1.0)
   assert_eq(btn.border_radius, 8.0)
@@ -101,7 +101,7 @@ test "43-case Tailwind v4 corpus compiles cleanly with zero unknown tokens and v
     "hover:bg-blue-700 focus-visible:ring-2 dark:bg-slate-900 md:w-96", active_ctx,
   )
   // dark: has higher rank (64) than hover: (34)
-  assert_eq(combined.background_color, @Tailwind.RgbaColor::rgba(15, 23, 42))
+  assert_eq(combined.background_color, @Tailwind.RgbaColor::rgba(15, 23, 43))
   assert_eq(combined.width, Some(@Tailwind.CssLength::Points(384.0)))
   assert_eq(combined.box_shadows.length(), 1)
   assert_eq(combined.box_shadows[0].spread, 2.0)

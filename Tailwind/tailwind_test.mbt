@@ -102,9 +102,9 @@ test "compound variants, leading/trailing ! important, and Tailwind v4 cascade" 
     states: @Tailwind.TW_STATE_HOVERED,
   }
   let s2 = c.resolve(mobile_hover)
-  assert_eq(s2.background_color.r(), 239)
-  assert_eq(s2.background_color.g(), 68)
-  assert_eq(s2.background_color.b(), 68)
+  assert_eq(s2.background_color.r(), 251)
+  assert_eq(s2.background_color.g(), 44)
+  assert_eq(s2.background_color.b(), 54)
 
   let checked_fv : @Tailwind.TwContext = {
     ..@Tailwind.TwContext::default(),
@@ -141,8 +141,8 @@ test "CSS-vars, /alpha on hex, named group/card, peer, @container, open, data, a
   assert_eq(s.container_name, Some("card"))
   assert_eq(s.border_radius, 12.0)
   assert_eq(s.padding_top, Some(@Tailwind.CssLength::Points(16.0)))
-  assert_eq(s.background_color, @Tailwind.RgbaColor::rgba(37, 99, 235))
-  assert_eq(s.border_color, @Tailwind.RgbaColor::rgba(239, 68, 68))
+  assert_eq(s.background_color, @Tailwind.RgbaColor::rgba(21, 93, 252))
+  assert_eq(s.border_color, @Tailwind.RgbaColor::rgba(251, 44, 54))
   assert_eq(s.z_index, 50)
   assert_eq(s.text_decoration, Some(@Tailwind.TextDecoration::underline()))
   assert_eq(s.italic, Some(true))
@@ -248,7 +248,7 @@ test "TailwindSheet deduplicates and emits deterministic cascade CSS" {
   assert_true(css.contains(".p-4 { padding-top: 16px;"))
   assert_true(
     css.contains(
-      ".hover\\:bg-blue-700:hover { background-color: rgb(29, 78, 216); }",
+      ".hover\\:bg-blue-700:hover { background-color: rgb(20, 71, 230); }",
     ),
   )
   assert_true(

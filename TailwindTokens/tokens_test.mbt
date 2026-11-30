@@ -77,9 +77,42 @@ test "palette v3 vs v4 RGB lookup and RgbaColor CSS parser" {
   assert_eq(@TailwindTokens.palette_rgb("slate-900"), Some(0x0F172AU))
   assert_eq(@TailwindTokens.palette_rgb("blue-500"), Some(0x3B82F6U))
   assert_eq(@TailwindTokens.palette_rgb("lime-500"), None)
-  assert_eq(@TailwindTokens.palette_v4_rgb("lime-500"), Some(0x84CC16U))
+  // Official Tailwind v4.3.2 OKLCH gamut-mapped sRGB values
+  assert_eq(@TailwindTokens.palette_v4_rgb("lime-500"), Some(0x7CCF00U))
   assert_eq(@TailwindTokens.palette_v4_rgb("neutral-900"), Some(0x171717U))
-  assert_eq(@TailwindTokens.palette_v4_rgb("stone-500"), Some(0x78716CU))
+  assert_eq(@TailwindTokens.palette_v4_rgb("stone-500"), Some(0x79716BU))
+  assert_eq(@TailwindTokens.palette_v4_rgb("blue-600"), Some(0x155DFCU))
+  assert_eq(@TailwindTokens.palette_v4_rgb("red-500"), Some(0xFB2C36U))
+  assert_eq(@TailwindTokens.palette_v4_rgb("slate-900"), Some(0x0F172BU))
+  assert_eq(@TailwindTokens.inset_shadow_spec("sm").unwrap().length(), 1)
+  assert_eq(
+    @TailwindTokens.ease_timing_css("in-out"),
+    Some("cubic-bezier(0.4, 0, 0.2, 1)"),
+  )
+  assert_eq(
+    @TailwindTokens.animate_css("spin"),
+    Some("spin 1s linear infinite"),
+  )
+
+  // Verify all 242 official Tailwind v4.3.2 palette colors (22 families x 11 stops) are populated
+  let families = [
+    "slate", "gray", "zinc", "neutral", "stone", "red", "orange", "amber", "yellow",
+    "lime", "green", "emerald", "teal", "cyan", "sky", "blue", "indigo", "violet",
+    "purple", "fuchsia", "pink", "rose",
+  ]
+  let shades = [
+    "50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950",
+  ]
+  let mut count = 0
+  for fam in families {
+    for sh in shades {
+      if @TailwindTokens.palette_v4_rgb("\{fam}-\{sh}") is None {
+        fail("missing v4 palette entry: \{fam}-\{sh}")
+      }
+      count = count + 1
+    }
+  }
+  assert_eq(count, 242)
 
   assert_eq(
     @TailwindTokens.RgbaColor::parse("#f0a"),
