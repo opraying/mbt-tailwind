@@ -140,6 +140,7 @@ pub fn CompiledClassList::empty() -> Self
 pub fn CompiledClassList::resolve(Self, TwContext, design? : @TailwindTokens.DesignSystemSpec) -> ResolvedStyle
 pub fn CompiledClassList::to_css_for_selector(Self, StringView, design? : @TailwindTokens.DesignSystemSpec) -> String
 pub fn CompiledClassList::to_css_rules(Self, design? : @TailwindTokens.DesignSystemSpec) -> Array[String]
+pub impl Show for CompiledClassList
 
 #derive(Eq, @debug.Debug)
 pub(all) struct CompiledRule {
@@ -149,6 +150,7 @@ pub(all) struct CompiledRule {
   decls : Array[TwDecl]
   raw_token : String
 }
+pub impl Show for CompiledRule
 
 #derive(Eq, @debug.Debug)
 pub(all) struct ContainerConstraint {
@@ -283,6 +285,7 @@ pub(all) struct ResolvedStyle {
 }
 pub fn ResolvedStyle::default() -> Self
 pub fn ResolvedStyle::resolved_line_height_points(Self, fallback_font_size? : Double) -> Double?
+pub impl Show for ResolvedStyle
 
 pub struct TailwindCompiler {
   mut design : @TailwindTokens.DesignSystemSpec
@@ -335,6 +338,7 @@ pub(all) struct TwContext {
 }
 pub fn TwContext::default() -> Self
 pub fn TwContext::diff_deps(Self, Self) -> UInt32
+pub impl Show for TwContext
 
 #derive(Eq, @debug.Debug)
 pub(all) enum TwDecl {
@@ -464,6 +468,7 @@ pub(all) enum TwDecl {
   SetDivideColor(UInt32)
   SetContainer(String)
 }
+pub impl Show for TwDecl
 
 #derive(Eq, @debug.Debug)
 pub(all) struct VariantCondition {
@@ -490,6 +495,7 @@ pub fn VariantCondition::copy(Self) -> Self
 pub fn VariantCondition::default() -> Self
 pub fn VariantCondition::deps(Self) -> UInt32
 pub fn VariantCondition::matches(Self, TwContext) -> Bool
+pub impl Show for VariantCondition
 
 #derive(Eq, @debug.Debug)
 pub(all) struct VariantRank {
@@ -498,6 +504,7 @@ pub(all) struct VariantRank {
 pub fn VariantRank::add(Self, RankKey) -> Unit
 pub fn VariantRank::compare(Self, Self) -> Int32
 pub fn VariantRank::empty() -> Self
+pub impl Show for VariantRank
 
 // Type aliases
 pub using @TailwindTokens {type AlignContent}

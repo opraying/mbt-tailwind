@@ -3,6 +3,7 @@
 import {
   "opraying/tailwind/TailwindTokens" @tokens,
   "opraying/tailwind/TailwindMerge" @merge,
+  "moonbitlang/core/debug",
   "moonbitlang/core/string",
 }
 

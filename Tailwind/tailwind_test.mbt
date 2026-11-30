@@ -393,3 +393,17 @@ test "filters, outlines, transforms, transitions, grid tracks, dividers, and sha
   assert_eq(sh_btn.border_radius, 6.0)
   assert_eq(sh_btn.border_width, 1.0)
 }
+
+///|
+test "Show implementations format Tailwind compiler and style types" {
+  let ctx = @Tailwind.TwContext::default()
+  assert_true("\{ctx}".contains("window_width"))
+  let compiled = @Tailwind.compile_tw_classes("hover:bg-blue-600 p-4")
+  assert_true("\{compiled}".contains("rules"))
+  assert_true("\{compiled.rules[0]}".contains("raw_token"))
+  assert_true("\{compiled.rules[0].cond}".contains("states"))
+  assert_true("\{compiled.rules[0].rank}".contains("keys"))
+  assert_true("\{compiled.rules[0].decls[0]}".contains("SetPadding"))
+  let resolved = compiled.resolve(ctx)
+  assert_true("\{resolved}".contains("padding_top"))
+}

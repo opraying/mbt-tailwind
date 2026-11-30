@@ -38,4 +38,4 @@ Pure-MoonBit Tailwind v4 compiler, token tables, class merge, design systems, an
 ## Emitter and Performance Guardrails
 
 - **Write-if-changed**: Pure-MoonBit source tree (no codegen emitter); keep `moon info` and `moonfmt` idempotent so warm `moon check` stays incremental.
-- **Regression check**: After modifying build or packaging scripts, run `../../mbt-platforms/verify-script-ux.sh`.
+- **Regression check**: After modifying build or packaging scripts, run `../../mbt-platforms/verify-script-ux.sh` and `../../mbt-platforms/bench-platforms.py --help`.

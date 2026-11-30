@@ -151,3 +151,30 @@ test "neutral effect types and DesignSystemSpec presets and JSON round-trip" {
     eb.to_css_variables_stylesheet().contains("--corner-curve: square;"),
   )
 }
+
+///|
+test "Show implementations format core value types cleanly" {
+  let c = @TailwindTokens.RgbaColor::rgba(37, 99, 235)
+  assert_eq("\{c}", "rgb(37, 99, 235)")
+  let l = @TailwindTokens.CssLength::Points(16.0)
+  assert_eq("\{l}", "16px")
+  let sh = @TailwindTokens.BoxShadowSpec::new(dx=2.0, dy=2.0, color=0x000000FFU)
+  assert_true("\{sh}".contains("2px 2px"))
+  let cr = @TailwindTokens.CornerRadiiSpec::all(8.0)
+  assert_eq("\{cr}", "8px")
+  let g = @TailwindTokens.GradientSpec::new(
+    @TailwindTokens.GradientKindSpec::Linear(90.0),
+    [@TailwindTokens.GradientStop::new(0xFF0000FFU, 0.0)],
+  )
+  assert_true("\{g}".contains("linear-gradient("))
+  let f = @TailwindTokens.FilterSpec::default()
+  assert_eq("\{f}", "none")
+  let op = @TailwindTokens.TransformOp::RotateDeg(45.0)
+  assert_eq("\{op}", "rotate(45deg)")
+  let ts = @TailwindTokens.TransformSpec::default()
+  assert_eq("\{ts}", "none")
+  let tr = @TailwindTokens.TransitionSpec::new(duration_ms=150.0)
+  assert_true("\{tr}".contains("150ms"))
+  let ds = @TailwindTokens.default_design_system()
+  assert_true("\{ds}".contains("default"))
+}

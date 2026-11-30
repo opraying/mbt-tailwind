@@ -158,6 +158,7 @@ pub(all) struct BoxShadowSpec {
 pub fn BoxShadowSpec::is_visible(Self) -> Bool
 pub fn BoxShadowSpec::new(dx? : Double, dy? : Double, blur? : Double, spread? : Double, color? : UInt32, inset? : Bool) -> Self
 pub fn BoxShadowSpec::to_css(Self) -> String
+pub impl Show for BoxShadowSpec
 
 #derive(Eq, @debug.Debug)
 pub(all) enum CornerCurve {
@@ -182,6 +183,7 @@ pub fn CornerRadiiSpec::copy(Self) -> Self
 pub fn CornerRadiiSpec::from_corners(tl~ : Double, tr~ : Double, br~ : Double, bl~ : Double, curve? : CornerCurve) -> Self
 pub fn CornerRadiiSpec::to_css(Self) -> String
 pub fn CornerRadiiSpec::zero(curve? : CornerCurve) -> Self
+pub impl Show for CornerRadiiSpec
 
 #derive(Eq, @debug.Debug)
 pub(all) enum CssLength {
@@ -201,6 +203,7 @@ pub(all) enum CssLength {
 }
 pub fn CssLength::parse_keyword(StringView) -> Self?
 pub fn CssLength::to_css(Self) -> String
+pub impl Show for CssLength
 
 #derive(Eq, @debug.Debug)
 pub(all) enum CursorStyleSpec {
@@ -241,6 +244,7 @@ pub fn DesignSystemSpec::resolve_shadow(Self, StringView) -> Array[BoxShadowSpec
 pub fn DesignSystemSpec::to_css_variables_stylesheet(Self) -> String
 pub fn DesignSystemSpec::to_json(Self) -> @json.Json
 pub fn DesignSystemSpec::to_json_str(Self) -> String
+pub impl Show for DesignSystemSpec
 
 #derive(Eq, @debug.Debug)
 pub(all) struct DesignTokens {
@@ -316,6 +320,7 @@ pub fn FilterSpec::copy(Self) -> Self
 pub fn FilterSpec::default() -> Self
 pub fn FilterSpec::is_empty(Self) -> Bool
 pub fn FilterSpec::to_css(Self) -> String
+pub impl Show for FilterSpec
 
 #derive(Eq, @debug.Debug)
 pub(all) enum FlexDirection {
@@ -358,6 +363,7 @@ pub fn GradientSpec::new(GradientKindSpec, ArrayView[GradientStop]) -> Self
 pub fn GradientSpec::to_css(Self) -> String
 pub fn GradientSpec::to_linear(Self) -> LinearGradientSpec?
 pub fn GradientSpec::to_radial(Self) -> RadialGradientSpec?
+pub impl Show for GradientSpec
 
 #derive(Eq, @debug.Debug)
 pub(all) struct GradientStop {
@@ -470,6 +476,7 @@ pub fn RgbaColor::to_u32(Self) -> UInt32
 pub fn RgbaColor::transparent() -> Self
 pub fn RgbaColor::white() -> Self
 pub fn RgbaColor::with_alpha(Self, Double) -> Self
+pub impl Show for RgbaColor
 
 #derive(Eq, @debug.Debug)
 pub(all) enum TextAlign {
@@ -524,6 +531,7 @@ pub(all) enum TransformOp {
   Perspective(Double)
 }
 pub fn TransformOp::to_css(Self) -> String
+pub impl Show for TransformOp
 
 #derive(Eq, @debug.Debug)
 pub(all) struct TransformSpec {
@@ -533,6 +541,7 @@ pub(all) struct TransformSpec {
 pub fn TransformSpec::copy(Self) -> Self
 pub fn TransformSpec::default() -> Self
 pub fn TransformSpec::to_css(Self) -> String
+pub impl Show for TransformSpec
 
 #derive(Eq, @debug.Debug)
 pub(all) struct TransitionSpec {
@@ -543,6 +552,7 @@ pub(all) struct TransitionSpec {
 pub fn TransitionSpec::new(duration_ms? : Double, delay_ms? : Double, spring? : (Double, Double, Double)?) -> Self
 pub fn TransitionSpec::to_css(Self) -> String
 pub fn TransitionSpec::total_seconds(Self) -> Double
+pub impl Show for TransitionSpec
 
 #derive(Eq, @debug.Debug)
 pub(all) enum WhiteSpace {
