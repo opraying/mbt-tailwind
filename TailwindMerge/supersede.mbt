@@ -149,6 +149,22 @@ fn supersede(family : String, has_text_lh : Bool) -> Array[String] {
       [
         "fvn-ordinal", "fvn-slashed", "fvn-figure", "fvn-spacing", "fvn-fraction",
       ]
+    "scroll-m" =>
+      [
+        "scroll-mx", "scroll-my", "scroll-mt", "scroll-mr", "scroll-mb", "scroll-ml",
+        "scroll-ms", "scroll-me",
+      ]
+    "scroll-mx" => ["scroll-mr", "scroll-ml"]
+    "scroll-my" => ["scroll-mt", "scroll-mb"]
+    "scroll-p" =>
+      [
+        "scroll-px", "scroll-py", "scroll-pt", "scroll-pr", "scroll-pb", "scroll-pl",
+        "scroll-ps", "scroll-pe",
+      ]
+    "scroll-px" => ["scroll-pr", "scroll-pl"]
+    "scroll-py" => ["scroll-pt", "scroll-pb"]
+    "overscroll" => ["overscroll-x", "overscroll-y"]
+    "border-spacing" => ["border-spacing-x", "border-spacing-y"]
     _ => []
   }
 }
@@ -158,7 +174,7 @@ fn is_ring_width_rest(rest : StringView) -> Bool {
   rest.length() == 0 ||
   is_nonneg_num_view(rest) ||
   rest.has_prefix("(length:") ||
-  (rest.has_prefix("[") && !rest.has_prefix("[#") && !rest.has_prefix("[rgb"))
+  (rest.has_prefix("[") && !is_arbitrary_color_view(rest))
 }
 
 ///|
@@ -166,7 +182,7 @@ fn is_border_width_part(part : StringView) -> Bool {
   part.length() == 0 ||
   is_nonneg_num_view(part) ||
   part.has_prefix("(length:") ||
-  (part.has_prefix("[") && !part.has_prefix("[#") && !part.has_prefix("[rgb"))
+  (part.has_prefix("[") && !is_arbitrary_color_view(part))
 }
 
 ///|
@@ -227,11 +243,7 @@ fn is_shadow_size_rest(rest : StringView) -> Bool {
       true
     _ =>
       rest.has_prefix("(") ||
-      (
-        rest.has_prefix("[") &&
-        !rest.has_prefix("[#") &&
-        !rest.has_prefix("[rgb")
-      )
+      (rest.has_prefix("[") && !is_arbitrary_color_view(rest))
   }
 }
 
@@ -241,11 +253,7 @@ fn is_inset_shadow_size_rest(rest : StringView) -> Bool {
     "2xs" | "xs" | "sm" | "none" => true
     _ =>
       rest.has_prefix("(") ||
-      (
-        rest.has_prefix("[") &&
-        !rest.has_prefix("[#") &&
-        !rest.has_prefix("[rgb")
-      )
+      (rest.has_prefix("[") && !is_arbitrary_color_view(rest))
   }
 }
 

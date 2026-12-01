@@ -143,12 +143,17 @@ fn build_selector(
   base : String,
   cond : VariantCondition,
   child_combinator : Bool,
+  dark_strategy~ : DarkStrategy = DarkStrategy::ClassLegacy,
 ) -> String {
   let buf = StringBuilder()
-  if cond.dark is Some(true) {
-    buf.write_string(".dark ")
-  } else if cond.dark is Some(false) {
-    buf.write_string(":root:not(.dark) ")
+  match dark_strategy {
+    ClassLegacy =>
+      if cond.dark is Some(true) {
+        buf.write_string(".dark ")
+      } else if cond.dark is Some(false) {
+        buf.write_string(":root:not(.dark) ")
+      }
+    ClassWhere | Media => ()
   }
   match cond.rtl {
     Some(true) => buf.write_string("[dir=\"rtl\"] ")
@@ -257,13 +262,22 @@ fn build_selector(
       sel = "\{sel}\{arb}"
     }
   }
+  match dark_strategy {
+    ClassWhere =>
+      if cond.dark is Some(true) {
+        sel = "\{sel}:where(.dark, .dark *)"
+      } else if cond.dark is Some(false) {
+        sel = "\{sel}:where(:not(.dark, .dark *))"
+      }
+    ClassLegacy | Media => ()
+  }
   if cond.child_scope == 1 {
     sel = "\{sel} > *"
   } else if cond.child_scope == 2 {
     sel = "\{sel} *"
   }
   if child_combinator {
-    sel = "\{sel} > :not(:last-child)"
+    sel = ":where(\{sel} > :not(:last-child))"
   }
   sel
 }
@@ -273,6 +287,8 @@ fn render_rule_css(
   rule : CompiledRule,
   sel_base : String,
   design : DesignSystemSpec,
+  dark_strategy~ : DarkStrategy = DarkStrategy::ClassLegacy,
+  hover_media~ : Bool = false,
 ) -> String? {
   let imp = if rule.important { " !important" } else { "" }
   let props : Array[String] = []
@@ -288,13 +304,30 @@ fn render_rule_css(
   if props.length() == 0 {
     return None
   }
-  let selector = build_selector(sel_base, rule.cond, has_child_comb)
+  let selector = build_selector(
+    sel_base,
+    rule.cond,
+    has_child_comb,
+    dark_strategy~,
+  )
   let mut block = "\{selector} { " + props.join(" ") + " }"
+  if hover_media && (rule.cond.states & TW_STATE_HOVERED) != 0U {
+    block = "@media (hover: hover) { \{block} }"
+  }
   for ar in rule.cond.at_rules {
     block = "\{ar} { \{block} }"
   }
   if rule.cond.starting_style {
     block = "@starting-style { \{block} }"
+  }
+  match dark_strategy {
+    Media =>
+      if rule.cond.dark is Some(true) {
+        block = "@media (prefers-color-scheme: dark) { \{block} }"
+      } else if rule.cond.dark is Some(false) {
+        block = "@media (prefers-color-scheme: light) { \{block} }"
+      }
+    ClassLegacy | ClassWhere => ()
   }
   for cq in rule.cond.container_queries {
     let name_part = if cq.name.length() > 0 { cq.name + " " } else { "" }
@@ -493,6 +526,19 @@ pub fn TailwindSheet::to_css(
   self : TailwindSheet,
   include_theme_vars~ : Bool = false,
 ) -> String {
+  self.to_css_with_options({
+    ..TailwindSheetOptions::default(),
+    include_theme_vars,
+  })
+}
+
+///|
+/// Emit a deterministic, cascade-sorted CSS stylesheet configured by `options`
+/// (`@layer`, `@property`, dark strategy, hover media, and shorthand-before-longhand ordering).
+pub fn TailwindSheet::to_css_with_options(
+  self : TailwindSheet,
+  options : TailwindSheetOptions,
+) -> String {
   let rules : Array[CompiledRule] = []
   for tok in self.tokens {
     match self.seen.get(tok) {
@@ -500,7 +546,7 @@ pub fn TailwindSheet::to_css(
       None => ()
     }
   }
-  // Deterministic cascade sort: non-important before important, then VariantRank, then token lexicographic
+  // Tailwind v4 cascade sort: non-important before important, VariantRank, shorthand-before-longhand layer, then token lexicographic
   rules.sort_by(fn(a, b) {
     if a.important != b.important {
       if a.important {
@@ -513,25 +559,56 @@ pub fn TailwindSheet::to_css(
       if rc != 0 {
         rc
       } else {
-        a.raw_token.compare(b.raw_token)
+        let lc = rule_property_layer(a).compare(rule_property_layer(b))
+        if lc != 0 {
+          lc
+        } else {
+          a.raw_token.compare(b.raw_token)
+        }
       }
     }
   })
   let design = self.compiler.design()
   let out = StringBuilder()
-  if include_theme_vars {
-    out.write_string(design.to_css_variables_stylesheet())
-    out.write_string("\n")
+  if options.use_layers {
+    out.write_string("@layer theme, base, components, utilities;\n")
+  }
+  if options.include_theme_vars {
+    let vars = design.to_css_variables_stylesheet()
+    if options.use_layers {
+      out.write_string("@layer theme {\n")
+      out.write_string(vars)
+      out.write_string("}\n")
+    } else {
+      out.write_string(vars)
+      out.write_string("\n")
+    }
+  }
+  if options.use_layers {
+    out.write_string("@layer utilities {\n")
   }
   for rule in rules {
     let sel_base = "." + css_escape_class(rule.raw_token)
-    match render_rule_css(rule, sel_base, design) {
+    match
+      render_rule_css(
+        rule,
+        sel_base,
+        design,
+        dark_strategy=options.dark_strategy,
+        hover_media=options.hover_media,
+      ) {
       Some(block) => {
         out.write_string(block)
         out.write_string("\n")
       }
       None => ()
     }
+  }
+  if options.use_layers {
+    out.write_string("}\n")
+  }
+  if options.include_properties {
+    out.write_string(TW_AT_PROPERTIES)
   }
   append_used_keyframes(out, rules)
   out.to_string()

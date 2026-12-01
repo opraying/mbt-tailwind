@@ -148,6 +148,9 @@ pub(all) struct CompiledClassList {
   containers : Array[String]
   unknown : Array[String]
   has_display_flex : Bool
+  has_text_color : Bool
+  has_default_leading : Bool
+  has_parts : Bool
 }
 pub fn CompiledClassList::apply(Self, TwContext, ResolvedStyle, design? : @TailwindTokens.DesignSystemSpec) -> Unit
 pub fn CompiledClassList::apply_with_props(Self, TwContext, @TailwindTokens.DesignSystemSpec, ResolvedStyle, ClassProps) -> Unit
@@ -191,6 +194,13 @@ pub(all) enum CornerMask {
   StartEnd
   EndStart
   EndEnd
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DarkStrategy {
+  ClassLegacy
+  ClassWhere
+  Media
 }
 
 #derive(Eq, @debug.Debug)
@@ -306,6 +316,8 @@ pub(all) struct ResolvedStyle {
   mut outline_color : @TailwindTokens.RgbaColor
   mut box_shadows : Array[@TailwindTokens.BoxShadowSpec]
   mut box_shadow : String?
+  mut text_shadow : String?
+  mut mask_image : String?
   mut filter : @TailwindTokens.FilterSpec?
   mut filter_css : String?
   mut backdrop_filter : @TailwindTokens.FilterSpec?
@@ -372,6 +384,18 @@ pub fn TailwindSheet::clear(Self) -> Unit
 pub fn TailwindSheet::new(design? : @TailwindTokens.DesignSystemSpec) -> Self
 pub fn TailwindSheet::rule_count(Self) -> Int32
 pub fn TailwindSheet::to_css(Self, include_theme_vars? : Bool) -> String
+pub fn TailwindSheet::to_css_with_options(Self, TailwindSheetOptions) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TailwindSheetOptions {
+  include_theme_vars : Bool
+  use_layers : Bool
+  include_properties : Bool
+  dark_strategy : DarkStrategy
+  hover_media : Bool
+}
+pub fn TailwindSheetOptions::default() -> Self
+pub fn TailwindSheetOptions::tailwind_v4() -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct TwContext {
@@ -532,7 +556,20 @@ pub(all) enum TwDecl {
   SetGradientFromPos(Double)
   SetGradientViaPos(Double)
   SetGradientToPos(Double)
+  SetTextShadow(String)
+  SetTextShadowColor(String)
+  SetMaskImage(String)
+  SetDropShadow(String)
+  SetDropShadowColor(String)
   SetBackdropBlur(Double)
+  SetBackdropBrightness(Double)
+  SetBackdropContrast(Double)
+  SetBackdropGrayscale(Double)
+  SetBackdropHueRotate(Double)
+  SetBackdropInvert(Double)
+  SetBackdropOpacity(Double)
+  SetBackdropSaturate(Double)
+  SetBackdropSepia(Double)
   SetBlur(Double)
   SetFilterBrightness(Double)
   SetFilterContrast(Double)

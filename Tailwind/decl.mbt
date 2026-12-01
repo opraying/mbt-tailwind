@@ -174,7 +174,20 @@ pub(all) enum TwDecl {
   SetGradientFromPos(Double)
   SetGradientViaPos(Double)
   SetGradientToPos(Double)
+  SetTextShadow(String)
+  SetTextShadowColor(String)
+  SetMaskImage(String)
+  SetDropShadow(String)
+  SetDropShadowColor(String)
   SetBackdropBlur(Double)
+  SetBackdropBrightness(Double)
+  SetBackdropContrast(Double)
+  SetBackdropGrayscale(Double)
+  SetBackdropHueRotate(Double)
+  SetBackdropInvert(Double)
+  SetBackdropOpacity(Double)
+  SetBackdropSaturate(Double)
+  SetBackdropSepia(Double)
   SetBlur(Double)
   SetFilterBrightness(Double)
   SetFilterContrast(Double)
@@ -279,6 +292,9 @@ pub(all) struct CompiledClassList {
   containers : Array[String]
   unknown : Array[String]
   has_display_flex : Bool
+  has_text_color : Bool
+  has_default_leading : Bool
+  has_parts : Bool
 }
 
 ///|
@@ -293,5 +309,8 @@ pub fn CompiledClassList::empty() -> CompiledClassList {
     containers: [],
     unknown: [],
     has_display_flex: false,
+    has_text_color: false,
+    has_default_leading: false,
+    has_parts: false,
   }
 }

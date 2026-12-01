@@ -19,6 +19,7 @@ pub(all) enum CssLength {
   MinContent
   MaxContent
   FitContent
+  Raw(String)
 }
 
 ///|
@@ -60,6 +61,7 @@ pub fn CssLength::to_css(self : CssLength) -> String {
     MinContent => "min-content"
     MaxContent => "max-content"
     FitContent => "fit-content"
+    Raw(s) => s
   }
 }
 

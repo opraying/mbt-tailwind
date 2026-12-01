@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0 (2026-12-01)
+
+### Performance Hot-Path Fixes
+- **O(1) memoized `DesignSystemSpec::cache_key()`**: Replaced per-call multi-map sorting and multi-KB string building with a compact 128-bit dual-FNV-1a fingerprint (now including `durations` and `springs`) memoized on `DesignSystemSpec`, plus a cached default singleton for `default_design_system()` and O(1) `TailwindCompiler::set_design` comparison.
+- **Single-pass `CompiledClassList::apply_with_props`**: Added precomputed `has_text_color`, `has_default_leading`, and `has_parts` flags on `CompiledClassList` so rule conditions evaluate at most once per rule and `AccumParts` allocation/finalization is skipped when unused.
+
+### CSS Architecture & Cascade Fidelity
+- **Tailwind v4 shorthand-before-longhand cascade ordering**: `TailwindSheet` now orders utility rules by property specificity layer (`p-4` before `px-2`/`pt-2`, `size-4` before `w-2`/`h-2`, `inset-0` before `inset-x-0`/`top-0`, `rounded` before `rounded-t`/`rounded-tl`, `border` before `border-x`/`border-t`, `gap-4` before `gap-x-2`, `overflow-hidden` before `overflow-x-auto`).
+- **`TailwindSheetOptions` & `to_css_with_options`**: Added configurable `@layer theme, base, components, utilities;` wrapping, `@property --tw-*` initial-value declarations, dark mode strategies (`ClassLegacy`, `ClassWhere` `:where(.dark, .dark *)`, `Media`), and `hover_media` (`@media (hover: hover)`).
+- **OKLab `color-mix` & zero-specificity child selectors**: Switched `css_theme_color_expr` to `color-mix(in oklab, ...)` and updated `space-*`/`divide-*` selectors to `:where(... > :not(:last-child))`.
+
+### Tailwind v4.3.2 Utilities, Arbitrary Values, Gradients & Variants
+- **New v4.3.2 utilities**: `text-shadow-*` (`ResolvedStyle.text_shadow`), `mask-*` (`ResolvedStyle.mask_image`), `drop-shadow-*`, `field-sizing-*`, `scheme-*`, `font-stretch-*`, composable `backdrop-*` filter chain (`--tw-backdrop-*`), `bg-*` size/position/repeat/attachment/clip/origin/blend, 3D transforms (`rotate-x/y/z-*`, `scale-z-*`, `backface-*`, `transform-3d`/`flat`, `perspective-origin-*`), `scroll-m*`/`scroll-p*`, `snap-*`, `scroll-auto`/`smooth`, `touch-*`, `overscroll-*`, `columns-*`, `break-before/after/inside-*`, `float-*`/`clear-*`, `list-*`, `border-collapse/separate/spacing-*`, `table-auto/fixed`, `caption-*`, `content-*`, `sr-only`/`not-sr-only`, `hyphens-*`, `forced-color-adjust-*`.
+- **Gradients**: Added interpolation modifiers (`/oklch`, `/srgb`, `/hsl`, `/oklab`, `/longer`, `/shorter`, `/increasing`, `/decreasing`), negative `-bg-conic-*` angles, `bg-conic-<angle>`, and `bg-radial-[at_25%_25%]`.
+- **Arbitrary values, CSS Color 4 & unregistered CSS vars**: Extended `CssLength` (`Raw`) for `em`/`vw`/`vh`/`dvw`/`dvh`/`svw`/`svh`/`lvw`/`lvh`/`ch`/`cqw`/`cqh`/`cqi`/`cqb` and `calc()`/`min()`/`max()`/`clamp()`; arbitrary bare spacing multipliers (`p-13`, `w-17`, `gap-5.5`); CSS Color 4 `oklch()`/`oklab()`/`lab()`/`lch()`/`hwb()`/`color-mix()` and 148 CSS named colors; unregistered CSS custom properties `bg-(--brand)`, `text-(--fg)`, `w-(--sidebar-w)`, `bg-[var(--foo)]`.
+- **Variants**: Pseudo-elements (`before:`, `after:`, `placeholder:`, `selection:`, `marker:`, `file:`, `backdrop:`, `first-letter:`, `first-line:`, `details-content:`), modern v4 variants (`user-valid:`, `user-invalid:`, `in-range:`, `out-of-range:`, `popover-open:`, `pointer-coarse/fine:`, `any-pointer-coarse/fine:`, `inverted-colors:`, `noscript:`), and compound variants (`group-has-[...]:`, `peer-has-[...]:`, `in-data-[...]:`, `supports-[...]:`, `not-supports-[...]:`).
+- **`TailwindMerge`**: Canonicalized compound variant prefixes (`hover:md:p-2` vs `md:hover:p-4`), added conflict families for all v4.3.2 utilities, fixed arbitrary CSS Color 4 color-vs-width classification, and mapped arbitrary CSS properties (`[padding:8px]`, `[color:red]`, `[background-color:red]`) to standard utility conflict groups.
+
 ## 0.2.0 (2026-12-01)
 
 ### Accuracy & Official Tailwind CSS v4.3.2 / W3C CSSOM Parity

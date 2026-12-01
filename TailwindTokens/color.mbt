@@ -449,7 +449,8 @@ fn parse_hsl_fn(lower : String) -> UInt32? {
 
 ///|
 /// Parse a CSS color string (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb(...)`,
-/// `rgba(...)`, `hsl(...)`, `hsla(...)`, `transparent`, `black`, `white`) into `0xRRGGBBAA`.
+/// `rgba(...)`, `hsl(...)`, `hsla(...)`, `oklch(...)`, `oklab(...)`, `lab(...)`,
+/// `lch(...)`, `hwb(...)`, `color-mix(...)`, and CSS named colors) into `0xRRGGBBAA`.
 pub fn parse_css_color(s : StringView) -> UInt32? {
   let t = s.to_owned().trim().to_owned()
   if t.length() == 0 {
@@ -459,17 +460,33 @@ pub fn parse_css_color(s : StringView) -> UInt32? {
     return parse_hex_u32(t)
   }
   let lower = t.to_lower()
-  match lower {
-    "transparent" => return Some(0x00000000U)
-    "black" => return Some(0x000000FFU)
-    "white" => return Some(0xFFFFFFFFU)
-    _ => ()
+  match parse_named_css_color(lower) {
+    Some(c) => return Some(c)
+    None => ()
   }
   if lower.has_prefix("rgba(") || lower.has_prefix("rgb(") {
     return parse_rgb_fn(lower)
   }
   if lower.has_prefix("hsla(") || lower.has_prefix("hsl(") {
     return parse_hsl_fn(lower)
+  }
+  if lower.has_prefix("oklch(") {
+    return parse_oklch_fn(lower)
+  }
+  if lower.has_prefix("oklab(") {
+    return parse_oklab_fn(lower)
+  }
+  if lower.has_prefix("lab(") {
+    return parse_lab_fn(lower)
+  }
+  if lower.has_prefix("lch(") {
+    return parse_lch_fn(lower)
+  }
+  if lower.has_prefix("hwb(") {
+    return parse_hwb_fn(lower)
+  }
+  if lower.has_prefix("color-mix(") {
+    return parse_color_mix_fn(lower)
   }
   if is_hex_digits(t) {
     return parse_hex_u32(t)

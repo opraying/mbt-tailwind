@@ -215,6 +215,7 @@ pub(all) enum CssLength {
   MinContent
   MaxContent
   FitContent
+  Raw(String)
 }
 pub fn CssLength::parse_keyword(StringView) -> Self?
 pub fn CssLength::to_css(Self) -> String
@@ -240,16 +241,18 @@ pub(all) enum CursorStyleSpec {
 pub fn CursorStyleSpec::name(Self) -> String
 pub fn CursorStyleSpec::parse(StringView) -> Self?
 
-#derive(Eq, @debug.Debug)
-pub(all) struct DesignSystemSpec {
+#derive(@debug.Debug)
+pub struct DesignSystemSpec {
   name : String
   tokens : DesignTokens
   parts : Map[String, String]
+  // private fields
 }
 pub fn DesignSystemSpec::cache_key(Self) -> String
 pub fn DesignSystemSpec::extend_spec(Self, name? : StringView, tokens_patch? : DesignTokensPatch, parts_patch? : Map[String, String]) -> Self
 pub fn DesignSystemSpec::from_json(@json.Json, base? : Self) -> Self
 pub fn DesignSystemSpec::from_json_str(StringView, base? : Self) -> Self?
+pub fn DesignSystemSpec::new(name~ : StringView, tokens~ : DesignTokens, parts~ : Map[String, String]) -> Self
 pub fn DesignSystemSpec::part(Self, StringView) -> String?
 pub fn DesignSystemSpec::part_class(Self, StringView, extra? : StringView) -> String
 pub fn DesignSystemSpec::resolve_color(Self, StringView, dark? : Bool) -> UInt32?
@@ -259,6 +262,7 @@ pub fn DesignSystemSpec::resolve_shadow(Self, StringView) -> Array[BoxShadowSpec
 pub fn DesignSystemSpec::to_css_variables_stylesheet(Self) -> String
 pub fn DesignSystemSpec::to_json(Self) -> @json.Json
 pub fn DesignSystemSpec::to_json_str(Self) -> String
+pub impl Eq for DesignSystemSpec
 pub impl Show for DesignSystemSpec
 
 #derive(Eq, @debug.Debug)
@@ -330,6 +334,8 @@ pub(all) struct FilterSpec {
   mut sepia : Double?
   mut hue_rotate_deg : Double?
   mut invert : Double?
+  mut opacity : Double?
+  mut drop_shadow : String?
 }
 pub fn FilterSpec::copy(Self) -> Self
 pub fn FilterSpec::default() -> Self
@@ -365,8 +371,11 @@ pub(all) struct FontFace {
 #derive(Eq, @debug.Debug)
 pub(all) enum GradientKindSpec {
   Linear(Double)
+  LinearIn(Double, String)
   Radial
+  RadialCustom(String)
   Conic
+  ConicFrom(Double, String)
 }
 
 #derive(Eq, @debug.Debug)
@@ -544,7 +553,11 @@ pub(all) enum TransformOp {
   TranslateYPercent(Double)
   ScaleX(Double)
   ScaleY(Double)
+  ScaleZ(Double)
   RotateDeg(Double)
+  RotateX(Double)
+  RotateY(Double)
+  RotateZ(Double)
   SkewX(Double)
   SkewY(Double)
   Perspective(Double)

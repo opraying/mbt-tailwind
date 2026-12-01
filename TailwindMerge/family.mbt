@@ -14,13 +14,18 @@ fn body_family_view(body : StringView) -> (String, Bool) {
     return ("", false)
   }
   let c0 = bare.unsafe_get(0)
-  // Arbitrary CSS property `[prop:val]` -> conflict group `[prop]`
+  // Arbitrary CSS property `[prop:val]` -> map known properties to standard conflict groups
   if c0 == 91 && bare.unsafe_get(len - 1) == 93 {
     let colon = find_char_cu(bare, 58)
     if colon > 1 {
-      return (bare.clamped_view(end=colon).to_owned() + "]", false)
+      let prop = bare.clamped_view(start=1, end=colon)
+      return (arbitrary_prop_family(prop), false)
     }
     return (bare.to_owned(), false)
+  }
+  match classify_v4_family(bare) {
+    Some(fam) => return (fam, false)
+    None => ()
   }
   match c0 {
     // 'a'

@@ -454,6 +454,8 @@ fn parse_text_utility(design : DesignSystemSpec, v : String) -> Array[TwDecl]? {
     Some(Static(c)) => Some([SetTextColor(Some(c))])
     Some(Current(_)) => Some([SetTextColor(None)])
     Some(Theme(name, alpha)) => Some([SetTextTheme(name, alpha)])
+    Some(CssVar(var_name, alpha)) =>
+      Some([SetCssProp("color", css_var_color_expr(var_name, alpha))])
     None => None
   }
 }
@@ -472,6 +474,20 @@ fn parse_border_utility(
     Some(Static(c)) => Some([SetBorderColor(side, c)])
     Some(Current(a)) => Some([SetBorderCurrent(side, a)])
     Some(Theme(name, a)) => Some([SetBorderTheme(side, name, a)])
+    Some(CssVar(var_name, a)) => {
+      let prop = match side {
+        All => "border-color"
+        Horizontal => "border-inline-color"
+        Vertical => "border-block-color"
+        Top => "border-top-color"
+        Right => "border-right-color"
+        Bottom => "border-bottom-color"
+        Left => "border-left-color"
+        Start => "border-inline-start-color"
+        End => "border-inline-end-color"
+      }
+      Some([SetCssProp(prop, css_var_color_expr(var_name, a))])
+    }
     None => None
   }
 }
@@ -530,23 +546,29 @@ fn parse_utility_decls(
     None => ()
   }
   if neg {
-    if u.has_prefix("bg-linear-") {
-      return parse_angle_deg(slice_after(u, "bg-linear-"), true).map(fn(d) {
-        [SetGradientKind(Some(GradientKindSpec::Linear(d)))]
-      })
-    }
-    if u.has_prefix("bg-conic-") {
-      return parse_angle_deg(slice_after(u, "bg-conic-"), true).map(fn(_) {
-        [SetGradientKind(Some(GradientKindSpec::Conic))]
-      })
-    }
-    return None
+    return parse_v4_utilities(design, u, true)
   }
   match parse_sizing_flex_grid_typo(design, u) {
     Some(d) => return Some(d)
     None => ()
   }
-  parse_visual_effects_utility(design, u)
+  if u.unsafe_get(0) == 98 &&
+    (
+      u.has_prefix("bg-linear") ||
+      u.has_prefix("bg-gradient-") ||
+      u.has_prefix("bg-radial") ||
+      u.has_prefix("bg-conic")
+    ) {
+    match parse_gradient_v4(u, false) {
+      Some(d) => return Some(d)
+      None => ()
+    }
+  }
+  match parse_visual_effects_utility(design, u) {
+    Some(d) => return Some(d)
+    None => ()
+  }
+  parse_v4_utilities(design, u, false)
 }
 
 ///|
@@ -712,6 +734,9 @@ pub fn parse_tw_classes(
   let mut deps = 0U
   let mut tracked = 0U
   let mut has_display_flex = false
+  let mut has_text_color = false
+  let mut has_default_leading = false
+  let mut has_parts = false
   let len = cls.length()
   let mut i = 0
   while i < len {
@@ -752,6 +777,60 @@ pub fn parse_tw_classes(
             SetDisplay(Display::Flex) | SetDisplay(Display::InlineFlex) =>
               has_display_flex = true
             SetContainer(cname) => containers.push(cname)
+            SetTextColor(Some(_)) | SetTextTheme(_, _) => has_text_color = true
+            SetDefaultLineHeightPoints(_) => has_default_leading = true
+            SetCornerRadius(_, _)
+            | SetCornerCurve(_)
+            | SetBorderWidth(_, _)
+            | SetBorderColor(_, _)
+            | SetBorderCurrent(_, _)
+            | SetBorderTheme(_, _, _)
+            | SetBorderStyle(_)
+            | SetShadow(_)
+            | SetShadowColor(_)
+            | SetInsetShadow(_)
+            | SetInsetShadowColor(_)
+            | SetRingWidth(_)
+            | SetRingInset(_)
+            | SetRingColor(_)
+            | SetRingCurrent(_)
+            | SetRingTheme(_, _)
+            | SetRingOffset(_)
+            | SetRingOffsetColor(_)
+            | SetInsetRingWidth(_)
+            | SetInsetRingColor(_)
+            | SetInsetRingCurrent(_)
+            | SetInsetRingTheme(_, _)
+            | SetGradientKind(_)
+            | SetGradientFrom(_, _)
+            | SetGradientVia(_, _)
+            | SetGradientTo(_, _)
+            | SetGradientFromPos(_)
+            | SetGradientViaPos(_)
+            | SetGradientToPos(_)
+            | SetDropShadow(_)
+            | SetBackdropBlur(_)
+            | SetBackdropBrightness(_)
+            | SetBackdropContrast(_)
+            | SetBackdropGrayscale(_)
+            | SetBackdropHueRotate(_)
+            | SetBackdropInvert(_)
+            | SetBackdropOpacity(_)
+            | SetBackdropSaturate(_)
+            | SetBackdropSepia(_)
+            | SetBlur(_)
+            | SetFilterBrightness(_)
+            | SetFilterContrast(_)
+            | SetFilterGrayscale(_)
+            | SetFilterSaturate(_)
+            | SetFilterSepia(_)
+            | SetFilterHueRotate(_)
+            | SetFilterInvert(_)
+            | SetTransformOp(_)
+            | SetTransformNone
+            | SetTransition(_, _, _)
+            | SetTransitionDuration(_)
+            | SetTransitionDelay(_) => has_parts = true
             _ => ()
           }
         }
@@ -791,5 +870,8 @@ pub fn parse_tw_classes(
     containers,
     unknown,
     has_display_flex,
+    has_text_color,
+    has_default_leading,
+    has_parts,
   }
 }

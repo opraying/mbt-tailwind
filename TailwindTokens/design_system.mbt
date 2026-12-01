@@ -75,11 +75,29 @@ pub fn DesignTokensPatch::empty() -> DesignTokensPatch {
 
 ///|
 /// Complete multi-dimensional design system specification: semantic tokens and component-part class recipes.
-#derive(Eq, Debug)
-pub(all) struct DesignSystemSpec {
+#derive(Debug)
+pub struct DesignSystemSpec {
   name : String
   tokens : DesignTokens
   parts : Map[String, String]
+  priv mut cached_key : String?
+}
+
+///|
+pub impl Eq for DesignSystemSpec with fn equal(self, other) {
+  self.name == other.name &&
+  self.tokens == other.tokens &&
+  self.parts == other.parts
+}
+
+///|
+/// Construct a `DesignSystemSpec` from explicit `name`, `tokens`, and `parts`.
+pub fn DesignSystemSpec::new(
+  name~ : StringView,
+  tokens~ : DesignTokens,
+  parts~ : Map[String, String],
+) -> DesignSystemSpec {
+  { name: name.to_owned(), tokens, parts, cached_key: None, }
 }
 
 ///|
@@ -366,13 +384,17 @@ pub fn default_design_tokens() -> DesignTokens {
 }
 
 ///|
+let default_design_singleton : DesignSystemSpec = {
+  name: "default",
+  tokens: default_design_tokens(),
+  parts: default_design_parts(),
+  cached_key: None,
+}
+
+///|
 /// Return the default built-in `DesignSystemSpec` with light and dark semantic palettes.
 pub fn default_design_system() -> DesignSystemSpec {
-  {
-    name: "default",
-    tokens: default_design_tokens(),
-    parts: default_design_parts(),
-  }
+  default_design_singleton
 }
 
 ///|
@@ -431,6 +453,7 @@ pub fn DesignSystemSpec::extend_spec(
     },
     tokens: next_tokens,
     parts: next_parts,
+    cached_key: None,
   }
 }
 
@@ -640,52 +663,82 @@ fn sorted_keys_shadow(m : Map[String, Array[BoxShadowSpec]]) -> Array[String] {
 }
 
 ///|
-/// Return a deterministic cache-key fingerprint for this `DesignSystemSpec`.
-pub fn DesignSystemSpec::cache_key(self : DesignSystemSpec) -> String {
+fn sorted_keys_spring(
+  m : Map[String, (Double, Double, Double)],
+) -> Array[String] {
+  let keys : Array[String] = []
+  m.each(fn(k, _) { keys.push(k) })
+  sort_string_array(keys)
+  keys
+}
+
+///|
+fn fnv1a_feed_str(h : UInt64, s : String) -> UInt64 {
+  let mut acc = h
+  let len = s.length()
+  for i = 0; i < len; i = i + 1 {
+    acc = (acc ^ s.unsafe_get(i).to_uint64()) * 0x00000100000001B3UL
+  }
+  acc
+}
+
+///|
+fn u64_to_hex(v : UInt64) -> String {
+  let hex = "0123456789abcdef"
   let buf = StringBuilder()
-  buf.write_string(self.name)
+  for shift = 60; shift >= 0; shift = shift - 4 {
+    let nib = ((v >> shift) & 0xFUL).to_int()
+    buf.write_char(hex.unsafe_get(nib).to_int().unsafe_to_char())
+  }
+  buf.to_string()
+}
+
+///|
+fn compute_design_cache_key(spec : DesignSystemSpec) -> String {
+  let buf = StringBuilder()
+  buf.write_string(spec.name)
   buf.write_string("|sp=")
-  buf.write_string(self.tokens.spacing_unit.to_string())
+  buf.write_string(spec.tokens.spacing_unit.to_string())
   buf.write_string("|cv=")
-  buf.write_string(self.tokens.corner_curve.name())
-  for k in sorted_keys_u32(self.tokens.light) {
+  buf.write_string(spec.tokens.corner_curve.name())
+  for k in sorted_keys_u32(spec.tokens.light) {
     buf.write_string("|l:")
     buf.write_string(k)
     buf.write_string("=")
-    buf.write_string(self.tokens.light[k].to_string())
+    buf.write_string(spec.tokens.light[k].to_string())
   }
-  for k in sorted_keys_u32(self.tokens.dark) {
+  for k in sorted_keys_u32(spec.tokens.dark) {
     buf.write_string("|d:")
     buf.write_string(k)
     buf.write_string("=")
-    buf.write_string(self.tokens.dark[k].to_string())
+    buf.write_string(spec.tokens.dark[k].to_string())
   }
-  for k in sorted_keys_f64(self.tokens.numbers) {
+  for k in sorted_keys_f64(spec.tokens.numbers) {
     buf.write_string("|n:")
     buf.write_string(k)
     buf.write_string("=")
-    buf.write_string(self.tokens.numbers[k].to_string())
+    buf.write_string(spec.tokens.numbers[k].to_string())
   }
-  for k in sorted_keys_f64(self.tokens.radii) {
+  for k in sorted_keys_f64(spec.tokens.radii) {
     buf.write_string("|r:")
     buf.write_string(k)
     buf.write_string("=")
-    buf.write_string(self.tokens.radii[k].to_string())
+    buf.write_string(spec.tokens.radii[k].to_string())
   }
-  for k in sorted_keys_f64(self.tokens.border_widths) {
+  for k in sorted_keys_f64(spec.tokens.border_widths) {
     buf.write_string("|b:")
     buf.write_string(k)
     buf.write_string("=")
-    buf.write_string(self.tokens.border_widths[k].to_string())
+    buf.write_string(spec.tokens.border_widths[k].to_string())
   }
-  for k in sorted_keys_str(self.tokens.fonts) {
+  for k in sorted_keys_str(spec.tokens.fonts) {
     buf.write_string("|f:")
     buf.write_string(k)
     buf.write_string("=")
-    buf.write_string(self.tokens.fonts[k])
+    buf.write_string(spec.tokens.fonts[k])
   }
-  for k in sorted_keys_text(self.tokens.text_scale) {
-    let e = self.tokens.text_scale[k]
+  for k in sorted_keys_text(spec.tokens.text_scale) {
+    let e = spec.tokens.text_scale[k]
     buf.write_string("|t:")
     buf.write_string(k)
     buf.write_string("=")
@@ -693,132 +746,47 @@ pub fn DesignSystemSpec::cache_key(self : DesignSystemSpec) -> String {
     buf.write_string("/")
     buf.write_string(e.line_height.to_string())
   }
-  for k in sorted_keys_shadow(self.tokens.shadows) {
+  for k in sorted_keys_shadow(spec.tokens.shadows) {
     buf.write_string("|sh:")
     buf.write_string(k)
     buf.write_string("=")
-    buf.write_string(box_shadows_to_css(self.tokens.shadows[k]))
+    buf.write_string(box_shadows_to_css(spec.tokens.shadows[k]))
   }
-  buf.to_string()
+  for k in sorted_keys_f64(spec.tokens.durations) {
+    buf.write_string("|dur:")
+    buf.write_string(k)
+    buf.write_string("=")
+    buf.write_string(spec.tokens.durations[k].to_string())
+  }
+  for k in sorted_keys_spring(spec.tokens.springs) {
+    let (stiff, damp, mass) = spec.tokens.springs[k]
+    buf.write_string("|spr:")
+    buf.write_string(k)
+    buf.write_string("=")
+    buf.write_string(stiff.to_string())
+    buf.write_string(",")
+    buf.write_string(damp.to_string())
+    buf.write_string(",")
+    buf.write_string(mass.to_string())
+  }
+  let raw = buf.to_string()
+  let h1 = fnv1a_feed_str(0xCBF29CE484222325UL, raw)
+  let h2 = fnv1a_feed_str(
+    0x84222325CBF29CE4UL,
+    raw + "#" + raw.length().to_string(),
+  )
+  spec.name + "#" + u64_to_hex(h1) + u64_to_hex(h2)
 }
 
 ///|
-/// Emit CSS custom properties (`:root`, `.dark`, `[data-theme="dark"]`,
-/// `@media (prefers-color-scheme: dark)`) for Web targets.
-pub fn DesignSystemSpec::to_css_variables_stylesheet(
-  self : DesignSystemSpec,
-) -> String {
-  let out = StringBuilder()
-  out.write_string("/* DesignSystem: ")
-  out.write_string(self.name)
-  out.write_string(" */\n:root {\n")
-  out.write_string("  --spacing: ")
-  out.write_string(self.tokens.spacing_unit.to_string())
-  out.write_string("px;\n")
-  out.write_string("  --corner-curve: ")
-  out.write_string(self.tokens.corner_curve.name())
-  out.write_string(";\n")
-  for k in sorted_keys_u32(self.tokens.light) {
-    let css_col = rgba_u32_to_css(self.tokens.light[k])
-    out.write_string("  --color-")
-    out.write_string(k)
-    out.write_string(": ")
-    out.write_string(css_col)
-    out.write_string(";\n  --")
-    out.write_string(k)
-    out.write_string(": ")
-    out.write_string(css_col)
-    out.write_string(";\n")
-  }
-  for k in sorted_keys_f64(self.tokens.numbers) {
-    out.write_string("  --")
-    out.write_string(k)
-    out.write_string(": ")
-    out.write_string(self.tokens.numbers[k].to_string())
-    out.write_string("px;\n")
-  }
-  for k in sorted_keys_f64(self.tokens.radii) {
-    let var_name = if k.has_prefix("radius-") { k } else { "radius-" + k }
-    out.write_string("  --")
-    out.write_string(var_name)
-    out.write_string(": ")
-    out.write_string(self.tokens.radii[k].to_string())
-    out.write_string("px;\n")
-  }
-  for k in sorted_keys_f64(self.tokens.border_widths) {
-    let var_name = if k.has_prefix("border-w-") { k } else { "border-w-" + k }
-    out.write_string("  --")
-    out.write_string(var_name)
-    out.write_string(": ")
-    out.write_string(self.tokens.border_widths[k].to_string())
-    out.write_string("px;\n")
-  }
-  for k in sorted_keys_str(self.tokens.fonts) {
-    out.write_string("  --font-")
-    out.write_string(k)
-    out.write_string(": ")
-    out.write_string(self.tokens.fonts[k])
-    out.write_string(";\n")
-  }
-  for k in sorted_keys_text(self.tokens.text_scale) {
-    let e = self.tokens.text_scale[k]
-    out.write_string("  --text-")
-    out.write_string(k)
-    out.write_string(": ")
-    out.write_string(e.font_size.to_string())
-    out.write_string("px;\n  --text-")
-    out.write_string(k)
-    out.write_string("--line-height: ")
-    out.write_string(e.line_height.to_string())
-    out.write_string("px;\n")
-  }
-  for k in sorted_keys_shadow(self.tokens.shadows) {
-    let var_name = if k.length() == 0 { "shadow" } else { "shadow-" + k }
-    out.write_string("  --")
-    out.write_string(var_name)
-    out.write_string(": ")
-    out.write_string(box_shadows_to_css(self.tokens.shadows[k]))
-    out.write_string(";\n")
-  }
-  for k in sorted_keys_f64(self.tokens.durations) {
-    out.write_string("  --duration-")
-    out.write_string(k)
-    out.write_string(": ")
-    out.write_string(self.tokens.durations[k].to_string())
-    out.write_string("ms;\n")
-  }
-  out.write_string("}\n")
-  let dark_keys = sorted_keys_u32(self.tokens.dark)
-  if dark_keys.length() > 0 {
-    out.write_string(".dark, [data-theme=\"dark\"] {\n")
-    for k in dark_keys {
-      let css_col = rgba_u32_to_css(self.tokens.dark[k])
-      out.write_string("  --color-")
-      out.write_string(k)
-      out.write_string(": ")
-      out.write_string(css_col)
-      out.write_string(";\n  --")
-      out.write_string(k)
-      out.write_string(": ")
-      out.write_string(css_col)
-      out.write_string(";\n")
+/// Return a deterministic, memoized O(1) cache-key fingerprint for this `DesignSystemSpec`.
+pub fn DesignSystemSpec::cache_key(self : DesignSystemSpec) -> String {
+  match self.cached_key {
+    Some(k) => k
+    None => {
+      let k = compute_design_cache_key(self)
+      self.cached_key = Some(k)
+      k
     }
-    out.write_string(
-      "}\n@media (prefers-color-scheme: dark) {\n  :root:not([data-theme=\"light\"]) {\n",
-    )
-    for k in dark_keys {
-      let css_col = rgba_u32_to_css(self.tokens.dark[k])
-      out.write_string("    --color-")
-      out.write_string(k)
-      out.write_string(": ")
-      out.write_string(css_col)
-      out.write_string(";\n    --")
-      out.write_string(k)
-      out.write_string(": ")
-      out.write_string(css_col)
-      out.write_string(";\n")
-    }
-    out.write_string("  }\n}\n")
   }
-  out.to_string()
 }

@@ -7,7 +7,7 @@ fn apply_one_decl(
   design : DesignSystemSpec,
   style : ResolvedStyle,
   props : ClassProps,
-  parts : AccumParts,
+  parts_opt : AccumParts?,
   current : UInt32,
 ) -> Unit {
   match decl {
@@ -197,104 +197,18 @@ fn apply_one_decl(
     SetWhiteSpace(ws) => style.white_space = Some(ws)
     SetNumberOfLines(n) => style.number_of_lines = Some(n)
     SetOpacity(o) => style.opacity = o
-    SetCornerRadius(mask, r) => {
-      let cr = match parts.corners {
-        Some(existing) => existing
-        None => {
-          let fresh = CornerRadiiSpec::zero(curve=design.tokens.corner_curve)
-          parts.corners = Some(fresh)
-          fresh
-        }
+    SetCornerRadius(_, _)
+    | SetCornerCurve(_)
+    | SetBorderWidth(_, _)
+    | SetBorderColor(_, _)
+    | SetBorderCurrent(_, _)
+    | SetBorderTheme(_, _, _)
+    | SetBorderStyle(_) =>
+      match parts_opt {
+        Some(parts) =>
+          apply_parts_decl(decl, ctx, design, style, props, parts, current)
+        None => ()
       }
-      apply_corner_radius(cr, mask, r, ctx.rtl)
-    }
-    SetCornerCurve(curve) => {
-      let cr = match parts.corners {
-        Some(existing) => existing
-        None => {
-          let fresh = CornerRadiiSpec::zero(curve~)
-          parts.corners = Some(fresh)
-          fresh
-        }
-      }
-      cr.curve = curve
-    }
-    SetBorderWidth(side, w) => {
-      let bs = match parts.borders {
-        Some(existing) => existing
-        None => {
-          let fresh = {
-            ..BorderSides::none(),
-            top_color: current,
-            right_color: current,
-            bottom_color: current,
-            left_color: current,
-          }
-          parts.borders = Some(fresh)
-          fresh
-        }
-      }
-      apply_border_width_side(bs, side, w, ctx.rtl)
-    }
-    SetBorderColor(side, c) => {
-      let bs = match parts.borders {
-        Some(existing) => existing
-        None => {
-          let fresh = BorderSides::none()
-          parts.borders = Some(fresh)
-          fresh
-        }
-      }
-      apply_border_color_side(bs, side, c, ctx.rtl)
-    }
-    SetBorderCurrent(side, a) => {
-      let bs = match parts.borders {
-        Some(existing) => existing
-        None => {
-          let fresh = BorderSides::none()
-          parts.borders = Some(fresh)
-          fresh
-        }
-      }
-      apply_border_color_side(
-        bs,
-        side,
-        @tokens.rgba_u32_with_alpha(current, a),
-        ctx.rtl,
-      )
-    }
-    SetBorderTheme(side, name, a) => {
-      let bs = match parts.borders {
-        Some(existing) => existing
-        None => {
-          let fresh = BorderSides::none()
-          parts.borders = Some(fresh)
-          fresh
-        }
-      }
-      let c = @tokens.rgba_u32_with_alpha(
-        design.resolve_color(name, dark=ctx.dark).unwrap_or(0x000000FFU),
-        a,
-      )
-      apply_border_color_side(bs, side, c, ctx.rtl)
-    }
-    SetBorderStyle(st) => {
-      let bs = match parts.borders {
-        Some(existing) => existing
-        None => {
-          let fresh = {
-            ..BorderSides::none(),
-            top_color: current,
-            right_color: current,
-            bottom_color: current,
-            left_color: current,
-          }
-          parts.borders = Some(fresh)
-          fresh
-        }
-      }
-      bs.style = st
-    }
     SetOutlineWidth(w) => style.outline_width = w
     SetOutlineOffset(o) => style.outline_offset = o
     SetOutlineColor(c) => style.outline_color = RgbaColor::from_u32(c)
@@ -309,133 +223,80 @@ fn apply_one_decl(
         color: style.outline_color.to_u32(),
         style: st,
       })
-    SetShadow(layers) => parts.shadows = Some(layers.copy())
-    SetShadowColor(c) => parts.shadow_color = Some(c)
-    SetInsetShadow(layers) => parts.inset_shadows = Some(layers.copy())
-    SetInsetShadowColor(c) => parts.inset_shadow_color = Some(c)
-    SetRingWidth(w) => parts.ring_width = Some(w)
-    SetRingInset(b) => parts.ring_inset = b
-    SetRingColor(c) => parts.ring_color = Some(c)
-    SetRingCurrent(a) =>
-      parts.ring_color = Some(@tokens.rgba_u32_with_alpha(current, a))
-    SetRingTheme(name, a) => {
-      let c = @tokens.rgba_u32_with_alpha(
-        design.resolve_color(name, dark=ctx.dark).unwrap_or(0x2563EBFFU),
-        a,
-      )
-      parts.ring_color = Some(c)
-    }
-    SetRingOffset(w) => parts.ring_offset = Some(w)
-    SetRingOffsetColor(c) => parts.ring_offset_color = Some(c)
-    SetInsetRingWidth(w) => parts.inset_ring_width = Some(w)
-    SetInsetRingColor(c) => parts.inset_ring_color = Some(c)
-    SetInsetRingCurrent(a) =>
-      parts.inset_ring_color = Some(@tokens.rgba_u32_with_alpha(current, a))
-    SetInsetRingTheme(name, a) => {
-      let c = @tokens.rgba_u32_with_alpha(
-        design.resolve_color(name, dark=ctx.dark).unwrap_or(0x2563EBFFU),
-        a,
-      )
-      parts.inset_ring_color = Some(c)
-    }
-    SetGradientKind(opt) =>
-      match opt {
-        Some(k) => {
-          parts.gradient_kind = Some(k)
-          parts.gradient_cleared = false
-        }
-        None => {
-          parts.gradient_kind = None
-          parts.gradient_cleared = true
-        }
-      }
-    SetGradientFrom(c, pos) => {
-      parts.from_color = Some(c)
-      match pos {
-        Some(p) => parts.from_pos = Some(p)
+    SetTextShadow(ts) => style.text_shadow = Some(ts)
+    SetTextShadowColor(c) => style.custom_props["--tw-text-shadow-color"] = c
+    SetMaskImage(m) => style.mask_image = Some(m)
+    SetDropShadowColor(c) => style.custom_props["--tw-drop-shadow-color"] = c
+    SetShadow(_)
+    | SetShadowColor(_)
+    | SetInsetShadow(_)
+    | SetInsetShadowColor(_)
+    | SetRingWidth(_)
+    | SetRingInset(_)
+    | SetRingColor(_)
+    | SetRingCurrent(_)
+    | SetRingTheme(_, _)
+    | SetRingOffset(_)
+    | SetRingOffsetColor(_)
+    | SetInsetRingWidth(_)
+    | SetInsetRingColor(_)
+    | SetInsetRingCurrent(_)
+    | SetInsetRingTheme(_, _)
+    | SetGradientKind(_)
+    | SetGradientFrom(_, _)
+    | SetGradientVia(_, _)
+    | SetGradientTo(_, _)
+    | SetGradientFromPos(_)
+    | SetGradientViaPos(_)
+    | SetGradientToPos(_)
+    | SetDropShadow(_)
+    | SetBackdropBlur(_)
+    | SetBackdropBrightness(_)
+    | SetBackdropContrast(_)
+    | SetBackdropGrayscale(_)
+    | SetBackdropHueRotate(_)
+    | SetBackdropInvert(_)
+    | SetBackdropOpacity(_)
+    | SetBackdropSaturate(_)
+    | SetBackdropSepia(_)
+    | SetBlur(_)
+    | SetFilterBrightness(_)
+    | SetFilterContrast(_)
+    | SetFilterGrayscale(_)
+    | SetFilterSaturate(_)
+    | SetFilterSepia(_)
+    | SetFilterHueRotate(_)
+    | SetFilterInvert(_) =>
+      match parts_opt {
+        Some(parts) =>
+          apply_parts_decl(decl, ctx, design, style, props, parts, current)
         None => ()
       }
-    }
-    SetGradientVia(c, pos) => {
-      parts.via_color = Some(c)
-      match pos {
-        Some(p) => parts.via_pos = Some(p)
-        None => ()
-      }
-    }
-    SetGradientTo(c, pos) => {
-      parts.to_color = Some(c)
-      match pos {
-        Some(p) => parts.to_pos = Some(p)
-        None => ()
-      }
-    }
-    SetGradientFromPos(p) => parts.from_pos = Some(p)
-    SetGradientViaPos(p) => parts.via_pos = Some(p)
-    SetGradientToPos(p) => parts.to_pos = Some(p)
-    SetBackdropBlur(r) => {
-      style.backdrop_blur = Some(r)
-      ensure_backdrop_filter(parts).blur_px = if r > 0.0 {
-        Some(r)
-      } else {
-        None
-      }
-    }
-    SetBlur(r) => {
-      props.blur_radius = Some(r)
-      ensure_filter(parts).blur_px = if r > 0.0 { Some(r) } else { None }
-    }
-    SetFilterBrightness(v) => ensure_filter(parts).brightness = Some(v)
-    SetFilterContrast(v) => ensure_filter(parts).contrast = Some(v)
-    SetFilterGrayscale(v) => ensure_filter(parts).grayscale = Some(v)
-    SetFilterSaturate(v) => ensure_filter(parts).saturate = Some(v)
-    SetFilterSepia(v) => ensure_filter(parts).sepia = Some(v)
-    SetFilterHueRotate(v) => ensure_filter(parts).hue_rotate_deg = Some(v)
-    SetFilterInvert(v) => ensure_filter(parts).invert = Some(v)
     SetCursor(c) => style.cursor = Some(c)
     SetPointerEvents(pe) => style.pointer_events = Some(pe)
     SetUserSelect(us) => {
       props.user_select = us
       style.user_select = us
     }
-    SetTransformOp(op) => {
-      parts.transforms_cleared = false
-      parts.transforms.push(op)
-    }
-    SetTransformOrigin(orig) => style.transform_origin = Some(orig)
-    SetTransformNone => {
-      parts.transforms.clear()
-      parts.transforms_cleared = true
-    }
-    SetTransition(dur, del, spring) =>
-      if dur == 0.0 && del == 0.0 && spring is None {
-        parts.trans_cleared = true
-        parts.trans_dur = None
-        parts.trans_del = None
-        parts.trans_spring = None
-      } else {
-        parts.trans_cleared = false
-        parts.trans_dur = Some(dur)
-        if del > 0.0 {
-          parts.trans_del = Some(del)
-        }
-        if spring is Some(_) {
-          parts.trans_spring = spring
-        }
+    SetTransformOp(_)
+    | SetTransformNone
+    | SetTransition(_, _, _)
+    | SetTransitionDuration(_)
+    | SetTransitionDelay(_) =>
+      match parts_opt {
+        Some(parts) =>
+          apply_parts_decl(decl, ctx, design, style, props, parts, current)
+        None => ()
       }
+    SetTransformOrigin(orig) => style.transform_origin = Some(orig)
     SetTransitionProperty(prop) => {
       style.transition_property = Some(prop)
       if prop == "none" {
-        parts.trans_cleared = true
+        match parts_opt {
+          Some(parts) => parts.trans_cleared = true
+          None => ()
+        }
       }
-    }
-    SetTransitionDuration(dur) => {
-      parts.trans_cleared = false
-      parts.trans_dur = Some(dur)
-    }
-    SetTransitionDelay(del) => {
-      parts.trans_cleared = false
-      parts.trans_del = Some(del)
     }
     SetTransitionTiming(tf) => style.transition_timing = Some(tf)
     SetAnimation(anim) => style.animation = Some(anim)
@@ -493,47 +354,51 @@ pub fn CompiledClassList::apply_with_props(
   props : ClassProps,
 ) -> Unit {
   let mut current = ctx.current_color
-  // Pass 0: resolve effective text color for `currentColor` references
-  for rule in self.rules {
-    if !rule.cond.matches(ctx) {
-      continue
+  let need_text_scan = self.has_text_color &&
+    ((self.deps & TW_DEP_CURRENT_COLOR) != 0U || self.has_parts)
+  let need_prepass = need_text_scan || self.has_default_leading
+  let parts_opt : AccumParts? = if self.has_parts {
+    Some(AccumParts::empty())
+  } else {
+    None
+  }
+  if !need_prepass {
+    for rule in self.rules {
+      if !rule.cond.matches(ctx) {
+        continue
+      }
+      for decl in rule.decls {
+        apply_one_decl(decl, ctx, design, style, props, parts_opt, current)
+      }
     }
-    for decl in rule.decls {
-      match decl {
-        SetTextColor(Some(c)) => current = c
-        SetTextTheme(name, a) =>
-          match design.resolve_color(name, dark=ctx.dark) {
-            Some(c) => current = @tokens.rgba_u32_with_alpha(c, a)
-            None => ()
+  } else {
+    let matched : Array[CompiledRule] = []
+    for rule in self.rules {
+      if !rule.cond.matches(ctx) {
+        continue
+      }
+      matched.push(rule)
+      for decl in rule.decls {
+        match decl {
+          SetTextColor(Some(c)) => current = c
+          SetTextTheme(name, a) =>
+            match design.resolve_color(name, dark=ctx.dark) {
+              Some(c) => current = @tokens.rgba_u32_with_alpha(c, a)
+              None => ()
+            }
+          SetDefaultLineHeightPoints(lh) => {
+            style.line_height = None
+            style.line_height_points = Some(lh)
+            style.line_height_em = None
           }
-        _ => ()
-      }
-    }
-  }
-  // Pass 1: low-rank paired `text-*` default line-height (overridden by explicit `leading-*` / `text-*/lh`)
-  for rule in self.rules {
-    if !rule.cond.matches(ctx) {
-      continue
-    }
-    for decl in rule.decls {
-      match decl {
-        SetDefaultLineHeightPoints(lh) => {
-          style.line_height = None
-          style.line_height_points = Some(lh)
-          style.line_height_em = None
+          _ => ()
         }
-        _ => ()
       }
     }
-  }
-  // Pass 2: ordered cascade rules
-  let parts = AccumParts::empty()
-  for rule in self.rules {
-    if !rule.cond.matches(ctx) {
-      continue
-    }
-    for decl in rule.decls {
-      apply_one_decl(decl, ctx, design, style, props, parts, current)
+    for rule in matched {
+      for decl in rule.decls {
+        apply_one_decl(decl, ctx, design, style, props, parts_opt, current)
+      }
     }
   }
   // W3C CSS initial value for flex-direction on flex containers is Row (never clobbers explicit flex-col)
@@ -544,149 +409,154 @@ pub fn CompiledClassList::apply_with_props(
       }
     _ => ()
   }
-  // Finalize accumulated parts onto `style`
-  match parts.corners {
-    Some(cr) => {
-      style.corner_radii = Some(cr)
-      style.border_radius = cr.tl.max(cr.tr).max(cr.br).max(cr.bl)
-    }
+  // Finalize accumulated parts onto `style` (only when `has_parts` allocated `AccumParts`)
+  match parts_opt {
     None => ()
-  }
-  match parts.borders {
-    Some(bs) => {
-      style.border_sides = Some(bs)
-      style.border_width = bs.top_width
-        .max(bs.right_width)
-        .max(bs.bottom_width)
-        .max(bs.left_width)
-      style.border_color = RgbaColor::from_u32(bs.top_color)
-    }
-    None => ()
-  }
-  if parts.shadows is Some(_) ||
-    parts.inset_shadows is Some(_) ||
-    parts.ring_width is Some(_) ||
-    parts.inset_ring_width is Some(_) {
-    let layers : Array[BoxShadowSpec] = []
-    match parts.inset_shadows {
-      Some(ish) =>
-        for l in ish {
-          let col = match parts.inset_shadow_color {
-            Some(sc) => sc
-            None => l.color
-          }
-          layers.push({ ..l, color: col, inset: true, })
+    Some(parts) => {
+      match parts.corners {
+        Some(cr) => {
+          style.corner_radii = Some(cr)
+          style.border_radius = cr.tl.max(cr.tr).max(cr.br).max(cr.bl)
         }
-      None => ()
-    }
-    let inset_ring_w = parts.inset_ring_width.unwrap_or(0.0)
-    if inset_ring_w > 0.0 {
-      layers.push(
-        BoxShadowSpec::new(
-          spread=inset_ring_w,
-          color=parts.inset_ring_color.unwrap_or(current),
-          inset=true,
-        ),
-      )
-    }
-    let ring_w = parts.ring_width.unwrap_or(0.0)
-    let ring_off = parts.ring_offset.unwrap_or(0.0)
-    if ring_w > 0.0 {
-      if ring_off > 0.0 {
-        layers.push(
-          BoxShadowSpec::new(
-            spread=ring_off,
-            color=parts.ring_offset_color.unwrap_or(0xFFFFFFFFU),
-            inset=parts.ring_inset,
-          ),
-        )
+        None => ()
       }
-      layers.push(
-        BoxShadowSpec::new(
-          spread=ring_w + ring_off,
-          color=parts.ring_color.unwrap_or(current),
-          inset=parts.ring_inset,
-        ),
-      )
-    }
-    match parts.shadows {
-      Some(sh) =>
-        for l in sh {
-          let col = match parts.shadow_color {
-            Some(sc) => sc
-            None => l.color
-          }
-          layers.push({ ..l, color: col, })
+      match parts.borders {
+        Some(bs) => {
+          style.border_sides = Some(bs)
+          style.border_width = bs.top_width
+            .max(bs.right_width)
+            .max(bs.bottom_width)
+            .max(bs.left_width)
+          style.border_color = RgbaColor::from_u32(bs.top_color)
         }
-      None => ()
-    }
-    style.box_shadows = layers
-    style.box_shadow = Some(@tokens.box_shadows_to_css(layers))
-  }
-  if parts.gradient_cleared {
-    style.gradient = None
-    style.background_image = None
-  } else {
-    match parts.gradient_kind {
-      Some(kind) => {
-        let stops : Array[GradientStop] = []
-        stops.push(
-          GradientStop::new(
-            parts.from_color.unwrap_or(0x00000000U),
-            parts.from_pos.unwrap_or(0.0),
-          ),
-        )
-        match parts.via_color {
-          Some(c) =>
-            stops.push(GradientStop::new(c, parts.via_pos.unwrap_or(0.5)))
+        None => ()
+      }
+      if parts.shadows is Some(_) ||
+        parts.inset_shadows is Some(_) ||
+        parts.ring_width is Some(_) ||
+        parts.inset_ring_width is Some(_) {
+        let layers : Array[BoxShadowSpec] = []
+        match parts.inset_shadows {
+          Some(ish) =>
+            for l in ish {
+              let col = match parts.inset_shadow_color {
+                Some(sc) => sc
+                None => l.color
+              }
+              layers.push({ ..l, color: col, inset: true, })
+            }
           None => ()
         }
-        stops.push(
-          GradientStop::new(
-            parts.to_color.unwrap_or(0x00000000U),
-            parts.to_pos.unwrap_or(1.0),
+        let inset_ring_w = parts.inset_ring_width.unwrap_or(0.0)
+        if inset_ring_w > 0.0 {
+          layers.push(
+            BoxShadowSpec::new(
+              spread=inset_ring_w,
+              color=parts.inset_ring_color.unwrap_or(current),
+              inset=true,
+            ),
+          )
+        }
+        let ring_w = parts.ring_width.unwrap_or(0.0)
+        let ring_off = parts.ring_offset.unwrap_or(0.0)
+        if ring_w > 0.0 {
+          if ring_off > 0.0 {
+            layers.push(
+              BoxShadowSpec::new(
+                spread=ring_off,
+                color=parts.ring_offset_color.unwrap_or(0xFFFFFFFFU),
+                inset=parts.ring_inset,
+              ),
+            )
+          }
+          layers.push(
+            BoxShadowSpec::new(
+              spread=ring_w + ring_off,
+              color=parts.ring_color.unwrap_or(current),
+              inset=parts.ring_inset,
+            ),
+          )
+        }
+        match parts.shadows {
+          Some(sh) =>
+            for l in sh {
+              let col = match parts.shadow_color {
+                Some(sc) => sc
+                None => l.color
+              }
+              layers.push({ ..l, color: col, })
+            }
+          None => ()
+        }
+        style.box_shadows = layers
+        style.box_shadow = Some(@tokens.box_shadows_to_css(layers))
+      }
+      if parts.gradient_cleared {
+        style.gradient = None
+        style.background_image = None
+      } else {
+        match parts.gradient_kind {
+          Some(kind) => {
+            let stops : Array[GradientStop] = []
+            stops.push(
+              GradientStop::new(
+                parts.from_color.unwrap_or(0x00000000U),
+                parts.from_pos.unwrap_or(0.0),
+              ),
+            )
+            match parts.via_color {
+              Some(c) =>
+                stops.push(GradientStop::new(c, parts.via_pos.unwrap_or(0.5)))
+              None => ()
+            }
+            stops.push(
+              GradientStop::new(
+                parts.to_color.unwrap_or(0x00000000U),
+                parts.to_pos.unwrap_or(1.0),
+              ),
+            )
+            let g : GradientSpec = { kind, stops, }
+            style.gradient = Some(g)
+            style.background_image = Some(g.to_css())
+          }
+          None => ()
+        }
+      }
+      match parts.filter {
+        Some(f) if !f.is_empty() => {
+          style.filter = Some(f)
+          style.filter_css = Some(f.to_css())
+        }
+        _ => ()
+      }
+      match parts.backdrop_filter {
+        Some(bf) if !bf.is_empty() => {
+          style.backdrop_filter = Some(bf)
+          style.backdrop_filter_css = Some(bf.to_css())
+        }
+        _ => ()
+      }
+      if parts.transforms_cleared {
+        style.transforms = []
+      } else if parts.transforms.length() > 0 {
+        style.transforms = parts.transforms
+      }
+      if parts.trans_cleared {
+        style.transition = None
+      } else if parts.trans_dur is Some(_) ||
+        parts.trans_del is Some(_) ||
+        parts.trans_spring is Some(_) {
+        let dur = parts.trans_dur.unwrap_or(150.0)
+        let del = parts.trans_del.unwrap_or(0.0)
+        style.transition = Some(
+          TransitionSpec::new(
+            duration_ms=dur,
+            delay_ms=del,
+            spring=parts.trans_spring,
           ),
         )
-        let g : GradientSpec = { kind, stops, }
-        style.gradient = Some(g)
-        style.background_image = Some(g.to_css())
       }
-      None => ()
     }
-  }
-  match parts.filter {
-    Some(f) if !f.is_empty() => {
-      style.filter = Some(f)
-      style.filter_css = Some(f.to_css())
-    }
-    _ => ()
-  }
-  match parts.backdrop_filter {
-    Some(bf) if !bf.is_empty() => {
-      style.backdrop_filter = Some(bf)
-      style.backdrop_filter_css = Some(bf.to_css())
-    }
-    _ => ()
-  }
-  if parts.transforms_cleared {
-    style.transforms = []
-  } else if parts.transforms.length() > 0 {
-    style.transforms = parts.transforms
-  }
-  if parts.trans_cleared {
-    style.transition = None
-  } else if parts.trans_dur is Some(_) ||
-    parts.trans_del is Some(_) ||
-    parts.trans_spring is Some(_) {
-    let dur = parts.trans_dur.unwrap_or(150.0)
-    let del = parts.trans_del.unwrap_or(0.0)
-    style.transition = Some(
-      TransitionSpec::new(
-        duration_ms=dur,
-        delay_ms=del,
-        spring=parts.trans_spring,
-      ),
-    )
   }
   if style.outline_width > 0.0 && style.outline is None {
     style.outline = Some({

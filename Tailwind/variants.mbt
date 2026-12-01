@@ -261,6 +261,90 @@ fn parse_variant(v_view : StringView, cond : VariantCondition) -> RankKey? {
       cond.extra_pseudos.push(":target")
       return Some(RankKey::simple(26))
     }
+    "user-valid" => {
+      cond.extra_pseudos.push(":user-valid")
+      return Some(RankKey::simple(26))
+    }
+    "user-invalid" => {
+      cond.extra_pseudos.push(":user-invalid")
+      return Some(RankKey::simple(26))
+    }
+    "in-range" => {
+      cond.extra_pseudos.push(":in-range")
+      return Some(RankKey::simple(26))
+    }
+    "out-of-range" => {
+      cond.extra_pseudos.push(":out-of-range")
+      return Some(RankKey::simple(26))
+    }
+    "popover-open" => {
+      cond.extra_pseudos.push(":popover-open")
+      return Some(RankKey::simple(46))
+    }
+    "before" => {
+      cond.extra_pseudos.push("::before")
+      return Some(RankKey::simple(12))
+    }
+    "after" => {
+      cond.extra_pseudos.push("::after")
+      return Some(RankKey::simple(13))
+    }
+    "placeholder" => {
+      cond.extra_pseudos.push("::placeholder")
+      return Some(RankKey::simple(14))
+    }
+    "selection" => {
+      cond.extra_pseudos.push("::selection")
+      return Some(RankKey::simple(15))
+    }
+    "marker" => {
+      cond.extra_pseudos.push("::marker")
+      return Some(RankKey::simple(16))
+    }
+    "file" => {
+      cond.extra_pseudos.push("::file-selector-button")
+      return Some(RankKey::simple(16))
+    }
+    "backdrop" => {
+      cond.extra_pseudos.push("::backdrop")
+      return Some(RankKey::simple(16))
+    }
+    "first-letter" => {
+      cond.extra_pseudos.push("::first-letter")
+      return Some(RankKey::simple(16))
+    }
+    "first-line" => {
+      cond.extra_pseudos.push("::first-line")
+      return Some(RankKey::simple(16))
+    }
+    "details-content" => {
+      cond.extra_pseudos.push("::details-content")
+      return Some(RankKey::simple(16))
+    }
+    "pointer-coarse" => {
+      cond.at_rules.push("@media (pointer: coarse)")
+      return Some(RankKey::simple(57))
+    }
+    "pointer-fine" => {
+      cond.at_rules.push("@media (pointer: fine)")
+      return Some(RankKey::simple(57))
+    }
+    "any-pointer-coarse" => {
+      cond.at_rules.push("@media (any-pointer: coarse)")
+      return Some(RankKey::simple(57))
+    }
+    "any-pointer-fine" => {
+      cond.at_rules.push("@media (any-pointer: fine)")
+      return Some(RankKey::simple(57))
+    }
+    "inverted-colors" => {
+      cond.at_rules.push("@media (inverted-colors: inverted)")
+      return Some(RankKey::simple(57))
+    }
+    "noscript" => {
+      cond.at_rules.push("@media (scripting: none)")
+      return Some(RankKey::simple(57))
+    }
     "motion-safe" => {
       cond.reduce_motion = Some(false)
       return Some(RankKey::simple(47))
@@ -330,6 +414,31 @@ fn parse_variant(v_view : StringView, cond : VariantCondition) -> RankKey? {
       None => return None
     }
   }
+  if v.has_prefix("supports-[") && v.has_suffix("]") {
+    match unwrap_bracket(v.clamped_view(start=9).to_owned()) {
+      Some(raw) => {
+        let expr = if raw.contains(":") { raw } else { "\{raw}: var(--tw)" }
+        cond.at_rules.push("@supports (\{expr})")
+        return Some({ order: 65, unit: 0, value: 0L, name: "supports:" + expr, })
+      }
+      None => return None
+    }
+  }
+  if v.has_prefix("not-supports-[") && v.has_suffix("]") {
+    match unwrap_bracket(v.clamped_view(start=13).to_owned()) {
+      Some(raw) => {
+        let expr = if raw.contains(":") { raw } else { "\{raw}: var(--tw)" }
+        cond.at_rules.push("@supports not (\{expr})")
+        return Some({
+          order: 65,
+          unit: 1,
+          value: 0L,
+          name: "not-supports:" + expr,
+        })
+      }
+      None => return None
+    }
+  }
   if v.has_prefix("not-") && v.length() > 4 {
     let rest = v_view.clamped_view(start=4)
     match parse_state_bit_for_rel(rest) {
@@ -353,6 +462,26 @@ fn parse_variant(v_view : StringView, cond : VariantCondition) -> RankKey? {
       }
       None => return None
     }
+  }
+  if v.has_prefix("in-data-[") && v.has_suffix("]") {
+    match unwrap_bracket(v.clamped_view(start=8).to_owned()) {
+      Some(raw) => {
+        let sel = match raw.split_once("=") {
+          Some((kk, vv)) =>
+            "[data-\{kk.trim().to_owned()}=\"\{vv.trim().to_owned()}\"]"
+          None => "[data-\{raw.trim().to_owned()}]"
+        }
+        cond.ancestor_selectors.push(sel)
+        return Some({ order: 3, unit: 1, value: 0L, name: sel, })
+      }
+      None => return None
+    }
+  }
+  if v.has_prefix("in-data-") && v.length() > 8 {
+    let name = v.clamped_view(start=8).to_owned()
+    let sel = "[data-\{name}]"
+    cond.ancestor_selectors.push(sel)
+    return Some({ order: 3, unit: 1, value: 0L, name: sel, })
   }
   if v.has_prefix("in-") && v.length() > 3 {
     let rest = v_view.clamped_view(start=3)
@@ -432,6 +561,27 @@ fn parse_variant(v_view : StringView, cond : VariantCondition) -> RankKey? {
   if v.has_prefix("group-") && v.length() > 6 {
     let rest = v.clamped_view(start=6).to_owned()
     let (state_part, gname) = split_rel_name(rest)
+    if state_part.has_prefix("has-") && state_part.length() > 4 {
+      let inner = state_part.clamped_view(start=4).to_owned()
+      let sel_opt = if inner.has_prefix("[") && inner.has_suffix("]") {
+        unwrap_bracket(inner)
+      } else {
+        variant_pseudo_for_simple(inner)
+      }
+      match sel_opt {
+        Some(sel) => {
+          let hsel = ":has(\{sel})"
+          cond.group_selectors.push((gname, hsel))
+          return Some({
+            order: 1,
+            unit: 2,
+            value: 0L,
+            name: gname + ":" + hsel,
+          })
+        }
+        None => return None
+      }
+    }
     if state_part.has_prefix("[") && state_part.has_suffix("]") {
       match unwrap_bracket(state_part) {
         Some(sel) => {
@@ -465,6 +615,27 @@ fn parse_variant(v_view : StringView, cond : VariantCondition) -> RankKey? {
   if v.has_prefix("peer-") && v.length() > 5 {
     let rest = v.clamped_view(start=5).to_owned()
     let (state_part, pname) = split_rel_name(rest)
+    if state_part.has_prefix("has-") && state_part.length() > 4 {
+      let inner = state_part.clamped_view(start=4).to_owned()
+      let sel_opt = if inner.has_prefix("[") && inner.has_suffix("]") {
+        unwrap_bracket(inner)
+      } else {
+        variant_pseudo_for_simple(inner)
+      }
+      match sel_opt {
+        Some(sel) => {
+          let hsel = ":has(\{sel})"
+          cond.peer_selectors.push((pname, hsel))
+          return Some({
+            order: 2,
+            unit: 2,
+            value: 0L,
+            name: pname + ":" + hsel,
+          })
+        }
+        None => return None
+      }
+    }
     if state_part.has_prefix("[") && state_part.has_suffix("]") {
       match unwrap_bracket(state_part) {
         Some(sel) => {

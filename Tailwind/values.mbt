@@ -249,6 +249,17 @@ priv enum ParsedColor {
   Static(UInt32)
   Current(Double)
   Theme(String, Double)
+  CssVar(String, Double)
+}
+
+///|
+fn css_var_color_expr(var_name : String, alpha : Double) -> String {
+  if alpha >= 0.9999 {
+    "var(\{var_name})"
+  } else {
+    let pct = (alpha * 1000.0).round() / 10.0
+    "color-mix(in oklab, var(\{var_name}) \{pct}%, transparent)"
+  }
 }
 
 ///|
@@ -318,7 +329,7 @@ fn parse_color_token(design : DesignSystemSpec, v : String) -> ParsedColor? {
         design.resolve_color(var_name, dark=true) is Some(_) {
         return Some(Theme(@tokens.strip_css_var_prefix(var_name), alpha))
       }
-      return None
+      return Some(CssVar(var_name, alpha))
     }
     None => ()
   }
@@ -334,7 +345,7 @@ fn parse_color_token(design : DesignSystemSpec, v : String) -> ParsedColor? {
             design.resolve_color(var_name, dark=true) is Some(_) {
             return Some(Theme(@tokens.strip_css_var_prefix(var_name), alpha))
           }
-          return None
+          return Some(CssVar(var_name, alpha))
         }
         None => ()
       }
@@ -385,14 +396,8 @@ fn parse_length_val(
     }
   }
   match parse_bare_nonneg_num(v) {
-    Some(steps) => {
-      let doubled_quarter = (steps * 4.0).round()
-      if (steps * 4.0 - doubled_quarter).abs() < 0.0001 {
-        return Some(
-          CssLength::Points(sign * steps * design.tokens.spacing_unit),
-        )
-      }
-    }
+    Some(steps) =>
+      return Some(CssLength::Points(sign * steps * design.tokens.spacing_unit))
     None => ()
   }
   if allow_frac && v.contains("/") && !v.has_prefix("[") {
@@ -408,7 +413,16 @@ fn parse_length_val(
       }
       match design.resolve_number(var_name) {
         Some(n) => return Some(CssLength::Points(sign * n))
-        None => return None
+        None =>
+          return Some(
+            CssLength::Raw(
+              if neg {
+                "calc(var(\{var_name}) * -1)"
+              } else {
+                "var(\{var_name})"
+              },
+            ),
+          )
       }
     }
     None => ()
@@ -421,10 +435,29 @@ fn parse_length_val(
       }
       match unwrap_var_fn(s) {
         Some(var_name) =>
-          return design
-            .resolve_number(var_name)
-            .map(fn(n) { CssLength::Points(sign * n) })
+          return match design.resolve_number(var_name) {
+            Some(n) => Some(CssLength::Points(sign * n))
+            None =>
+              Some(
+                CssLength::Raw(
+                  if neg {
+                    "calc(var(\{var_name}) * -1)"
+                  } else {
+                    "var(\{var_name})"
+                  },
+                ),
+              )
+          }
         None => ()
+      }
+      if s.has_prefix("calc(") ||
+        s.has_prefix("min(") ||
+        s.has_prefix("max(") ||
+        s.has_prefix("clamp(") {
+        let norm = normalize_css_math_spaces(s)
+        return Some(
+          CssLength::Raw(if neg { "calc((\{norm}) * -1)" } else { norm }),
+        )
       }
       match s.strip_suffix("%") {
         Some(p) =>
@@ -434,14 +467,109 @@ fn parse_length_val(
           }
         None => ()
       }
+      match s.strip_suffix("ch") {
+        Some(n) =>
+          match parse_double_opt(n.to_owned()) {
+            Some(val) => return Some(CssLength::Ch(sign * val))
+            None => ()
+          }
+        None => ()
+      }
       match parse_css_length_px(s) {
         Some(px) => return Some(CssLength::Points(sign * px))
+        None => ()
+      }
+      match parse_css_raw_unit_length(s, neg) {
+        Some(raw_len) => return Some(raw_len)
         None => ()
       }
     }
     None => ()
   }
   None
+}
+
+///|
+fn parse_css_raw_unit_length(s : String, neg : Bool) -> CssLength? {
+  let units = [
+    "dvw", "dvh", "svw", "svh", "lvw", "lvh", "cqw", "cqh", "cqi", "cqb", "cqmin",
+    "cqmax", "vmin", "vmax", "rlh", "dvi", "dvb", "svi", "svb", "lvi", "lvb", "vw",
+    "vh", "em", "ex", "cap", "ic", "lh", "vi", "vb",
+  ]
+  for u in units {
+    match s.strip_suffix(u) {
+      Some(num_s) =>
+        match parse_double_opt(num_s.to_owned()) {
+          Some(v) => {
+            let signed = if neg { -v } else { v }
+            return Some(CssLength::Raw("\{signed}\{u}"))
+          }
+          None => ()
+        }
+      None => ()
+    }
+  }
+  None
+}
+
+///|
+fn is_math_lhs_char(ch : Char) -> Bool {
+  (ch >= '0' && ch <= '9') ||
+  ch == '%' ||
+  ch == ')' ||
+  (ch >= 'a' && ch <= 'z') ||
+  (ch >= 'A' && ch <= 'Z')
+}
+
+///|
+/// Insert required spaces around binary `+` and `-` operators inside CSS `calc()`/`min()`/`max()`/`clamp()`.
+fn normalize_css_math_spaces(s : String) -> String {
+  let chars = s.to_array()
+  let len = chars.length()
+  let out = StringBuilder()
+  let mut var_depth = 0
+  let mut i = 0
+  while i < len {
+    let ch = chars[i]
+    if i + 4 <= len &&
+      chars[i] == 'v' &&
+      chars[i + 1] == 'a' &&
+      chars[i + 2] == 'r' &&
+      chars[i + 3] == '(' {
+      var_depth = var_depth + 1
+      out.write_string("var(")
+      i = i + 4
+      continue
+    }
+    if var_depth > 0 {
+      if ch == '(' {
+        var_depth = var_depth + 1
+      } else if ch == ')' {
+        var_depth = var_depth - 1
+      }
+      out.write_char(ch)
+      i = i + 1
+      continue
+    }
+    if (ch == '+' || ch == '-') && i > 0 && i + 1 < len {
+      let prev = chars[i - 1]
+      let next = chars[i + 1]
+      if is_math_lhs_char(prev) &&
+        prev != 'e' &&
+        prev != 'E' &&
+        next != '-' &&
+        next != ' ' {
+        out.write_char(' ')
+        out.write_char(ch)
+        out.write_char(' ')
+        i = i + 1
+        continue
+      }
+    }
+    out.write_char(ch)
+    i = i + 1
+  }
+  out.to_string()
 }
 
 ///|

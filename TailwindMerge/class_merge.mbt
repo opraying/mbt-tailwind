@@ -36,6 +36,54 @@ fn split_prefix_body_view(token : StringView) -> (StringView, StringView) {
 }
 
 ///|
+/// Canonicalize compound variant prefixes (`hover:md` and `md:hover` -> `hover:md:`)
+/// so differently ordered equivalent variant chains deduplicate properly.
+fn canonicalize_prefix_colon(prefix : StringView) -> String {
+  let len = prefix.length()
+  if len == 0 {
+    return ""
+  }
+  // Fast path: single variant (no top-level colon)
+  let mut depth = 0
+  let mut has_colon = false
+  for i = 0; i < len; i = i + 1 {
+    let cu = prefix.unsafe_get(i)
+    if cu == 91 || cu == 40 {
+      depth = depth + 1
+    } else if cu == 93 || cu == 41 {
+      if depth > 0 {
+        depth = depth - 1
+      }
+    } else if cu == 58 && depth == 0 {
+      has_colon = true
+      break
+    }
+  }
+  if !has_colon {
+    return prefix.to_owned() + ":"
+  }
+  let segs : Array[String] = []
+  let mut seg_start = 0
+  depth = 0
+  for i = 0; i < len; i = i + 1 {
+    let cu = prefix.unsafe_get(i)
+    if cu == 91 || cu == 40 {
+      depth = depth + 1
+    } else if cu == 93 || cu == 41 {
+      if depth > 0 {
+        depth = depth - 1
+      }
+    } else if cu == 58 && depth == 0 {
+      segs.push(prefix.clamped_view(start=seg_start, end=i).to_owned())
+      seg_start = i + 1
+    }
+  }
+  segs.push(prefix.clamped_view(start=seg_start).to_owned())
+  segs.sort_by(fn(a, b) { a.compare(b) })
+  segs.join(":") + ":"
+}
+
+///|
 fn merge_into(
   input : StringView,
   kept : Array[StringView?],
@@ -59,7 +107,11 @@ fn merge_into(
     let (_, incoming) = strip_important_view(body)
     let (family, has_text_lh) = body_family_view(body)
     let has_prefix = prefix.length() > 0
-    let prefix_colon = if has_prefix { prefix.to_owned() + ":" } else { "" }
+    let prefix_colon = if has_prefix {
+      canonicalize_prefix_colon(prefix)
+    } else {
+      ""
+    }
     let key = if has_prefix { prefix_colon + family } else { family }
     let mut blocked = false
     match index.get(key) {

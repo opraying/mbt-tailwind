@@ -25,6 +25,7 @@ fn color_token_to_css(design : DesignSystemSpec, v : String) -> String? {
           ),
         ),
       )
+    Some(CssVar(var_name, a)) => Some(css_var_color_expr(var_name, a))
     None => None
   }
 }
@@ -76,6 +77,10 @@ fn parse_visual_effects_utility(
           Some(Static(c)) => Some([SetBgColor(c)])
           Some(Current(a)) => Some([SetBgCurrent(a)])
           Some(Theme(name, a)) => Some([SetBgTheme(name, a)])
+          Some(CssVar(var_name, a)) =>
+            Some([
+              SetCssProp("background-color", css_var_color_expr(var_name, a)),
+            ])
           None => None
         }
       } else if u.has_prefix("border-x-") {
@@ -307,6 +312,10 @@ fn parse_visual_effects_utility(
           Some(Static(c)) => Some([SetRingColor(c)])
           Some(Current(a)) => Some([SetRingCurrent(a)])
           Some(Theme(name, a)) => Some([SetRingTheme(name, a)])
+          Some(CssVar(var_name, a)) =>
+            Some([
+              SetCssProp("--tw-ring-color", css_var_color_expr(var_name, a)),
+            ])
           None => None
         }
       } else {
@@ -332,6 +341,13 @@ fn parse_visual_effects_utility(
           Some(Static(c)) => Some([SetInsetRingColor(c)])
           Some(Current(a)) => Some([SetInsetRingCurrent(a)])
           Some(Theme(name, a)) => Some([SetInsetRingTheme(name, a)])
+          Some(CssVar(var_name, a)) =>
+            Some([
+              SetCssProp(
+                "--tw-inset-ring-color",
+                css_var_color_expr(var_name, a),
+              ),
+            ])
           None => None
         }
       } else if u.has_prefix("inset-shadow-") {
@@ -401,6 +417,8 @@ fn parse_visual_effects_utility(
                 ),
               ),
             ])
+          Some(CssVar(var_name, a)) =>
+            Some([SetCssProp("outline-color", css_var_color_expr(var_name, a))])
           None => None
         }
       } else if u.has_prefix("opacity-") {

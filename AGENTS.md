@@ -1,6 +1,6 @@
 # tailwind (`mbt-tailwind`)
 
-Pure-MoonBit Tailwind v4 compiler, token tables, class merge, design systems, and CSS sheet emitter (`opraying/tailwind`, `0.1.0`): zero-FFI `native+js` packages (`TailwindMerge`, `TailwindTokens`, `Tailwind`).
+Pure-MoonBit Tailwind v4 compiler, token tables, class merge, design systems, and CSS sheet emitter (`opraying/tailwind`, `0.3.0`): zero-FFI `native+js` packages (`TailwindMerge`, `TailwindTokens`, `Tailwind`).
 
 ## Layout
 

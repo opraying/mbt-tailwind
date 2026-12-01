@@ -207,3 +207,88 @@ test "Tailwind v4 cn_merge rules: text/leading, inset-ring/shadow, logical, spac
     "[mask-type:alpha] [--card-pad:16px]",
   )
 }
+
+///|
+test "TailwindMerge 0.3.0 variant canonicalization, v4 families, color-vs-width, and arbitrary prop conflicts" {
+  // Variant prefix canonicalization
+  assert_eq(
+    @TailwindMerge.cn_merge("hover:md:p-2 md:hover:p-4"),
+    "md:hover:p-4",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("dark:focus:hover:text-sm hover:dark:focus:text-lg"),
+    "hover:dark:focus:text-lg",
+  )
+
+  // CSS Color 4 arbitrary values recognized as colors, not widths/sizes
+  assert_eq(
+    @TailwindMerge.cn_merge("ring-2 ring-[oklch(0.6_0.2_250)]"),
+    "ring-2 ring-[oklch(0.6_0.2_250)]",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge(
+      "border-2 border-[oklab(0.5_0.1_-0.1)] border-[hsl(200_50%_50%)]",
+    ),
+    "border-2 border-[hsl(200_50%_50%)]",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge(
+      "shadow-md shadow-[color:var(--brand)] inset-shadow-sm inset-shadow-[lch(50_40_200)]",
+    ),
+    "shadow-md shadow-[color:var(--brand)] inset-shadow-sm inset-shadow-[lch(50_40_200)]",
+  )
+
+  // Arbitrary property vs standard utility conflicts
+  assert_eq(@TailwindMerge.cn_merge("[padding:8px] p-4"), "p-4")
+  assert_eq(@TailwindMerge.cn_merge("p-4 [padding:8px]"), "[padding:8px]")
+  assert_eq(
+    @TailwindMerge.cn_merge("[color:red] text-blue-500"),
+    "text-blue-500",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("[background-color:red] bg-blue-500"),
+    "bg-blue-500",
+  )
+
+  // New v4.3.2 conflict families
+  assert_eq(
+    @TailwindMerge.cn_merge("text-shadow-sm text-shadow-lg text-shadow-red-500"),
+    "text-shadow-lg text-shadow-red-500",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge(
+      "drop-shadow-sm drop-shadow-xl drop-shadow-blue-500",
+    ),
+    "drop-shadow-xl drop-shadow-blue-500",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge(
+      "bg-blue-500 bg-cover bg-contain bg-center bg-top bg-no-repeat bg-clip-text",
+    ),
+    "bg-blue-500 bg-contain bg-top bg-no-repeat bg-clip-text",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge(
+      "backdrop-blur-md backdrop-brightness-90 backdrop-brightness-110 backdrop-saturate-150",
+    ),
+    "backdrop-blur-md backdrop-brightness-110 backdrop-saturate-150",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge(
+      "mask-cover mask-contain mask-center mask-no-repeat mask-alpha",
+    ),
+    "mask-contain mask-center mask-no-repeat mask-alpha",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge(
+      "scroll-mt-4 scroll-m-2 snap-x snap-y list-disc list-decimal list-inside",
+    ),
+    "scroll-m-2 snap-y list-decimal list-inside",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge(
+      "sr-only not-sr-only table-auto table-fixed float-left float-right",
+    ),
+    "not-sr-only table-fixed float-right",
+  )
+}

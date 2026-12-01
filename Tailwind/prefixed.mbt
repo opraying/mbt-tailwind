@@ -44,6 +44,10 @@ fn parse_decoration_utility(
     Some(Static(c)) => Some([SetTextDecorationColor(c)])
     Some(Current(a)) => Some([SetTextDecorationColorCurrent(a)])
     Some(Theme(name, a)) => Some([SetTextDecorationColorTheme(name, a)])
+    Some(CssVar(var_name, a)) =>
+      Some([
+        SetCssProp("text-decoration-color", css_var_color_expr(var_name, a)),
+      ])
     None => None
   }
 }

@@ -212,3 +212,247 @@ fn apply_corner_radius(
     EndEnd => if rtl { cr.bl = v } else { cr.br = v }
   }
 }
+
+///|
+fn apply_parts_decl(
+  decl : TwDecl,
+  ctx : TwContext,
+  design : DesignSystemSpec,
+  style : ResolvedStyle,
+  props : ClassProps,
+  parts : AccumParts,
+  current : UInt32,
+) -> Unit {
+  match decl {
+    SetCornerRadius(mask, r) => {
+      let cr = match parts.corners {
+        Some(existing) => existing
+        None => {
+          let fresh = CornerRadiiSpec::zero(curve=design.tokens.corner_curve)
+          parts.corners = Some(fresh)
+          fresh
+        }
+      }
+      apply_corner_radius(cr, mask, r, ctx.rtl)
+    }
+    SetCornerCurve(curve) => {
+      let cr = match parts.corners {
+        Some(existing) => existing
+        None => {
+          let fresh = CornerRadiiSpec::zero(curve~)
+          parts.corners = Some(fresh)
+          fresh
+        }
+      }
+      cr.curve = curve
+    }
+    SetBorderWidth(side, w) => {
+      let bs = match parts.borders {
+        Some(existing) => existing
+        None => {
+          let fresh = {
+            ..BorderSides::none(),
+            top_color: current,
+            right_color: current,
+            bottom_color: current,
+            left_color: current,
+          }
+          parts.borders = Some(fresh)
+          fresh
+        }
+      }
+      apply_border_width_side(bs, side, w, ctx.rtl)
+    }
+    SetBorderColor(side, c) => {
+      let bs = match parts.borders {
+        Some(existing) => existing
+        None => {
+          let fresh = BorderSides::none()
+          parts.borders = Some(fresh)
+          fresh
+        }
+      }
+      apply_border_color_side(bs, side, c, ctx.rtl)
+    }
+    SetBorderCurrent(side, a) => {
+      let bs = match parts.borders {
+        Some(existing) => existing
+        None => {
+          let fresh = BorderSides::none()
+          parts.borders = Some(fresh)
+          fresh
+        }
+      }
+      apply_border_color_side(
+        bs,
+        side,
+        @tokens.rgba_u32_with_alpha(current, a),
+        ctx.rtl,
+      )
+    }
+    SetBorderTheme(side, name, a) => {
+      let bs = match parts.borders {
+        Some(existing) => existing
+        None => {
+          let fresh = BorderSides::none()
+          parts.borders = Some(fresh)
+          fresh
+        }
+      }
+      let c = @tokens.rgba_u32_with_alpha(
+        design.resolve_color(name, dark=ctx.dark).unwrap_or(0x000000FFU),
+        a,
+      )
+      apply_border_color_side(bs, side, c, ctx.rtl)
+    }
+    SetBorderStyle(st) => {
+      let bs = match parts.borders {
+        Some(existing) => existing
+        None => {
+          let fresh = {
+            ..BorderSides::none(),
+            top_color: current,
+            right_color: current,
+            bottom_color: current,
+            left_color: current,
+          }
+          parts.borders = Some(fresh)
+          fresh
+        }
+      }
+      bs.style = st
+    }
+    SetShadow(layers) => parts.shadows = Some(layers.copy())
+    SetShadowColor(c) => parts.shadow_color = Some(c)
+    SetInsetShadow(layers) => parts.inset_shadows = Some(layers.copy())
+    SetInsetShadowColor(c) => parts.inset_shadow_color = Some(c)
+    SetRingWidth(w) => parts.ring_width = Some(w)
+    SetRingInset(b) => parts.ring_inset = b
+    SetRingColor(c) => parts.ring_color = Some(c)
+    SetRingCurrent(a) =>
+      parts.ring_color = Some(@tokens.rgba_u32_with_alpha(current, a))
+    SetRingTheme(name, a) => {
+      let c = @tokens.rgba_u32_with_alpha(
+        design.resolve_color(name, dark=ctx.dark).unwrap_or(0x2563EBFFU),
+        a,
+      )
+      parts.ring_color = Some(c)
+    }
+    SetRingOffset(w) => parts.ring_offset = Some(w)
+    SetRingOffsetColor(c) => parts.ring_offset_color = Some(c)
+    SetInsetRingWidth(w) => parts.inset_ring_width = Some(w)
+    SetInsetRingColor(c) => parts.inset_ring_color = Some(c)
+    SetInsetRingCurrent(a) =>
+      parts.inset_ring_color = Some(@tokens.rgba_u32_with_alpha(current, a))
+    SetInsetRingTheme(name, a) => {
+      let c = @tokens.rgba_u32_with_alpha(
+        design.resolve_color(name, dark=ctx.dark).unwrap_or(0x2563EBFFU),
+        a,
+      )
+      parts.inset_ring_color = Some(c)
+    }
+    SetGradientKind(opt) =>
+      match opt {
+        Some(k) => {
+          parts.gradient_kind = Some(k)
+          parts.gradient_cleared = false
+        }
+        None => {
+          parts.gradient_kind = None
+          parts.gradient_cleared = true
+        }
+      }
+    SetGradientFrom(c, pos) => {
+      parts.from_color = Some(c)
+      match pos {
+        Some(p) => parts.from_pos = Some(p)
+        None => ()
+      }
+    }
+    SetGradientVia(c, pos) => {
+      parts.via_color = Some(c)
+      match pos {
+        Some(p) => parts.via_pos = Some(p)
+        None => ()
+      }
+    }
+    SetGradientTo(c, pos) => {
+      parts.to_color = Some(c)
+      match pos {
+        Some(p) => parts.to_pos = Some(p)
+        None => ()
+      }
+    }
+    SetGradientFromPos(p) => parts.from_pos = Some(p)
+    SetGradientViaPos(p) => parts.via_pos = Some(p)
+    SetGradientToPos(p) => parts.to_pos = Some(p)
+    SetDropShadow(ds) =>
+      ensure_filter(parts).drop_shadow = if ds == "none" {
+        None
+      } else {
+        Some(ds)
+      }
+    SetBackdropBlur(r) => {
+      style.backdrop_blur = Some(r)
+      ensure_backdrop_filter(parts).blur_px = if r > 0.0 {
+        Some(r)
+      } else {
+        None
+      }
+    }
+    SetBackdropBrightness(v) =>
+      ensure_backdrop_filter(parts).brightness = Some(v)
+    SetBackdropContrast(v) => ensure_backdrop_filter(parts).contrast = Some(v)
+    SetBackdropGrayscale(v) => ensure_backdrop_filter(parts).grayscale = Some(v)
+    SetBackdropHueRotate(v) =>
+      ensure_backdrop_filter(parts).hue_rotate_deg = Some(v)
+    SetBackdropInvert(v) => ensure_backdrop_filter(parts).invert = Some(v)
+    SetBackdropOpacity(v) => ensure_backdrop_filter(parts).opacity = Some(v)
+    SetBackdropSaturate(v) => ensure_backdrop_filter(parts).saturate = Some(v)
+    SetBackdropSepia(v) => ensure_backdrop_filter(parts).sepia = Some(v)
+    SetBlur(r) => {
+      props.blur_radius = Some(r)
+      ensure_filter(parts).blur_px = if r > 0.0 { Some(r) } else { None }
+    }
+    SetFilterBrightness(v) => ensure_filter(parts).brightness = Some(v)
+    SetFilterContrast(v) => ensure_filter(parts).contrast = Some(v)
+    SetFilterGrayscale(v) => ensure_filter(parts).grayscale = Some(v)
+    SetFilterSaturate(v) => ensure_filter(parts).saturate = Some(v)
+    SetFilterSepia(v) => ensure_filter(parts).sepia = Some(v)
+    SetFilterHueRotate(v) => ensure_filter(parts).hue_rotate_deg = Some(v)
+    SetFilterInvert(v) => ensure_filter(parts).invert = Some(v)
+    SetTransformOp(op) => {
+      parts.transforms_cleared = false
+      parts.transforms.push(op)
+    }
+    SetTransformNone => {
+      parts.transforms.clear()
+      parts.transforms_cleared = true
+    }
+    SetTransition(dur, del, spring) =>
+      if dur == 0.0 && del == 0.0 && spring is None {
+        parts.trans_cleared = true
+        parts.trans_dur = None
+        parts.trans_del = None
+        parts.trans_spring = None
+      } else {
+        parts.trans_cleared = false
+        parts.trans_dur = Some(dur)
+        if del > 0.0 {
+          parts.trans_del = Some(del)
+        }
+        if spring is Some(_) {
+          parts.trans_spring = spring
+        }
+      }
+    SetTransitionDuration(dur) => {
+      parts.trans_cleared = false
+      parts.trans_dur = Some(dur)
+    }
+    SetTransitionDelay(del) => {
+      parts.trans_cleared = false
+      parts.trans_del = Some(del)
+    }
+    _ => ()
+  }
+}

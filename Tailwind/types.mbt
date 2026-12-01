@@ -521,6 +521,11 @@ pub fn VariantCondition::matches(
     self.at_rules.length() > 0 {
     return false
   }
+  for ep in self.extra_pseudos {
+    if ep.has_prefix("::") {
+      return false
+    }
+  }
   match self.dark {
     Some(d) => if d != ctx.dark { return false }
     None => ()

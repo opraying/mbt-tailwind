@@ -506,6 +506,42 @@ const STAGE1_CASES = [
   "starting:opacity-0", "print:hidden", "portrait:flex-col", "landscape:flex-row",
   "contrast-more:border-black", "contrast-less:opacity-80", "forced-colors:outline",
   "[&>*]:mt-2", "[&_p]:leading-6", "[@supports(display:grid)]:grid",
+  // 0.3.0 v4.3.2 Utilities, Arbitrary Values, Gradients & Variants
+  "text-shadow-2xs", "text-shadow-xs", "text-shadow-sm", "text-shadow-md", "text-shadow-lg",
+  "text-shadow-none", "text-shadow-red-500", "text-shadow-[0_2px_4px_black]",
+  "mask-none", "mask-[url(a.png)]", "mask-linear-45", "mask-radial", "mask-cover",
+  "mask-contain", "mask-center", "mask-no-repeat", "mask-clip-border", "mask-origin-padding",
+  "mask-exclude", "mask-alpha", "mask-luminance",
+  "drop-shadow-xs", "drop-shadow-sm", "drop-shadow-md", "drop-shadow-lg", "drop-shadow-xl",
+  "drop-shadow-2xl", "drop-shadow-none", "drop-shadow-blue-500", "drop-shadow-[0_4px_4px_red]",
+  "field-sizing-content", "field-sizing-fixed",
+  "scheme-normal", "scheme-light", "scheme-dark", "scheme-light-dark", "scheme-only-light", "scheme-only-dark",
+  "font-stretch-condensed", "font-stretch-expanded",
+  "backdrop-brightness-90", "backdrop-contrast-125", "backdrop-grayscale", "backdrop-hue-rotate-90",
+  "backdrop-invert", "backdrop-opacity-50", "backdrop-saturate-150", "backdrop-sepia",
+  "bg-auto", "bg-cover", "bg-contain", "bg-center", "bg-left-top", "bg-no-repeat", "bg-repeat-x",
+  "bg-fixed", "bg-local", "bg-scroll", "bg-clip-text", "bg-origin-padding", "bg-blend-multiply",
+  "rotate-x-45", "-rotate-x-45", "rotate-y-90", "rotate-z-30", "scale-z-75",
+  "backface-hidden", "backface-visible", "transform-3d", "transform-flat", "perspective-origin-top",
+  "scroll-m-4", "-scroll-mt-2", "scroll-px-6", "snap-x", "snap-mandatory", "snap-center", "snap-always",
+  "scroll-smooth", "touch-pan-y", "overscroll-contain", "overscroll-y-none",
+  "columns-3", "columns-sm", "break-before-page", "break-after-column", "break-inside-avoid",
+  "float-left", "clear-both", "list-disc", "list-decimal", "list-inside",
+  "border-collapse", "border-separate", "border-spacing-2", "table-fixed", "caption-bottom",
+  "content-none", "content-['x']", "sr-only", "not-sr-only", "hyphens-auto", "forced-color-adjust-none",
+  "bg-linear-to-r/oklch", "bg-linear-45/oklab", "bg-linear-to-b/srgb", "bg-radial-[at_25%_25%]",
+  "bg-conic-180", "-bg-conic-90", "bg-conic-180/oklch",
+  "p-13", "w-17", "gap-5.5", "w-[50vw]", "h-[100dvh]", "p-[2em]", "w-[calc(100%-2rem)]",
+  "bg-[oklch(0.623_0.214_259.815)]", "bg-[rebeccapurple]", "bg-(--brand)", "text-(--fg)",
+  "w-(--sidebar-w)", "bg-[var(--foo)]",
+  "before:content-['x']", "after:block", "placeholder:text-gray-400", "selection:bg-blue-200",
+  "marker:text-red-500", "file:font-bold", "backdrop:bg-black/50", "first-letter:text-2xl",
+  "first-line:uppercase", "details-content:p-4",
+  "user-valid:border-green-500", "user-invalid:border-red-500", "in-range:bg-green-100",
+  "out-of-range:bg-red-100", "popover-open:opacity-100",
+  "pointer-coarse:p-4", "pointer-fine:p-2", "inverted-colors:border", "noscript:block",
+  "group-has-[a]:text-blue-500", "peer-has-[input]:bg-gray-100",
+  "in-data-[theme=dark]:text-white", "not-supports-[display:grid]:flex",
 ];
 
 // Deduplicate just in case
@@ -782,6 +818,26 @@ const BROWSER_CHECKS = [
   { id: "var-container", cls: "@md:w-96", parentCls: "@container", parentStyle: "width:500px;", props: ["width"] },
   { id: "var-container-named", cls: "@md/card:w-96", parentCls: "@container/card", parentStyle: "width:500px;", props: ["width"] },
   { id: "var-important", cls: "p-2! p-8", props: ["paddingTop"], resolvedCheck: true },
+
+  // 0.3.0 Shorthand-before-longhand cascade, oklab, v4.3.2 utilities, arbitrary values, pseudo-elements
+  { id: "v03-cascade-pt-p", cls: "pt-2 p-4", props: ["paddingTop", "paddingBottom"] },
+  { id: "v03-cascade-p-pt", cls: "p-4 pt-2", props: ["paddingTop", "paddingBottom"] },
+  { id: "v03-cascade-size-h", cls: "size-4 h-2", props: ["width", "height"] },
+  { id: "v03-cascade-inset-top", cls: "inset-0 top-4 absolute", props: ["top", "bottom"] },
+  { id: "v03-cascade-rounded", cls: "rounded rounded-tl-none", props: ["borderTopLeftRadius", "borderBottomRightRadius"] },
+  { id: "v03-cascade-gap", cls: "flex gap-4 gap-x-2", props: ["rowGap", "columnGap"] },
+  { id: "v03-text-shadow", cls: "text-shadow-md", props: ["textShadow"] },
+  { id: "v03-drop-shadow", cls: "drop-shadow-lg", props: ["filter"] },
+  { id: "v03-backdrop-chain", cls: "backdrop-blur-md backdrop-brightness-90 backdrop-saturate-150", props: ["backdropFilter"] },
+  { id: "v03-bg-extras", cls: "bg-cover bg-center bg-no-repeat bg-clip-text", props: ["backgroundSize", "backgroundPosition", "backgroundRepeat", "backgroundClip"] },
+  { id: "v03-list-disc", tag: "ul", cls: "list-disc list-inside", props: ["listStyleType", "listStylePosition"] },
+  { id: "v03-sr-only", cls: "sr-only", props: ["position", "width", "height", "overflow", "whiteSpace"] },
+  { id: "v03-oklch-color", cls: "bg-[oklch(0.623_0.214_259.815)]", props: ["backgroundColor"] },
+  { id: "v03-named-color", cls: "bg-[rebeccapurple]", props: ["backgroundColor"] },
+  { id: "v03-calc-width", cls: "w-[calc(100%-2rem)]", parentStyle: "width:400px;", props: ["width"] },
+  { id: "v03-bare-spacing", cls: "p-13", props: ["paddingTop"] },
+  { id: "v03-css-var-bg", cls: "bg-(--brand)", props: ["backgroundColor"] },
+  { id: "v03-before-content", cls: "before:content-['x']", pseudo: "::before", props: ["content"] },
 ];
 
 if (BROWSER_CHECKS.length < 150) {
@@ -820,6 +876,7 @@ function buildHtml(cssText) {
   }).join("\n");
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     *, *::before, *::after { box-sizing: border-box; }
+    :root { --brand: #3b82f6; --fg: #111827; --sidebar-w: 240px; }
     body { margin: 0; font-size: 16px; }
     ${cssText}
   </style></head><body>${items}</body></html>`;
@@ -842,7 +899,7 @@ async function collectComputed(page) {
     results[c.id] = await page.evaluate((chk) => {
       const root = document.getElementById(`t-${chk.id}`);
       const el = chk.checkChild !== undefined ? root.children[chk.checkChild] : root;
-      const cs = window.getComputedStyle(el);
+      const cs = window.getComputedStyle(el, chk.pseudo || null);
       const canvas = document.createElement("canvas");
       canvas.width = 1;
       canvas.height = 1;

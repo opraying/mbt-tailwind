@@ -108,9 +108,11 @@ pub(all) struct ResolvedStyle {
   mut outline_width : Double
   mut outline_offset : Double
   mut outline_color : RgbaColor
-  // Shadows, Filters, Opacity
+  // Shadows, Filters, Masks, Opacity
   mut box_shadows : Array[BoxShadowSpec]
   mut box_shadow : String?
+  mut text_shadow : String?
+  mut mask_image : String?
   mut filter : FilterSpec?
   mut filter_css : String?
   mut backdrop_filter : FilterSpec?
@@ -255,6 +257,8 @@ pub fn ResolvedStyle::default() -> ResolvedStyle {
     outline_color: RgbaColor::black(),
     box_shadows: [],
     box_shadow: None,
+    text_shadow: None,
+    mask_image: None,
     filter: None,
     filter_css: None,
     backdrop_filter: None,

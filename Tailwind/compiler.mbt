@@ -156,7 +156,7 @@ pub fn TailwindCompiler::set_design(
   self : TailwindCompiler,
   design : DesignSystemSpec,
 ) -> Unit {
-  if self.design != design {
+  if self.design.cache_key() != design.cache_key() {
     self.design = design
     self.lru.clear()
   }

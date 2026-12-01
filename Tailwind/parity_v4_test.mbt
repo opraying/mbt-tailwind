@@ -251,3 +251,110 @@ test "Tailwind v4 selectors, at-rules, logical corners, and O(1) ArenaLru evicti
   assert_eq(big.hits(), 64L)
   assert_eq(big.misses(), 100L)
 }
+
+///|
+test "Tailwind 0.3.0 cascade ordering, TailwindSheetOptions, oklab color-mix, and zero-spec space/divide" {
+  let sheet = @Tailwind.TailwindSheet::new()
+  sheet.add_classes(
+    "pt-2 px-3 p-4 h-2 size-4 top-1 inset-x-2 inset-0 rounded-tl-none rounded-t-lg rounded border-t-4 border-x-2 border gap-x-2 gap-4 overflow-x-auto overflow-hidden",
+  )
+  let css = sheet.to_css()
+  // Shorthands MUST emit before longhands
+  assert_true(css.find(".p-4 {") < css.find(".px-3 {"))
+  assert_true(css.find(".px-3 {") < css.find(".pt-2 {"))
+  assert_true(css.find(".size-4 {") < css.find(".h-2 {"))
+  assert_true(css.find(".inset-0 {") < css.find(".inset-x-2 {"))
+  assert_true(css.find(".inset-x-2 {") < css.find(".top-1 {"))
+  assert_true(css.find(".rounded {") < css.find(".rounded-t-lg {"))
+  assert_true(css.find(".rounded-t-lg {") < css.find(".rounded-tl-none {"))
+  assert_true(css.find(".border {") < css.find(".border-x-2 {"))
+  assert_true(css.find(".border-x-2 {") < css.find(".border-t-4 {"))
+  assert_true(css.find(".gap-4 {") < css.find(".gap-x-2 {"))
+  assert_true(css.find(".overflow-hidden {") < css.find(".overflow-x-auto {"))
+
+  // TailwindSheetOptions: @layer, @property, ClassWhere, Media, hover_media, oklab, :where space-x
+  let s2 = @Tailwind.TailwindSheet::new()
+  s2.add_classes("bg-primary/50 dark:bg-black hover:bg-blue-600 space-x-4")
+  let v4_css = s2.to_css_with_options(
+    @Tailwind.TailwindSheetOptions::tailwind_v4(),
+  )
+  assert_true(v4_css.contains("@layer theme, base, components, utilities;"))
+  assert_true(v4_css.contains("@layer theme {"))
+  assert_true(v4_css.contains("@layer utilities {"))
+  assert_true(v4_css.contains("@property --tw-shadow"))
+  assert_true(v4_css.contains("color-mix(in oklab,"))
+  assert_true(v4_css.contains(":where(.dark, .dark *)"))
+  assert_true(v4_css.contains("@media (hover: hover)"))
+  assert_true(v4_css.contains(":where(.space-x-4 > :not(:last-child))"))
+
+  let media_css = s2.to_css_with_options({
+    ..@Tailwind.TailwindSheetOptions::default(),
+    dark_strategy: @Tailwind.DarkStrategy::Media,
+  })
+  assert_true(media_css.contains("@media (prefers-color-scheme: dark)"))
+}
+
+///|
+test "Tailwind 0.3.0 v4.3.2 utilities, arbitrary values, gradients, CSS vars, and variants" {
+  let compiler = @Tailwind.TailwindCompiler::new()
+  let tokens : Array[String] = [
+    // text-shadow, mask, drop-shadow, field-sizing, scheme, font-stretch
+    "text-shadow-2xs", "text-shadow-xs", "text-shadow-sm", "text-shadow-md", "text-shadow-lg",
+    "text-shadow-none", "text-shadow-red-500", "text-shadow-[0_2px_4px_black]", "mask-none",
+    "mask-[url(a.png)]", "mask-linear-45", "-mask-linear-45", "mask-radial", "mask-radial-at-top",
+    "mask-cover", "mask-contain", "mask-center", "mask-no-repeat", "mask-clip-border",
+    "mask-origin-padding", "mask-exclude", "mask-alpha", "mask-luminance", "drop-shadow-xs",
+    "drop-shadow-sm", "drop-shadow-md", "drop-shadow-lg", "drop-shadow-xl", "drop-shadow-2xl",
+    "drop-shadow-none", "drop-shadow-blue-500", "drop-shadow-[0_4px_4px_red]", "field-sizing-content",
+    "field-sizing-fixed", "scheme-normal", "scheme-light", "scheme-dark", "scheme-light-dark",
+    "scheme-only-light", "scheme-only-dark", "font-stretch-condensed", "font-stretch-expanded",
+    "font-stretch-75%",
+    // Composable backdrop-*
+     "backdrop-blur-md", "backdrop-brightness-90", "backdrop-contrast-125", "backdrop-grayscale",
+    "backdrop-hue-rotate-90", "-backdrop-hue-rotate-45", "backdrop-invert", "backdrop-opacity-50",
+    "backdrop-saturate-150", "backdrop-sepia",
+    // Background extras
+     "bg-auto", "bg-cover", "bg-contain", "bg-center", "bg-left-top", "bg-no-repeat",
+    "bg-repeat-x", "bg-fixed", "bg-local", "bg-scroll", "bg-clip-text", "bg-origin-padding",
+    "bg-blend-multiply",
+    // 3D transforms
+     "rotate-x-45", "-rotate-x-45", "rotate-y-90", "rotate-z-30", "scale-z-75", "backface-hidden",
+    "backface-visible", "transform-3d", "transform-flat", "perspective-origin-top",
+    // Scroll, snap, touch, overscroll, columns, break, float, clear, list, table, caption, content, sr-only, hyphens, forced-color-adjust
+     "scroll-m-4", "-scroll-mt-2", "scroll-px-6", "snap-x", "snap-mandatory", "snap-center",
+    "snap-always", "scroll-smooth", "touch-pan-y", "overscroll-contain", "overscroll-y-none",
+    "columns-3", "columns-sm", "break-before-page", "break-after-column", "break-inside-avoid",
+    "float-left", "clear-both", "list-disc", "list-decimal", "list-inside", "border-collapse",
+    "border-separate", "border-spacing-2", "border-spacing-x-4", "table-fixed", "caption-bottom",
+    "content-none", "content-['x']", "sr-only", "not-sr-only", "hyphens-auto", "forced-color-adjust-none",
+    // Gradients
+     "bg-linear-to-r/oklch", "bg-linear-45/oklab", "bg-linear-to-b/srgb", "bg-linear-to-t/hsl",
+    "bg-linear-to-r/longer", "bg-linear-to-r/shorter", "bg-linear-to-r/increasing",
+    "bg-linear-to-r/decreasing", "bg-radial-[at_25%_25%]", "bg-conic-180", "-bg-conic-90",
+    "bg-conic-180/oklch",
+    // Arbitrary units, math fns, bare spacing multipliers, CSS Color 4, unregistered CSS vars
+     "p-13", "w-17", "gap-5.5", "w-[50vw]", "h-[100dvh]", "p-[2em]", "w-[40cqw]",
+    "w-[calc(100%-2rem)]", "w-[min(100%,600px)]", "w-[clamp(1rem,5vw,3rem)]", "bg-[oklch(0.623_0.214_259.815)]",
+    "bg-[rebeccapurple]", "bg-(--brand)", "text-(--fg)", "w-(--sidebar-w)", "bg-[var(--foo)]",
+    // Pseudo-elements, modern v4 variants, compound variants
+     "before:content-['x']", "after:block", "placeholder:text-gray-400", "selection:bg-blue-200",
+    "marker:text-red-500", "file:font-bold", "backdrop:bg-black/50", "first-letter:text-2xl",
+    "first-line:uppercase", "details-content:p-4", "user-valid:border-green-500",
+    "user-invalid:border-red-500", "in-range:bg-green-100", "out-of-range:bg-red-100",
+    "popover-open:opacity-100", "pointer-coarse:p-4", "pointer-fine:p-2", "any-pointer-coarse:text-lg",
+    "any-pointer-fine:text-sm", "inverted-colors:border", "noscript:block", "group-has-[a]:text-blue-500",
+    "peer-has-[input]:bg-gray-100", "in-data-[theme=dark]:text-white", "not-supports-[display:grid]:flex",
+  ]
+  let compiled = compiler.compile(tokens.join(" "))
+  assert_eq(compiled.unknown.length(), 0)
+
+  // Verify ResolvedStyle fields
+  let s = compiler.resolve(
+    "text-shadow-md mask-none drop-shadow-lg backdrop-blur-md backdrop-brightness-90",
+    @Tailwind.TwContext::default(),
+  )
+  assert_true(s.text_shadow is Some(_))
+  assert_eq(s.mask_image, Some("none"))
+  assert_true(s.filter_css.unwrap_or("").contains("drop-shadow("))
+  assert_true(s.backdrop_filter_css.unwrap_or("").contains("brightness(0.9)"))
+}

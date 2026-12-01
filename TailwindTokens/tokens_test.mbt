@@ -211,3 +211,56 @@ test "Show implementations format core value types cleanly" {
   let ds = @TailwindTokens.default_design_system()
   assert_true("\{ds}".contains("default"))
 }
+
+///|
+test "CSS Color 4 spaces, named colors, and DesignSystemSpec cache_key with durations and springs" {
+  // CSS named colors
+  assert_eq(@TailwindTokens.parse_css_color("rebeccapurple"), Some(0x663399FFU))
+  assert_eq(
+    @TailwindTokens.parse_css_color("cornflowerblue"),
+    Some(0x6495EDFFU),
+  )
+  assert_eq(@TailwindTokens.parse_css_color("crimson"), Some(0xDC143CFFU))
+  assert_eq(@TailwindTokens.parse_css_color("gold"), Some(0xFFD700FFU))
+  assert_eq(@TailwindTokens.parse_css_color("navy"), Some(0x000080FFU))
+  assert_eq(@TailwindTokens.parse_css_color("teal"), Some(0x008080FFU))
+  assert_eq(@TailwindTokens.parse_css_color("coral"), Some(0xFF7F50FFU))
+  assert_eq(@TailwindTokens.parse_css_color("indigo"), Some(0x4B0082FFU))
+
+  // oklch / oklab / lab / lch / hwb / color-mix
+  assert_true(
+    @TailwindTokens.parse_css_color("oklch(0.623 0.214 259.815)") is Some(_),
+  )
+  assert_true(
+    @TailwindTokens.parse_css_color("oklch(70% 0.15 180 / 50%)") is Some(_),
+  )
+  assert_true(@TailwindTokens.parse_css_color("oklab(0.6 -0.1 0.1)") is Some(_))
+  assert_true(@TailwindTokens.parse_css_color("lab(50% 40 59.5)") is Some(_))
+  assert_true(@TailwindTokens.parse_css_color("lch(52.2% 72.2 50)") is Some(_))
+  assert_true(@TailwindTokens.parse_css_color("hwb(120 10% 20%)") is Some(_))
+  assert_true(
+    @TailwindTokens.parse_css_color("color-mix(in oklab, red 50%, blue)")
+    is Some(_),
+  )
+  assert_true(
+    @TailwindTokens.parse_css_color("color-mix(in srgb, #ff0000 50%, #0000ff)")
+    is Some(_),
+  )
+
+  // DesignSystemSpec::cache_key memoization + sensitivity to durations & springs
+  let base = @TailwindTokens.default_design_system()
+  let k1 = base.cache_key()
+  let k2 = base.cache_key()
+  assert_eq(k1, k2)
+  let with_dur = base.extend_spec(tokens_patch={
+    ..@TailwindTokens.DesignTokensPatch::empty(),
+    durations: Some(Map([("normal", 300.0)])),
+  })
+  assert_not_eq(base.cache_key(), with_dur.cache_key())
+  let with_spring = base.extend_spec(tokens_patch={
+    ..@TailwindTokens.DesignTokensPatch::empty(),
+    springs: Some(Map([("bouncy", (420.0, 18.0, 1.0))])),
+  })
+  assert_not_eq(base.cache_key(), with_spring.cache_key())
+  assert_not_eq(with_dur.cache_key(), with_spring.cache_key())
+}

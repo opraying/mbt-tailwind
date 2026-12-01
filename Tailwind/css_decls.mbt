@@ -4,7 +4,10 @@
 const TW_SHADOW_CHAIN : String = "var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000)"
 
 ///|
-const TW_FILTER_CHAIN : String = "var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, )"
+const TW_FILTER_CHAIN : String = "var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, )"
+
+///|
+const TW_BACKDROP_FILTER_CHAIN : String = "var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, )"
 
 ///|
 const TW_FVN_CHAIN : String = "var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, )"
@@ -15,7 +18,7 @@ fn css_theme_color_expr(name : String, alpha : Double) -> String {
     "var(--color-\{name})"
   } else {
     let pct = (alpha * 1000.0).round() / 10.0
-    "color-mix(in srgb, var(--color-\{name}) \{pct}%, transparent)"
+    "color-mix(in oklab, var(--color-\{name}) \{pct}%, transparent)"
   }
 }
 
@@ -475,14 +478,35 @@ fn css_decl_lines(
             "--tw-gradient-position: \{a}deg;",
             "background-image: linear-gradient(var(--tw-gradient-position), var(--tw-gradient-stops, var(--tw-gradient-from, transparent) var(--tw-gradient-from-position, 0%), var(--tw-gradient-to, transparent) var(--tw-gradient-to-position, 100%)))\{imp};",
           ]
+        Some(LinearIn(a, interp)) =>
+          [
+            "--tw-gradient-position: \{a}deg \{interp};",
+            "background-image: linear-gradient(var(--tw-gradient-position), var(--tw-gradient-stops, var(--tw-gradient-from, transparent) var(--tw-gradient-from-position, 0%), var(--tw-gradient-to, transparent) var(--tw-gradient-to-position, 100%)))\{imp};",
+          ]
         Some(Radial) =>
           [
             "background-image: radial-gradient(var(--tw-gradient-stops, var(--tw-gradient-from, transparent) var(--tw-gradient-from-position, 0%), var(--tw-gradient-to, transparent) var(--tw-gradient-to-position, 100%)))\{imp};",
+          ]
+        Some(RadialCustom(prelude)) =>
+          [
+            "--tw-gradient-position: \{prelude};",
+            "background-image: radial-gradient(var(--tw-gradient-position), var(--tw-gradient-stops, var(--tw-gradient-from, transparent) var(--tw-gradient-from-position, 0%), var(--tw-gradient-to, transparent) var(--tw-gradient-to-position, 100%)))\{imp};",
           ]
         Some(Conic) =>
           [
             "background-image: conic-gradient(var(--tw-gradient-stops, var(--tw-gradient-from, transparent) var(--tw-gradient-from-position, 0%), var(--tw-gradient-to, transparent) var(--tw-gradient-to-position, 100%)))\{imp};",
           ]
+        Some(ConicFrom(a, interp)) => {
+          let pos = if interp.length() > 0 {
+            "from \{a}deg \{interp}"
+          } else {
+            "from \{a}deg"
+          }
+          [
+            "--tw-gradient-position: \{pos};",
+            "background-image: conic-gradient(var(--tw-gradient-position), var(--tw-gradient-stops, var(--tw-gradient-from, transparent) var(--tw-gradient-from-position, 0%), var(--tw-gradient-to, transparent) var(--tw-gradient-to-position, 100%)))\{imp};",
+          ]
+        }
         None => ["background-image: none\{imp};"]
       }
     SetGradientFrom(c, _) =>
@@ -513,12 +537,68 @@ fn css_decl_lines(
       let pct = p * 100.0
       ["--tw-gradient-to-position: \{pct}%;"]
     }
+    SetTextShadow(ts) => ["text-shadow: \{ts}\{imp};"]
+    SetTextShadowColor(c) => ["--tw-text-shadow-color: \{c};"]
+    SetMaskImage(m) => ["mask-image: \{m}\{imp};"]
+    SetDropShadow(ds) =>
+      if ds == "none" {
+        ["--tw-drop-shadow:  ;", "filter: \{TW_FILTER_CHAIN}\{imp};"]
+      } else {
+        [
+          "--tw-drop-shadow: drop-shadow(\{ds});",
+          "filter: \{TW_FILTER_CHAIN}\{imp};",
+        ]
+      }
+    SetDropShadowColor(c) => ["--tw-drop-shadow-color: \{c};"]
     SetBackdropBlur(r) =>
       if r <= 0.0 {
-        ["backdrop-filter: none\{imp};"]
+        ["--tw-backdrop-blur:  ;", "backdrop-filter: none\{imp};"]
       } else {
-        ["backdrop-filter: blur(\{r}px)\{imp};"]
+        [
+          "--tw-backdrop-blur: blur(\{r}px);",
+          "backdrop-filter: \{TW_BACKDROP_FILTER_CHAIN}\{imp};",
+        ]
       }
+    SetBackdropBrightness(v) =>
+      [
+        "--tw-backdrop-brightness: brightness(\{v});",
+        "backdrop-filter: \{TW_BACKDROP_FILTER_CHAIN}\{imp};",
+      ]
+    SetBackdropContrast(v) =>
+      [
+        "--tw-backdrop-contrast: contrast(\{v});",
+        "backdrop-filter: \{TW_BACKDROP_FILTER_CHAIN}\{imp};",
+      ]
+    SetBackdropGrayscale(v) =>
+      [
+        "--tw-backdrop-grayscale: grayscale(\{v});",
+        "backdrop-filter: \{TW_BACKDROP_FILTER_CHAIN}\{imp};",
+      ]
+    SetBackdropHueRotate(v) =>
+      [
+        "--tw-backdrop-hue-rotate: hue-rotate(\{v}deg);",
+        "backdrop-filter: \{TW_BACKDROP_FILTER_CHAIN}\{imp};",
+      ]
+    SetBackdropInvert(v) =>
+      [
+        "--tw-backdrop-invert: invert(\{v});",
+        "backdrop-filter: \{TW_BACKDROP_FILTER_CHAIN}\{imp};",
+      ]
+    SetBackdropOpacity(v) =>
+      [
+        "--tw-backdrop-opacity: opacity(\{v});",
+        "backdrop-filter: \{TW_BACKDROP_FILTER_CHAIN}\{imp};",
+      ]
+    SetBackdropSaturate(v) =>
+      [
+        "--tw-backdrop-saturate: saturate(\{v});",
+        "backdrop-filter: \{TW_BACKDROP_FILTER_CHAIN}\{imp};",
+      ]
+    SetBackdropSepia(v) =>
+      [
+        "--tw-backdrop-sepia: sepia(\{v});",
+        "backdrop-filter: \{TW_BACKDROP_FILTER_CHAIN}\{imp};",
+      ]
     SetBlur(r) =>
       if r <= 0.0 {
         ["--tw-blur:  ;", "filter: none\{imp};"]
@@ -596,16 +676,38 @@ fn css_decl_lines(
             "scale: var(--tw-scale-x, 1) var(--tw-scale-y, 1)\{imp};",
           ]
         }
+        ScaleZ(s) => {
+          let pct = s * 100.0
+          [
+            "--tw-scale-z: \{pct}%;",
+            "scale: var(--tw-scale-x, 1) var(--tw-scale-y, 1) var(--tw-scale-z, 1)\{imp};",
+          ]
+        }
         RotateDeg(a) => ["rotate: \{a}deg\{imp};"]
+        RotateX(a) =>
+          [
+            "--tw-rotate-x: rotateX(\{a}deg);",
+            "transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, )\{imp};",
+          ]
+        RotateY(a) =>
+          [
+            "--tw-rotate-y: rotateY(\{a}deg);",
+            "transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, )\{imp};",
+          ]
+        RotateZ(a) =>
+          [
+            "--tw-rotate-z: rotateZ(\{a}deg);",
+            "transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, )\{imp};",
+          ]
         SkewX(a) =>
           [
             "--tw-skew-x: skewX(\{a}deg);",
-            "transform: var(--tw-skew-x, ) var(--tw-skew-y, )\{imp};",
+            "transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, )\{imp};",
           ]
         SkewY(a) =>
           [
             "--tw-skew-y: skewY(\{a}deg);",
-            "transform: var(--tw-skew-x, ) var(--tw-skew-y, )\{imp};",
+            "transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, )\{imp};",
           ]
         Perspective(p) => ["perspective: \{p}px\{imp};"]
       }

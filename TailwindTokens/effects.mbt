@@ -455,8 +455,11 @@ pub fn RadialGradientSpec::to_css(self : RadialGradientSpec) -> String {
 #derive(Eq, Debug)
 pub(all) enum GradientKindSpec {
   Linear(Double)
+  LinearIn(Double, String)
   Radial
+  RadialCustom(String)
   Conic
+  ConicFrom(Double, String)
 }
 
 ///|
@@ -484,7 +487,8 @@ pub fn GradientSpec::new(
 /// Return a `LinearGradientSpec` if this gradient is linear.
 pub fn GradientSpec::to_linear(self : GradientSpec) -> LinearGradientSpec? {
   match self.kind {
-    Linear(angle_deg) => Some({ angle_deg, stops: self.stops.copy(), })
+    Linear(angle_deg) | LinearIn(angle_deg, _) =>
+      Some({ angle_deg, stops: self.stops.copy(), })
     _ => None
   }
 }
@@ -493,7 +497,7 @@ pub fn GradientSpec::to_linear(self : GradientSpec) -> LinearGradientSpec? {
 /// Return a `RadialGradientSpec` if this gradient is radial.
 pub fn GradientSpec::to_radial(self : GradientSpec) -> RadialGradientSpec? {
   match self.kind {
-    Radial => Some({ stops: self.stops.copy(), })
+    Radial | RadialCustom(_) => Some({ stops: self.stops.copy(), })
     _ => None
   }
 }
@@ -504,8 +508,17 @@ pub fn GradientSpec::to_css(self : GradientSpec) -> String {
   let body = self.stops.map(fn(s) { s.to_css() }).join(", ")
   match self.kind {
     Linear(angle_deg) => "linear-gradient(\{angle_deg}deg, \{body})"
+    LinearIn(angle_deg, interp) =>
+      "linear-gradient(\{angle_deg}deg \{interp}, \{body})"
     Radial => "radial-gradient(\{body})"
+    RadialCustom(prelude) => "radial-gradient(\{prelude}, \{body})"
     Conic => "conic-gradient(\{body})"
+    ConicFrom(angle_deg, interp) =>
+      if interp.length() > 0 {
+        "conic-gradient(from \{angle_deg}deg \{interp}, \{body})"
+      } else {
+        "conic-gradient(from \{angle_deg}deg, \{body})"
+      }
   }
 }
 
@@ -521,6 +534,8 @@ pub(all) struct FilterSpec {
   mut sepia : Double?
   mut hue_rotate_deg : Double?
   mut invert : Double?
+  mut opacity : Double?
+  mut drop_shadow : String?
 }
 
 ///|
@@ -535,6 +550,8 @@ pub fn FilterSpec::default() -> FilterSpec {
     sepia: None,
     hue_rotate_deg: None,
     invert: None,
+    opacity: None,
+    drop_shadow: None,
   }
 }
 
@@ -550,6 +567,8 @@ pub fn FilterSpec::copy(self : FilterSpec) -> FilterSpec {
     sepia: self.sepia,
     hue_rotate_deg: self.hue_rotate_deg,
     invert: self.invert,
+    opacity: self.opacity,
+    drop_shadow: self.drop_shadow,
   }
 }
 
@@ -563,7 +582,9 @@ pub fn FilterSpec::is_empty(self : FilterSpec) -> Bool {
   self.saturate is None &&
   self.sepia is None &&
   self.hue_rotate_deg is None &&
-  self.invert is None
+  self.invert is None &&
+  self.opacity is None &&
+  self.drop_shadow is None
 }
 
 ///|
@@ -602,6 +623,15 @@ pub fn FilterSpec::to_css(self : FilterSpec) -> String {
     Some(v) => parts.push("invert(\{v})")
     None => ()
   }
+  match self.opacity {
+    Some(v) => parts.push("opacity(\{v})")
+    None => ()
+  }
+  match self.drop_shadow {
+    Some(ds) if ds.length() > 0 && ds != "none" =>
+      parts.push("drop-shadow(\{ds})")
+    _ => ()
+  }
   if parts.length() == 0 {
     "none"
   } else {
@@ -620,7 +650,11 @@ pub(all) enum TransformOp {
   TranslateYPercent(Double)
   ScaleX(Double)
   ScaleY(Double)
+  ScaleZ(Double)
   RotateDeg(Double)
+  RotateX(Double)
+  RotateY(Double)
+  RotateZ(Double)
   SkewX(Double)
   SkewY(Double)
   Perspective(Double)
@@ -637,7 +671,11 @@ pub fn TransformOp::to_css(self : TransformOp) -> String {
     TranslateYPercent(v) => "translateY(\{v}%)"
     ScaleX(v) => "scaleX(\{v})"
     ScaleY(v) => "scaleY(\{v})"
+    ScaleZ(v) => "scaleZ(\{v})"
     RotateDeg(v) => "rotate(\{v}deg)"
+    RotateX(v) => "rotateX(\{v}deg)"
+    RotateY(v) => "rotateY(\{v}deg)"
+    RotateZ(v) => "rotateZ(\{v}deg)"
     SkewX(v) => "skewX(\{v}deg)"
     SkewY(v) => "skewY(\{v}deg)"
     Perspective(v) => "perspective(\{v}px)"
