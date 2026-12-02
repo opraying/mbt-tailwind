@@ -1,25 +1,45 @@
-# `opraying/tailwind` (`mbt-tailwind`)
+# opraying/tailwind
 
-Zero-FFI, dual-target (`native + js`) Tailwind v4 compiler, token tables, conflict-aware class merge, multi-dimensional `DesignSystemSpec`, and CSS stylesheet emitter for MoonBit (`v0.10.22+`).
+A Tailwind compiler for MoonBit, on `native` and `js`, with no FFI. It resolves utilities, merges conflicting classes, and emits a stylesheet from a design-system spec.
 
-## Packages
+There is no Node process in the compile. A native application and a JavaScript application call the same functions.
 
-| Package | Role |
-| :--- | :--- |
-| `TailwindMerge` | Conflict-group deduplication (`cn_merge`, `cn_merge_all`) with compound variant canonicalization, arbitrary property conflict mapping, leading/trailing `!` important modifiers, and shorthand-vs-longhand overrides (`p`/`px`/`pt`, `size` vs `w`/`h`, `rounded`, `border`, `gap`, `text`, `font`, `bg`, `ring`, `shadow`, `text-shadow`, `drop-shadow`, `mask`, `backdrop-*`, `scroll-*`). |
-| `TailwindTokens` | Static Tailwind v4 & v3 token tables (`palette_v4_rgb`, `palette_rgb`, `spacing_px`, `text_scale_entry`, `breakpoint_px`, `container_px`, `font_slot_*`), CSS Color 4 parsers (`oklch`, `oklab`, `lab`, `lch`, `hwb`, `color-mix`, 148 named colors), neutral value types (`CssLength`, `RgbaColor`, `CornerCurve`, `BoxShadowSpec`, `GradientSpec`, `FilterSpec`, `TransformSpec`, `TransitionSpec`), and multi-dimensional `DesignSystemSpec` (`default_design_system`, `shadcn_design_system`, `eightbit_design_system`, O(1) memoized `cache_key`, JSON parse/encode, CSS custom-property emission). |
-| `Tailwind` | Full Tailwind v4.3.2 utility & compound-variant compiler (`TailwindCompiler` O(1) arena LRU cache, `CompiledClassList`, `VariantCondition`, Tailwind v4 `VariantRank` & shorthand-before-longhand cascade sorting, `TwContext` + `TwContext::diff_deps` dirty masks, single-pass `ResolvedStyle` resolver, and `TailwindSheet` with `TailwindSheetOptions` for `@layer`, `@property`, `color-mix(in oklab, ...)`, dark & hover strategies). |
+## Scripts
 
-## Quick Start
+`./scripts/tailwind-build.sh` is the entry point: `check` and `test`. `./scripts/ci.sh` is the full gate and includes the differential oracle. `./scripts/new-app.sh` scaffolds an example. Commands and invariants are in `AGENTS.md`.
+
+## Design
+
+Behavior follows [Tailwind CSS](https://tailwindcss.com): utilities, variants, and the rule that a later conflicting class wins. `./scripts/verify-parity.sh` compares colors and computed styles with the official compiler and with a headless browser. The compiler pin lives with the oracle, not in this introduction.
+
+## Example
+
+`examples/hello` merges a class string, compiles it, and reads the hovered background:
 
 ```moonbit
-let compiler = @Tailwind.TailwindCompiler::new()
-let compiled = compiler.compile("flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white")
-let ctx : @Tailwind.TwContext = { ..@Tailwind.TwContext::default(), states: @Tailwind.TW_STATE_HOVERED }
-let style = compiled.resolve(ctx)
-let css_rules = compiled.to_css_rules()
+fn main {
+  let merged = @Tailwind.cn_merge(
+    "flex items-center gap-2 p-2 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white",
+  )
+  let compiler = @Tailwind.TailwindCompiler::new()
+  let compiled = compiler.compile(merged)
+  let hover_ctx : @Tailwind.TwContext = {
+    ..@Tailwind.TwContext::default(),
+    states: @Tailwind.TW_STATE_HOVERED,
+  }
+  let style = compiled.resolve(hover_ctx)
+  println(style.border_radius.to_string())
+}
 ```
 
-## Build & Verify
+Run it with `moon run examples/hello` on `native` or `js`.
 
-See [`BUILD.md`](BUILD.md) and [`AGENTS.md`](AGENTS.md).
+## What it emits
+
+`cn_merge` returns one class string. `TailwindCompiler` turns that string into rules. `resolve` applies a context, such as hover or a dark scheme, and returns concrete lengths and colors. `TailwindSheet` collects those rules into a stylesheet.
+
+## License
+
+Apache-2.0. Copyright the opraying contributors.
+
+Tailwind CSS is MIT, copyright Tailwind Labs.
