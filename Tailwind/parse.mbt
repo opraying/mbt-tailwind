@@ -308,7 +308,7 @@ fn parse_bare_utility(
 }
 
 ///|
-fn parse_size_val(design : DesignSystemSpec, v : String) -> CssLength? {
+fn parse_size_val(design : DesignSystemSpec, v : StringView) -> CssLength? {
   match v {
     "fit" => Some(CssLength::FitContent)
     "min" => Some(CssLength::MinContent)
@@ -330,7 +330,7 @@ fn parse_size_val(design : DesignSystemSpec, v : String) -> CssLength? {
 }
 
 ///|
-fn parse_line_height_decl(design : DesignSystemSpec, v : String) -> TwDecl? {
+fn parse_line_height_decl(design : DesignSystemSpec, v : StringView) -> TwDecl? {
   match @tokens.leading_multiple(v) {
     Some(m) => return Some(SetLineHeightMult(m))
     None => ()
@@ -341,19 +341,17 @@ fn parse_line_height_decl(design : DesignSystemSpec, v : String) -> TwDecl? {
   }
   match unwrap_bracket(v) {
     Some(raw) => {
-      let t = raw.trim().to_owned()
+      let t = raw.trim()
       match t.strip_suffix("%") {
         Some(p) =>
-          return parse_double_opt(p.to_owned()).map(fn(pct) {
+          return parse_double_opt(p).map(fn(pct) {
             SetLineHeightEm(pct / 100.0)
           })
         None => ()
       }
       match t.strip_suffix("em") {
         Some(e) if !t.has_suffix("rem") =>
-          return parse_double_opt(e.to_owned()).map(fn(em) {
-            SetLineHeightEm(em)
-          })
+          return parse_double_opt(e).map(fn(em) { SetLineHeightEm(em) })
         _ => ()
       }
       match parse_css_length_px(t) {
@@ -371,41 +369,69 @@ fn parse_line_height_decl(design : DesignSystemSpec, v : String) -> TwDecl? {
 }
 
 ///|
-fn parse_text_utility(design : DesignSystemSpec, v : String) -> Array[TwDecl]? {
-  let (base, lh_opt) = match v.split_once("/") {
-    Some((b, l)) => {
-      let bs = b.to_owned()
-      if design.tokens.text_scale.contains(bs) ||
-        (
-          bs.has_prefix("[") &&
-          !bs.has_prefix("[#") &&
-          !bs.has_prefix("[rgb") &&
-          !bs.has_prefix("[hsl") &&
-          !bs.has_prefix("[oklch") &&
-          !bs.has_prefix("[color:")
-        ) ||
-        bs.has_prefix("(length:") {
-        (bs, Some(l.to_owned()))
-      } else {
-        (v, None)
+fn find_top_level_slash(s : StringView) -> Int32 {
+  let len = s.length()
+  let mut depth = 0
+  let mut i = 0
+  while i < len {
+    let cu = s.unsafe_get(i)
+    if cu == 91 || cu == 40 {
+      depth = depth + 1
+    } else if cu == 93 || cu == 41 {
+      if depth > 0 {
+        depth = depth - 1
       }
+    } else if cu == 47 && depth == 0 {
+      return i
     }
-    None => (v, None)
+    i = i + 1
   }
-  match design.tokens.text_scale.get(base) {
-    Some(entry) => {
-      let decls : Array[TwDecl] = [SetFontSize(entry.font_size)]
-      match lh_opt {
-        Some(lh_str) =>
-          match parse_line_height_decl(design, lh_str) {
-            Some(lh_decl) => decls.push(lh_decl)
-            None => return None
-          }
-        None => decls.push(SetDefaultLineHeightPoints(entry.line_height))
-      }
-      return Some(decls)
+  -1
+}
+
+///|
+fn parse_text_utility(
+  design : DesignSystemSpec,
+  v : StringView,
+) -> Array[TwDecl]? {
+  let slash = find_top_level_slash(v)
+  let (base, lh_opt) : (StringView, StringView?) = if slash >= 0 {
+    let b = v.clamped_view(end=slash)
+    let l = v.clamped_view(start=slash + 1)
+    let is_bracket_or_len = b.has_prefix("(length:") ||
+      (
+        b.has_prefix("[") &&
+        !b.has_prefix("[#") &&
+        !b.has_prefix("[rgb") &&
+        !b.has_prefix("[hsl") &&
+        !b.has_prefix("[oklch") &&
+        !b.has_prefix("[color:")
+      )
+    if is_bracket_or_len ||
+      (!b.has_prefix("[") && design.tokens.text_scale.contains(b.to_owned())) {
+      (b, Some(l))
+    } else {
+      (v, None)
     }
-    None => ()
+  } else {
+    (v, None)
+  }
+  if !base.has_prefix("[") && !base.has_prefix("(") {
+    match design.tokens.text_scale.get(base.to_owned()) {
+      Some(entry) => {
+        let decls : Array[TwDecl] = [SetFontSize(entry.font_size)]
+        match lh_opt {
+          Some(lh_str) =>
+            match parse_line_height_decl(design, lh_str) {
+              Some(lh_decl) => decls.push(lh_decl)
+              None => return None
+            }
+          None => decls.push(SetDefaultLineHeightPoints(entry.line_height))
+        }
+        return Some(decls)
+      }
+      None => ()
+    }
   }
   match unwrap_paren_var(base) {
     Some((hint, var_name)) =>
@@ -417,7 +443,7 @@ fn parse_text_utility(design : DesignSystemSpec, v : String) -> Array[TwDecl]? {
   match unwrap_bracket(base) {
     Some(raw) => {
       if raw.has_prefix("length:") {
-        return parse_css_length_px(strip_hint(raw, "length")).map(fn(fs) {
+        return parse_css_length_px(strip_hint_view(raw, "length")).map(fn(fs) {
           let decls : Array[TwDecl] = [SetFontSize(fs)]
           match lh_opt {
             Some(lh_str) =>
@@ -464,7 +490,7 @@ fn parse_text_utility(design : DesignSystemSpec, v : String) -> Array[TwDecl]? {
 fn parse_border_utility(
   design : DesignSystemSpec,
   side : BorderSideMask,
-  v : String,
+  v : StringView,
 ) -> Array[TwDecl]? {
   match parse_border_width_px(design, v) {
     Some(w) => return Some([SetBorderWidth(side, w)])
@@ -493,20 +519,19 @@ fn parse_border_utility(
 }
 
 ///|
-fn parse_arbitrary_css_prop(u : String) -> Array[TwDecl]? {
-  if u.length() < 5 ||
-    u.unsafe_get(0) != 91 ||
-    u.unsafe_get(u.length() - 1) != 93 {
+fn parse_arbitrary_css_prop(u : StringView) -> Array[TwDecl]? {
+  let ulen = u.length()
+  if ulen < 5 || u.unsafe_get(0) != 91 || u.unsafe_get(ulen - 1) != 93 {
     return None
   }
   match unwrap_bracket(u) {
     Some(raw) =>
       match raw.split_once(":") {
         Some((prop_v, val_v)) => {
-          let prop = prop_v.trim().to_owned()
-          let val = val_v.trim().to_owned()
+          let prop = prop_v.trim()
+          let val = val_v.trim()
           if prop.length() > 0 && val.length() > 0 {
-            Some([SetCssProp(prop, val)])
+            Some([SetCssProp(prop.to_owned(), val.to_owned())])
           } else {
             None
           }
@@ -526,7 +551,7 @@ fn parse_utility_decls(
     return None
   }
   if utility_view.unsafe_get(0) == 91 {
-    return parse_arbitrary_css_prop(utility_view.to_owned())
+    return parse_arbitrary_css_prop(utility_view)
   }
   match parse_keyword_utility(utility_view) {
     Some(d) => return Some(d)

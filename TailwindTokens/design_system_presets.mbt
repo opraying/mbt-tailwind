@@ -1,8 +1,18 @@
 /// - **Overlay**: builder-values — Built-in multi-dimensional `DesignSystemSpec` presets (`shadcn` and `8bit`).
 
 ///|
-/// Return the editorial neutral Shadcn-inspired `DesignSystemSpec` preset (`"shadcn"`).
-pub fn shadcn_design_system() -> DesignSystemSpec {
+priv struct PresetCacheSlot {
+  mut spec : DesignSystemSpec?
+}
+
+///|
+let shadcn_design_slot : PresetCacheSlot = { spec: None, }
+
+///|
+let eightbit_design_slot : PresetCacheSlot = { spec: None, }
+
+///|
+fn build_shadcn_design_system() -> DesignSystemSpec {
   let light : Map[String, UInt32] = Map([
     ("canvas", 0xFFFFFFFFU),
     ("background", 0xFFFFFFFFU),
@@ -105,7 +115,7 @@ pub fn shadcn_design_system() -> DesignSystemSpec {
     ("checkbox.indicator", "rounded-[4] border border-line bg-canvas"),
     ("switch.track", "bg-elevated border border-line"),
   ])
-  default_design_system().extend_spec(
+  let spec = default_design_system().extend_spec(
     name="shadcn",
     tokens_patch={
       ..DesignTokensPatch::empty(),
@@ -118,12 +128,25 @@ pub fn shadcn_design_system() -> DesignSystemSpec {
     },
     parts_patch~,
   )
+  ignore(spec.cache_key())
+  spec
 }
 
 ///|
-/// Return the retro arcade HUD `DesignSystemSpec` preset (`"8bit"`) with 0px radii,
-/// thick pixel borders, hard offset pixel shadows, and monospace typography.
-pub fn eightbit_design_system() -> DesignSystemSpec {
+/// Return the editorial neutral Shadcn-inspired `DesignSystemSpec` preset (`"shadcn"`).
+pub fn shadcn_design_system() -> DesignSystemSpec {
+  match shadcn_design_slot.spec {
+    Some(s) => s
+    None => {
+      let s = build_shadcn_design_system()
+      shadcn_design_slot.spec = Some(s)
+      s
+    }
+  }
+}
+
+///|
+fn build_eightbit_design_system() -> DesignSystemSpec {
   let light : Map[String, UInt32] = Map([
     ("canvas", 0xF4F0DCFFU),
     ("background", 0xF4F0DCFFU),
@@ -285,7 +308,7 @@ pub fn eightbit_design_system() -> DesignSystemSpec {
       "select.panel", "w-[200] flex-col gap-1 p-1 rounded-none border-[2] border-line bg-surface shadow-(--shadow-card) font-mono",
     ),
   ])
-  default_design_system().extend_spec(
+  let spec = default_design_system().extend_spec(
     name="8bit",
     tokens_patch={
       ..DesignTokensPatch::empty(),
@@ -299,4 +322,20 @@ pub fn eightbit_design_system() -> DesignSystemSpec {
     },
     parts_patch~,
   )
+  ignore(spec.cache_key())
+  spec
+}
+
+///|
+/// Return the retro arcade HUD `DesignSystemSpec` preset (`"8bit"`) with 0px radii,
+/// thick pixel borders, hard offset pixel shadows, and monospace typography.
+pub fn eightbit_design_system() -> DesignSystemSpec {
+  match eightbit_design_slot.spec {
+    Some(s) => s
+    None => {
+      let s = build_eightbit_design_system()
+      eightbit_design_slot.spec = Some(s)
+      s
+    }
+  }
 }

@@ -73,7 +73,13 @@ fn body_family_view(body : StringView) -> (String, Bool) {
               bare.has_prefix("bg-linear-") ||
               bare.has_prefix("bg-radial") ||
               bare.has_prefix("bg-conic") ||
-              bare == "bg-none" {
+              bare == "bg-none" ||
+              bare.has_prefix("bg-[url(") ||
+              bare.has_prefix("bg-[image:") ||
+              bare.has_prefix("bg-(image:") ||
+              bare.has_prefix("bg-[linear-gradient(") ||
+              bare.has_prefix("bg-[radial-gradient(") ||
+              bare.has_prefix("bg-[conic-gradient(") {
               ("bg-gradient", false)
             } else {
               ("bg", false)
@@ -184,13 +190,7 @@ fn body_family_view(body : StringView) -> (String, Bool) {
                 ("decoration-style", false)
               "auto" | "from-font" => ("decoration-thickness", false)
               _ =>
-                if is_nonneg_num_view(rest) ||
-                  rest.has_prefix("[length:") ||
-                  (
-                    rest.has_prefix("[") &&
-                    !rest.has_prefix("[#") &&
-                    !rest.has_prefix("[rgb")
-                  ) {
+                if is_nonneg_num_view(rest) || is_arbitrary_length_view(rest) {
                   ("decoration-thickness", false)
                 } else {
                   ("decoration-color", false)
@@ -445,7 +445,7 @@ fn body_family_view(body : StringView) -> (String, Bool) {
               "solid" | "dashed" | "dotted" | "double" | "none" | "hidden" =>
                 ("outline-style", false)
               _ =>
-                if is_nonneg_num_view(rest) {
+                if is_nonneg_num_view(rest) || is_arbitrary_length_view(rest) {
                   ("outline-width", false)
                 } else {
                   ("outline-color", false)
@@ -510,7 +510,7 @@ fn body_family_view(body : StringView) -> (String, Bool) {
             (rounded_family_view(bare), false)
           } else if bare.has_prefix("ring-offset-") {
             let rest = bare.clamped_view(start=12)
-            if is_nonneg_num_view(rest) {
+            if is_nonneg_num_view(rest) || is_arbitrary_length_view(rest) {
               ("ring-offset", false)
             } else {
               ("ring-offset-color", false)
@@ -589,7 +589,7 @@ fn body_family_view(body : StringView) -> (String, Bool) {
           } else if bare.has_prefix("stroke-") {
             let rest = bare.clamped_view(start=7)
             if is_nonneg_num_view(rest) ||
-              rest.has_prefix("[length:") ||
+              is_arbitrary_length_view(rest) ||
               rest.has_prefix("[number:") {
               ("stroke-width", false)
             } else {

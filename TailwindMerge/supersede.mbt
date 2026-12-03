@@ -42,6 +42,126 @@ fn is_nonneg_num_view(s : StringView) -> Bool {
 }
 
 ///|
+fn find_top_level_slash_cu(s : StringView) -> Int32 {
+  let len = s.length()
+  let mut depth = 0
+  let mut i = 0
+  while i < len {
+    let cu = s.unsafe_get(i)
+    if cu == 91 || cu == 40 {
+      depth = depth + 1
+    } else if cu == 93 || cu == 41 {
+      if depth > 0 {
+        depth = depth - 1
+      }
+    } else if cu == 47 && depth == 0 {
+      return i
+    }
+    i = i + 1
+  }
+  -1
+}
+
+///|
+fn is_length_unit_view(u : StringView) -> Bool {
+  match u {
+    ""
+    | "px"
+    | "rem"
+    | "em"
+    | "pt"
+    | "pc"
+    | "in"
+    | "cm"
+    | "mm"
+    | "q"
+    | "ch"
+    | "ex"
+    | "cap"
+    | "ic"
+    | "lh"
+    | "rlh"
+    | "vw"
+    | "vh"
+    | "vi"
+    | "vb"
+    | "vmin"
+    | "vmax"
+    | "svw"
+    | "svh"
+    | "svi"
+    | "svb"
+    | "svmin"
+    | "svmax"
+    | "lvw"
+    | "lvh"
+    | "lvi"
+    | "lvb"
+    | "lvmin"
+    | "lvmax"
+    | "dvw"
+    | "dvh"
+    | "dvi"
+    | "dvb"
+    | "dvmin"
+    | "dvmax"
+    | "cqw"
+    | "cqh"
+    | "cqi"
+    | "cqb"
+    | "cqmin"
+    | "cqmax"
+    | "%" => true
+    _ => false
+  }
+}
+
+///|
+fn is_arbitrary_length_view(s : StringView) -> Bool {
+  let len = s.length()
+  if len < 3 {
+    return false
+  }
+  if s.has_prefix("(length:") && s.unsafe_get(len - 1) == 41 {
+    return true
+  }
+  if s.unsafe_get(0) != 91 || s.unsafe_get(len - 1) != 93 {
+    return false
+  }
+  let inner = s.clamped_view(start=1, end=len - 1)
+  if inner.has_prefix("length:") ||
+    inner.has_prefix("calc(") ||
+    inner.has_prefix("min(") ||
+    inner.has_prefix("max(") ||
+    inner.has_prefix("clamp(") {
+    return true
+  }
+  let ilen = inner.length()
+  let mut i = 0
+  if i < ilen && (inner.unsafe_get(i) == 45 || inner.unsafe_get(i) == 43) {
+    i = i + 1
+  }
+  let mut seen_digit = false
+  let mut seen_dot = false
+  while i < ilen {
+    let cu = inner.unsafe_get(i)
+    if is_ascii_digit_cu(cu) {
+      seen_digit = true
+      i = i + 1
+    } else if cu == 46 && !seen_dot {
+      seen_dot = true
+      i = i + 1
+    } else {
+      break
+    }
+  }
+  if !seen_digit {
+    return false
+  }
+  is_length_unit_view(inner.clamped_view(start=i))
+}
+
+///|
 fn is_text_size_base(base : StringView) -> Bool {
   match base {
     "xs"
@@ -57,18 +177,7 @@ fn is_text_size_base(base : StringView) -> Bool {
     | "7xl"
     | "8xl"
     | "9xl" => true
-    _ =>
-      base.has_prefix("(length:") ||
-      base.has_prefix("[length:") ||
-      (
-        base.has_prefix("[") &&
-        base.has_suffix("]") &&
-        !base.has_prefix("[#") &&
-        !base.has_prefix("[rgb") &&
-        !base.has_prefix("[hsl") &&
-        !base.has_prefix("[oklch") &&
-        !base.has_prefix("[color:")
-      )
+    _ => is_arbitrary_length_view(base)
   }
 }
 
@@ -82,7 +191,7 @@ fn classify_text_body(rest : StringView) -> (String, Bool) {
     "ellipsis" | "clip" => return ("truncate", false)
     _ => ()
   }
-  let slash = find_char_cu(rest, 47)
+  let slash = find_top_level_slash_cu(rest)
   if slash >= 0 {
     let base = rest.clamped_view(end=slash)
     if is_text_size_base(base) {
@@ -173,16 +282,14 @@ fn supersede(family : String, has_text_lh : Bool) -> Array[String] {
 fn is_ring_width_rest(rest : StringView) -> Bool {
   rest.length() == 0 ||
   is_nonneg_num_view(rest) ||
-  rest.has_prefix("(length:") ||
-  (rest.has_prefix("[") && !is_arbitrary_color_view(rest))
+  is_arbitrary_length_view(rest)
 }
 
 ///|
 fn is_border_width_part(part : StringView) -> Bool {
   part.length() == 0 ||
   is_nonneg_num_view(part) ||
-  part.has_prefix("(length:") ||
-  (part.has_prefix("[") && !is_arbitrary_color_view(part))
+  is_arbitrary_length_view(part)
 }
 
 ///|

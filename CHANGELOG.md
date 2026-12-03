@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.1 (2026-12-03)
+
+### Bug Fixes (`TailwindMerge`)
+- **Preserve `!important` longhands on shorthand merge**: Fixed `cn_merge` dropping subsequent non-important shorthands when an earlier longhand was `!important` (`cn_merge("!pl-4 p-2") == "!pl-4 p-2"`, `cn_merge("py-1 !pl-4 p-2") == "!pl-4 p-2"`).
+- **Depth-aware `/` scanning & arbitrary length classification**: `classify_text_body` now scans `/` only at `[]`/`()` depth `0` so `text-[calc(100%/2)]` is not split on the inner `/`; added zero-alloc `is_arbitrary_length_view` consistently across `text-*`, `border-*`, `ring-*`, `outline-*`, `decoration-*`, `ring-offset-*`, and `stroke-*` so `text-[var(--fg)]`, `border-[var(--c)]`, and `ring-[var(--c)]` classify as colors while `outline-[4px]`, `text-[18px]`, and `text-[calc(100%/2)]` classify as size/width.
+- **Background image/gradient arbitrary routing**: Routed `bg-[url(...)]`, `bg-[image:...]`, `bg-(image:...)`, `bg-[linear-gradient(...)]`, `bg-[radial-gradient(...)]`, and `bg-[conic-gradient(...)]` to `"bg-gradient"` so `cn_merge("bg-slate-900 bg-[url(a.png)]")` preserves both.
+
+### Performance & Allocation Hygiene
+- **Zero-alloc flat palette tables**: Replaced per-lookup 11-element `Array[UInt32]` allocations in `TailwindTokens/palette.mbt` with module-level flat `FixedArray[UInt32]` tables (`palette_v3_table`, `palette_v4_table`).
+- **Memoized preset singletons**: Memoized `shadcn_design_system()` and `eightbit_design_system()` singletons with pre-populated `cached_key` (matching `default_design_singleton`).
+- **Zero-alloc `compile_tw_classes` cache hits**: Fast-pathed `default_design_system()` onto `default_global_tw_lru` looked up directly by `StringView`, and maintained a bounded `Map[String, ArenaLru]` keyed by `design.cache_key()` for custom designs so they also hit directly by `StringView`.
+- **Hoisted static tables & reduced string copies**: Hoisted per-call static literal arrays in `Tailwind/values.mbt` and `Tailwind/v4_utilities.mbt` to module-level `FixedArray` constants; rewrote `unwrap_bracket` and `normalize_css_math_spaces` with UTF-16 code unit indexing (eliminating `.to_array()`); reduced redundant `StringView -> String` copies in `Tailwind/parse.mbt`, `Tailwind/values.mbt`, and `TailwindTokens/design_system.mbt`.
+- **Streamed CSS emission & O(R) layer precomputation**: Streamed `render_rule_css` / `write_rule_css` into a single `StringBuilder` and precomputed `rule_property_layer(r)` in `O(R)` before `sort_by` in `TailwindSheet::to_css_with_options`.
+
+### Scripts & CI Hygiene
+- Replaced hardcoded Holt worktree path in `scripts/verify-parity.sh` with clean probing (`TAILWIND_ORACLE_DIR`, local/sibling `node_modules/tailwindcss`, `node` `require.resolve`).
+- Added `--git-common-dir` worktree fallback and prior-semver API baseline diff fallback in `scripts/ci.sh`.
+
 ## 0.3.0 (2026-12-01)
 
 ### Performance Hot-Path Fixes

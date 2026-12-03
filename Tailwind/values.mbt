@@ -1,7 +1,7 @@
 /// - **Overlay**: builder-values — Tailwind v4 value, arbitrary-expression, color-alpha, and compound-variant parsers.
 
 ///|
-fn tw_split_ws(s : String) -> Array[String] {
+fn tw_split_ws(s : StringView) -> Array[String] {
   let out : Array[String] = []
   let len = s.length()
   let mut i = 0
@@ -22,7 +22,7 @@ fn tw_split_ws(s : String) -> Array[String] {
 }
 
 ///|
-fn parse_double_opt(s : String) -> Double? {
+fn parse_double_opt(s : StringView) -> Double? {
   if s.length() == 0 {
     return None
   }
@@ -32,7 +32,7 @@ fn parse_double_opt(s : String) -> Double? {
 }
 
 ///|
-fn parse_int_opt(s : String) -> Int32? {
+fn parse_int_opt(s : StringView) -> Int32? {
   if s.length() == 0 {
     return None
   }
@@ -42,8 +42,12 @@ fn parse_int_opt(s : String) -> Int32? {
 }
 
 ///|
-fn parse_bare_nonneg_num(s : String) -> Double? {
-  if s.length() == 0 || s.has_prefix("-") || s.has_prefix("+") {
+fn parse_bare_nonneg_num(s : StringView) -> Double? {
+  if s.length() == 0 {
+    return None
+  }
+  let c0 = s.unsafe_get(0)
+  if c0 == 45 || c0 == 43 {
     return None
   }
   match parse_double_opt(s) {
@@ -53,12 +57,14 @@ fn parse_bare_nonneg_num(s : String) -> Double? {
 }
 
 ///|
-fn parse_bare_nonneg_int(s : String) -> Int32? {
-  if s.length() == 0 || s.has_prefix("-") || s.has_prefix("+") {
+fn parse_bare_nonneg_int(s : StringView) -> Int32? {
+  let len = s.length()
+  if len == 0 {
     return None
   }
-  for c in s {
-    if c < '0' || c > '9' {
+  for i = 0; i < len; i = i + 1 {
+    let cu = s.unsafe_get(i)
+    if cu < 48 || cu > 57 {
       return None
     }
   }
@@ -67,52 +73,68 @@ fn parse_bare_nonneg_int(s : String) -> Int32? {
 
 ///|
 /// Extract `[inner]` converting unescaped `_` to space outside `url(...)`.
-fn unwrap_bracket(v : String) -> String? {
-  if !v.has_prefix("[") || !v.has_suffix("]") || v.length() < 3 {
+fn unwrap_bracket(v : StringView) -> String? {
+  let vlen = v.length()
+  if vlen < 3 || v.unsafe_get(0) != 91 || v.unsafe_get(vlen - 1) != 93 {
     return None
   }
-  let inner = v.clamped_view(start=1, end=v.length() - 1).to_owned()
+  let inner = v.clamped_view(start=1, end=vlen - 1)
+  let len = inner.length()
+  let mut has_underscore = false
+  for i = 0; i < len; i = i + 1 {
+    if inner.unsafe_get(i) == 95 {
+      has_underscore = true
+      break
+    }
+  }
+  if !has_underscore {
+    return Some(inner.to_owned())
+  }
   let out = StringBuilder()
-  let chars = inner.to_array()
-  let len = chars.length()
+  let mut seg_start = 0
   let mut i = 0
   let mut url_depth = 0
   while i < len {
+    let cu = inner.unsafe_get(i)
     if url_depth == 0 &&
       i + 4 <= len &&
-      (chars[i] == 'u' || chars[i] == 'U') &&
-      (chars[i + 1] == 'r' || chars[i + 1] == 'R') &&
-      (chars[i + 2] == 'l' || chars[i + 2] == 'L') &&
-      chars[i + 3] == '(' {
-      out.write_char(chars[i])
-      out.write_char(chars[i + 1])
-      out.write_char(chars[i + 2])
-      out.write_char('(')
+      (cu == 117 || cu == 85) &&
+      (inner.unsafe_get(i + 1) == 114 || inner.unsafe_get(i + 1) == 82) &&
+      (inner.unsafe_get(i + 2) == 108 || inner.unsafe_get(i + 2) == 76) &&
+      inner.unsafe_get(i + 3) == 40 {
       url_depth = 1
       i = i + 4
       continue
     }
-    let ch = chars[i]
     if url_depth > 0 {
-      if ch == '(' {
+      if cu == 40 {
         url_depth = url_depth + 1
-      } else if ch == ')' {
+      } else if cu == 41 {
         url_depth = url_depth - 1
       }
-      out.write_char(ch)
       i = i + 1
       continue
     }
-    if ch == '\\' && i + 1 < len && chars[i + 1] == '_' {
+    if cu == 92 && i + 1 < len && inner.unsafe_get(i + 1) == 95 {
+      if i > seg_start {
+        out.write_view(inner.clamped_view(start=seg_start, end=i))
+      }
       out.write_char('_')
       i = i + 2
-    } else if ch == '_' {
+      seg_start = i
+    } else if cu == 95 {
+      if i > seg_start {
+        out.write_view(inner.clamped_view(start=seg_start, end=i))
+      }
       out.write_char(' ')
       i = i + 1
+      seg_start = i
     } else {
-      out.write_char(ch)
       i = i + 1
     }
+  }
+  if seg_start < len {
+    out.write_view(inner.clamped_view(start=seg_start, end=len))
   }
   let s = out.to_string()
   if s.length() == 0 {
@@ -124,35 +146,39 @@ fn unwrap_bracket(v : String) -> String? {
 
 ///|
 /// Extract `(var)` or `(hint:var)` Tailwind v4 CSS-variable shorthand.
-fn unwrap_paren_var(v : String) -> (String?, String)? {
-  if !v.has_prefix("(") || !v.has_suffix(")") || v.length() < 4 {
+fn unwrap_paren_var(v : StringView) -> (String?, String)? {
+  let vlen = v.length()
+  if vlen < 4 || v.unsafe_get(0) != 40 || v.unsafe_get(vlen - 1) != 41 {
     return None
   }
-  let inner = v.clamped_view(start=1, end=v.length() - 1).to_owned()
+  let inner = v.clamped_view(start=1, end=vlen - 1)
   match inner.split_once(":") {
-    Some((h, rest)) => {
-      let var_name = rest.to_owned()
-      if var_name.has_prefix("--") {
-        Some((Some(h.to_owned()), var_name))
+    Some((h, rest)) =>
+      if rest.has_prefix("--") {
+        Some((Some(h.to_owned()), rest.to_owned()))
       } else {
         None
       }
-    }
-    None => if inner.has_prefix("--") { Some((None, inner)) } else { None }
+    None =>
+      if inner.has_prefix("--") {
+        Some((None, inner.to_owned()))
+      } else {
+        None
+      }
   }
 }
 
 ///|
 /// Extract `var(--name)` from a bracket expression like `[var(--my-var)]`.
-fn unwrap_var_fn(raw : String) -> String? {
-  let t = raw.trim().to_owned()
+fn unwrap_var_fn(raw : StringView) -> String? {
+  let t = raw.trim()
   match t.strip_prefix("var(") {
     Some(rest) =>
       match rest.strip_suffix(")") {
         Some(inner) => {
-          let name = inner.to_owned().trim().to_owned()
+          let name = inner.trim()
           if name.has_prefix("--") {
-            Some(name)
+            Some(name.to_owned())
           } else {
             None
           }
@@ -164,48 +190,55 @@ fn unwrap_var_fn(raw : String) -> String? {
 }
 
 ///|
-fn strip_hint(s : String, hint : String) -> String {
-  let prefix = hint + ":"
-  match s.strip_prefix(prefix) {
-    Some(r) => r.to_owned()
-    None => s
+fn strip_hint_view(s : StringView, hint : StringView) -> StringView {
+  let hlen = hint.length()
+  if s.length() > hlen && s.has_prefix(hint) && s.unsafe_get(hlen) == 58 {
+    s.clamped_view(start=hlen + 1)
+  } else {
+    s
   }
 }
 
 ///|
-fn parse_css_length_px(s : String, rem~ : Double = 16.0) -> Double? {
-  let t = s.trim().to_owned()
+fn strip_hint(s : String, hint : String) -> String {
+  let hlen = hint.length()
+  if s.length() > hlen && s.has_prefix(hint) && s.unsafe_get(hlen) == 58 {
+    s.clamped_view(start=hlen + 1).to_owned()
+  } else {
+    s
+  }
+}
+
+///|
+fn parse_css_length_px(s : StringView, rem~ : Double = 16.0) -> Double? {
+  let t = s.trim()
   if t == "0" {
     return Some(0.0)
   }
   match t.strip_suffix("px") {
-    Some(n) => return parse_double_opt(n.to_owned())
+    Some(n) => return parse_double_opt(n)
     None => ()
   }
   match t.strip_suffix("rem") {
     Some(n) =>
-      return match parse_double_opt(n.to_owned()) {
+      return match parse_double_opt(n) {
         Some(v) => Some(v * rem)
         None => None
       }
     None => ()
   }
   match t.strip_suffix("pt") {
-    Some(n) => return parse_double_opt(n.to_owned())
+    Some(n) => return parse_double_opt(n)
     None => ()
   }
   parse_double_opt(t)
 }
 
 ///|
-fn parse_fraction(s : String) -> Double? {
+fn parse_fraction(s : StringView) -> Double? {
   match s.split_once("/") {
     Some((a_s, b_s)) =>
-      match
-        (
-          parse_bare_nonneg_int(a_s.to_owned()),
-          parse_bare_nonneg_int(b_s.to_owned()),
-        ) {
+      match (parse_bare_nonneg_int(a_s), parse_bare_nonneg_int(b_s)) {
         (Some(a), Some(b)) =>
           if b > 0 {
             Some(a.to_double() / b.to_double())
@@ -219,13 +252,13 @@ fn parse_fraction(s : String) -> Double? {
 }
 
 ///|
-fn parse_alpha_modifier(m : String) -> Double? {
+fn parse_alpha_modifier(m : StringView) -> Double? {
   match unwrap_bracket(m) {
     Some(a) => {
-      let t = a.trim().to_owned()
+      let t = a.trim()
       match t.strip_suffix("%") {
         Some(p) =>
-          match parse_double_opt(p.to_owned()) {
+          match parse_double_opt(p) {
             Some(v) => Some((v / 100.0).clamp(min=0.0, max=1.0))
             None => None
           }
@@ -263,14 +296,14 @@ fn css_var_color_expr(var_name : String, alpha : Double) -> String {
 }
 
 ///|
-fn parse_color_token(design : DesignSystemSpec, v : String) -> ParsedColor? {
-  let (base, mod_str) = if v.has_prefix("[") {
+fn parse_color_token(design : DesignSystemSpec, v : StringView) -> ParsedColor? {
+  let (base, mod_opt) : (StringView, StringView?) = if v.has_prefix("[") {
     match v.find("]") {
       Some(end_idx) => {
-        let b = v.clamped_view(end=end_idx + 1).to_owned()
-        let rest = v.clamped_view(start=end_idx + 1).to_owned()
+        let b = v.clamped_view(end=end_idx + 1)
+        let rest = v.clamped_view(start=end_idx + 1)
         let m = match rest.strip_prefix("/") {
-          Some(mm) => Some(mm.to_owned())
+          Some(mm) => Some(mm)
           None => if rest.length() == 0 { None } else { return None }
         }
         (b, m)
@@ -280,10 +313,10 @@ fn parse_color_token(design : DesignSystemSpec, v : String) -> ParsedColor? {
   } else if v.has_prefix("(") {
     match v.find(")") {
       Some(end_idx) => {
-        let b = v.clamped_view(end=end_idx + 1).to_owned()
-        let rest = v.clamped_view(start=end_idx + 1).to_owned()
+        let b = v.clamped_view(end=end_idx + 1)
+        let rest = v.clamped_view(start=end_idx + 1)
         let m = match rest.strip_prefix("/") {
-          Some(mm) => Some(mm.to_owned())
+          Some(mm) => Some(mm)
           None => if rest.length() == 0 { None } else { return None }
         }
         (b, m)
@@ -293,14 +326,11 @@ fn parse_color_token(design : DesignSystemSpec, v : String) -> ParsedColor? {
   } else {
     match v.rev_find("/") {
       Some(idx) =>
-        (
-          v.clamped_view(end=idx).to_owned(),
-          Some(v.clamped_view(start=idx + 1).to_owned()),
-        )
+        (v.clamped_view(end=idx), Some(v.clamped_view(start=idx + 1)))
       None => (v, None)
     }
   }
-  let alpha = match mod_str {
+  let alpha = match mod_opt {
     Some(m) =>
       match parse_alpha_modifier(m) {
         Some(a) => a
@@ -335,7 +365,7 @@ fn parse_color_token(design : DesignSystemSpec, v : String) -> ParsedColor? {
   }
   match unwrap_bracket(base) {
     Some(raw) => {
-      let cstr = strip_hint(raw, "color")
+      let cstr = strip_hint_view(raw, "color")
       if cstr == "currentColor" {
         return Some(Current(alpha))
       }
@@ -365,7 +395,7 @@ fn parse_color_token(design : DesignSystemSpec, v : String) -> ParsedColor? {
   }
   if design.resolve_color(base, dark=false) is Some(_) ||
     design.resolve_color(base, dark=true) is Some(_) {
-    return Some(Theme(base, alpha))
+    return Some(Theme(base.to_owned(), alpha))
   }
   None
 }
@@ -373,7 +403,7 @@ fn parse_color_token(design : DesignSystemSpec, v : String) -> ParsedColor? {
 ///|
 fn parse_length_val(
   design : DesignSystemSpec,
-  v : String,
+  v : StringView,
   neg : Bool,
   allow_auto : Bool,
   allow_frac : Bool,
@@ -429,7 +459,7 @@ fn parse_length_val(
   }
   match unwrap_bracket(v) {
     Some(raw) => {
-      let s = strip_hint(raw, "length").trim().to_owned()
+      let s = strip_hint_view(raw, "length").trim()
       if s == "auto" {
         return if allow_auto && !neg { Some(CssLength::Auto) } else { None }
       }
@@ -461,7 +491,7 @@ fn parse_length_val(
       }
       match s.strip_suffix("%") {
         Some(p) =>
-          return match parse_double_opt(p.to_owned()) {
+          return match parse_double_opt(p) {
             Some(pct) => Some(CssLength::Percent(sign * pct))
             None => None
           }
@@ -469,7 +499,7 @@ fn parse_length_val(
       }
       match s.strip_suffix("ch") {
         Some(n) =>
-          match parse_double_opt(n.to_owned()) {
+          match parse_double_opt(n) {
             Some(val) => return Some(CssLength::Ch(sign * val))
             None => ()
           }
@@ -490,16 +520,18 @@ fn parse_length_val(
 }
 
 ///|
-fn parse_css_raw_unit_length(s : String, neg : Bool) -> CssLength? {
-  let units = [
-    "dvw", "dvh", "svw", "svh", "lvw", "lvh", "cqw", "cqh", "cqi", "cqb", "cqmin",
-    "cqmax", "vmin", "vmax", "rlh", "dvi", "dvb", "svi", "svb", "lvi", "lvb", "vw",
-    "vh", "em", "ex", "cap", "ic", "lh", "vi", "vb",
-  ]
-  for u in units {
+let css_raw_length_units : FixedArray[String] = [
+  "dvw", "dvh", "svw", "svh", "lvw", "lvh", "cqw", "cqh", "cqi", "cqb", "cqmin",
+  "cqmax", "vmin", "vmax", "rlh", "dvi", "dvb", "svi", "svb", "lvi", "lvb", "vw",
+  "vh", "em", "ex", "cap", "ic", "lh", "vi", "vb",
+]
+
+///|
+fn parse_css_raw_unit_length(s : StringView, neg : Bool) -> CssLength? {
+  for u in css_raw_length_units {
     match s.strip_suffix(u) {
       Some(num_s) =>
-        match parse_double_opt(num_s.to_owned()) {
+        match parse_double_opt(num_s) {
           Some(v) => {
             let signed = if neg { -v } else { v }
             return Some(CssLength::Raw("\{signed}\{u}"))
@@ -513,61 +545,68 @@ fn parse_css_raw_unit_length(s : String, neg : Bool) -> CssLength? {
 }
 
 ///|
-fn is_math_lhs_char(ch : Char) -> Bool {
-  (ch >= '0' && ch <= '9') ||
-  ch == '%' ||
-  ch == ')' ||
-  (ch >= 'a' && ch <= 'z') ||
-  (ch >= 'A' && ch <= 'Z')
+fn is_math_lhs_cu(cu : UInt16) -> Bool {
+  (cu >= 48 && cu <= 57) ||
+  cu == 37 ||
+  cu == 41 ||
+  (cu >= 97 && cu <= 122) ||
+  (cu >= 65 && cu <= 90)
 }
 
 ///|
 /// Insert required spaces around binary `+` and `-` operators inside CSS `calc()`/`min()`/`max()`/`clamp()`.
-fn normalize_css_math_spaces(s : String) -> String {
-  let chars = s.to_array()
-  let len = chars.length()
+fn normalize_css_math_spaces(s : StringView) -> String {
+  let len = s.length()
   let out = StringBuilder()
+  let mut seg_start = 0
   let mut var_depth = 0
   let mut i = 0
   while i < len {
-    let ch = chars[i]
+    let cu = s.unsafe_get(i)
     if i + 4 <= len &&
-      chars[i] == 'v' &&
-      chars[i + 1] == 'a' &&
-      chars[i + 2] == 'r' &&
-      chars[i + 3] == '(' {
+      cu == 118 &&
+      s.unsafe_get(i + 1) == 97 &&
+      s.unsafe_get(i + 2) == 114 &&
+      s.unsafe_get(i + 3) == 40 {
       var_depth = var_depth + 1
-      out.write_string("var(")
       i = i + 4
       continue
     }
     if var_depth > 0 {
-      if ch == '(' {
+      if cu == 40 {
         var_depth = var_depth + 1
-      } else if ch == ')' {
+      } else if cu == 41 {
         var_depth = var_depth - 1
       }
-      out.write_char(ch)
       i = i + 1
       continue
     }
-    if (ch == '+' || ch == '-') && i > 0 && i + 1 < len {
-      let prev = chars[i - 1]
-      let next = chars[i + 1]
-      if is_math_lhs_char(prev) &&
-        prev != 'e' &&
-        prev != 'E' &&
-        next != '-' &&
-        next != ' ' {
+    if (cu == 43 || cu == 45) && i > 0 && i + 1 < len {
+      let prev = s.unsafe_get(i - 1)
+      let next = s.unsafe_get(i + 1)
+      if is_math_lhs_cu(prev) &&
+        prev != 101 &&
+        prev != 69 &&
+        next != 45 &&
+        next != 32 {
+        if i > seg_start {
+          out.write_view(s.clamped_view(start=seg_start, end=i))
+        }
         out.write_char(' ')
-        out.write_char(ch)
+        out.write_char(if cu == 43 { '+' } else { '-' })
         out.write_char(' ')
         i = i + 1
+        seg_start = i
         continue
       }
     }
-    out.write_char(ch)
     i = i + 1
+  }
+  if seg_start == 0 {
+    return s.to_owned()
+  }
+  if seg_start < len {
+    out.write_view(s.clamped_view(start=seg_start, end=len))
   }
   out.to_string()
 }
@@ -595,7 +634,7 @@ fn parse_radius_px(design : DesignSystemSpec, v : String) -> Double? {
   }
   match unwrap_bracket(v) {
     Some(raw) => {
-      let inner = strip_hint(raw, "length")
+      let inner = strip_hint_view(raw, "length")
       match unwrap_var_fn(inner) {
         Some(var_name) => return design.resolve_number(var_name)
         None => ()
@@ -608,7 +647,7 @@ fn parse_radius_px(design : DesignSystemSpec, v : String) -> Double? {
 }
 
 ///|
-fn parse_border_width_px(design : DesignSystemSpec, v : String) -> Double? {
+fn parse_border_width_px(design : DesignSystemSpec, v : StringView) -> Double? {
   match parse_bare_nonneg_int(v) {
     Some(n) => return Some(n.to_double())
     None => ()
@@ -624,7 +663,7 @@ fn parse_border_width_px(design : DesignSystemSpec, v : String) -> Double? {
   }
   match unwrap_bracket(v) {
     Some(raw) => {
-      let inner = strip_hint(raw, "length")
+      let inner = strip_hint_view(raw, "length")
       match unwrap_var_fn(inner) {
         Some(var_name) => return design.resolve_number(var_name)
         None => ()
@@ -641,8 +680,8 @@ fn parse_border_width_px(design : DesignSystemSpec, v : String) -> Double? {
 
 ///|
 /// Parse space-separated CSS grid tracks (e.g. from `grid-cols-[200px_1fr_auto_25%]`).
-fn parse_grid_track_list(raw : String) -> Array[GridTrackSpec]? {
-  let tokens = tw_split_ws(raw.trim().to_owned())
+fn parse_grid_track_list(raw : StringView) -> Array[GridTrackSpec]? {
+  let tokens = tw_split_ws(raw.trim())
   if tokens.length() == 0 {
     return None
   }
@@ -653,21 +692,21 @@ fn parse_grid_track_list(raw : String) -> Array[GridTrackSpec]? {
     } else {
       match tok.strip_suffix("fr") {
         Some(v) =>
-          match parse_double_opt(v.to_owned()) {
+          match parse_double_opt(v) {
             Some(n) if n >= 0.0 => tracks.push(GridTrackSpec::Fr(n))
             _ => return None
           }
         None =>
           match tok.strip_suffix("px") {
             Some(v) =>
-              match parse_double_opt(v.to_owned()) {
+              match parse_double_opt(v) {
                 Some(n) if n >= 0.0 => tracks.push(GridTrackSpec::Px(n))
                 _ => return None
               }
             None =>
               match tok.strip_suffix("%") {
                 Some(v) =>
-                  match parse_double_opt(v.to_owned()) {
+                  match parse_double_opt(v) {
                     Some(n) if n >= 0.0 =>
                       tracks.push(GridTrackSpec::Percent(n / 100.0))
                     _ => return None
@@ -686,7 +725,7 @@ fn parse_grid_track_list(raw : String) -> Array[GridTrackSpec]? {
 }
 
 ///|
-fn parse_angle_deg(v : String, neg : Bool) -> Double? {
+fn parse_angle_deg(v : StringView, neg : Bool) -> Double? {
   let sign = if neg { -1.0 } else { 1.0 }
   match parse_bare_nonneg_num(v) {
     Some(d) => return Some(sign * d)
@@ -694,10 +733,10 @@ fn parse_angle_deg(v : String, neg : Bool) -> Double? {
   }
   match unwrap_bracket(v) {
     Some(raw) => {
-      let t = raw.trim().to_owned()
+      let t = raw.trim()
       match t.strip_suffix("deg") {
         Some(n) =>
-          return match parse_double_opt(n.to_owned()) {
+          return match parse_double_opt(n) {
             Some(d) => Some(sign * d)
             None => None
           }
@@ -705,7 +744,7 @@ fn parse_angle_deg(v : String, neg : Bool) -> Double? {
       }
       match t.strip_suffix("turn") {
         Some(n) =>
-          return match parse_double_opt(n.to_owned()) {
+          return match parse_double_opt(n) {
             Some(d) => Some(sign * d * 360.0)
             None => None
           }
@@ -720,7 +759,7 @@ fn parse_angle_deg(v : String, neg : Bool) -> Double? {
 ///|
 fn parse_scale_factor(
   design : DesignSystemSpec,
-  v : String,
+  v : StringView,
   neg : Bool,
 ) -> Double? {
   let sign = if neg { -1.0 } else { 1.0 }
@@ -738,7 +777,7 @@ fn parse_scale_factor(
   }
   match unwrap_bracket(v) {
     Some(raw) => {
-      let s = strip_hint(raw, "number").trim().to_owned()
+      let s = strip_hint_view(raw, "number").trim()
       return match parse_double_opt(s) {
         Some(n) => Some(sign * n)
         None => None

@@ -264,3 +264,54 @@ test "CSS Color 4 spaces, named colors, and DesignSystemSpec cache_key with dura
   assert_not_eq(base.cache_key(), with_spring.cache_key())
   assert_not_eq(with_dur.cache_key(), with_spring.cache_key())
 }
+
+///|
+test "TailwindTokens 0.3.1 flat palette tables and memoized preset singletons" {
+  // All 19 v3 families x 11 shades = 209 entries
+  let v3_families = [
+    "slate", "gray", "zinc", "red", "orange", "amber", "yellow", "green", "emerald",
+    "teal", "cyan", "sky", "blue", "indigo", "violet", "purple", "fuchsia", "pink",
+    "rose",
+  ]
+  let shades = [
+    "50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950",
+  ]
+  let mut v3_count = 0
+  for fam in v3_families {
+    for sh in shades {
+      if @TailwindTokens.palette_rgb("\{fam}-\{sh}") is None {
+        fail("missing v3 palette entry: \{fam}-\{sh}")
+      }
+      v3_count = v3_count + 1
+    }
+  }
+  assert_eq(v3_count, 209)
+  assert_eq(@TailwindTokens.palette_rgb("slate-50"), Some(0xF8FAFCU))
+  assert_eq(@TailwindTokens.palette_rgb("rose-950"), Some(0x4C0519U))
+  assert_eq(@TailwindTokens.palette_rgb("neutral-500"), None)
+  assert_eq(@TailwindTokens.palette_rgb("-500"), None)
+  assert_eq(@TailwindTokens.palette_rgb("slate-999"), None)
+  assert_eq(@TailwindTokens.palette_v4_rgb("slate-50"), Some(0xF8FAFCU))
+  assert_eq(@TailwindTokens.palette_v4_rgb("rose-950"), Some(0x4D0218U))
+  assert_eq(@TailwindTokens.palette_v4_rgb("unknown-500"), None)
+
+  // Memoized preset singletons return identical instances and pre-populated cache keys
+  let d1 = @TailwindTokens.default_design_system()
+  let d2 = @TailwindTokens.default_design_system()
+  assert_true(physical_equal(d1, d2))
+  assert_eq(d1.cache_key(), d2.cache_key())
+
+  let s1 = @TailwindTokens.shadcn_design_system()
+  let s2 = @TailwindTokens.shadcn_design_system()
+  assert_true(physical_equal(s1, s2))
+  assert_eq(s1.cache_key(), s2.cache_key())
+
+  let e1 = @TailwindTokens.eightbit_design_system()
+  let e2 = @TailwindTokens.eightbit_design_system()
+  assert_true(physical_equal(e1, e2))
+  assert_eq(e1.cache_key(), e2.cache_key())
+
+  assert_not_eq(d1.cache_key(), s1.cache_key())
+  assert_not_eq(d1.cache_key(), e1.cache_key())
+  assert_not_eq(s1.cache_key(), e1.cache_key())
+}

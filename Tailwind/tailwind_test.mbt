@@ -407,3 +407,72 @@ test "Show implementations format Tailwind compiler and style types" {
   let resolved = compiled.resolve(ctx)
   assert_true("\{resolved}".contains("padding_top"))
 }
+
+///|
+test "0.3.1 default and custom design LRU cache paths, math/url brackets, and streamed CSS nesting" {
+  // Default design fast-path returns cached CompiledClassList on StringView hit
+  let c1 = @Tailwind.compile_tw_classes("p-4 bg-surface")
+  let c2 = @Tailwind.compile_tw_classes("p-4 bg-surface")
+  assert_true(physical_equal(c1, c2))
+
+  // Preset & custom design caches stay isolated from default and hit by StringView
+  let sh = @Tailwind.shadcn_design_system()
+  let eb = @Tailwind.eightbit_design_system()
+  let c_sh1 = @Tailwind.compile_tw_classes("p-4 rounded-md", design=sh)
+  let c_sh2 = @Tailwind.compile_tw_classes("p-4 rounded-md", design=sh)
+  assert_true(physical_equal(c_sh1, c_sh2))
+  let c_eb = @Tailwind.compile_tw_classes("p-4 rounded-md", design=eb)
+  assert_eq(
+    c_sh1.resolve(@Tailwind.TwContext::default(), design=sh).border_radius,
+    6.0,
+  )
+  assert_eq(
+    c_eb.resolve(@Tailwind.TwContext::default(), design=eb).border_radius,
+    0.0,
+  )
+
+  // Bounded custom design cache handles > 32 distinct designs cleanly
+  for i = 0; i < 40; i = i + 1 {
+    let custom = @Tailwind.default_design_system().extend_spec(
+      name="custom-\{i}",
+      tokens_patch={
+        ..@Tailwind.DesignTokensPatch::empty(),
+        spacing_unit: Some((i + 1).to_double()),
+      },
+    )
+    let compiled = @Tailwind.compile_tw_classes("p-1", design=custom)
+    let st = compiled.resolve(@Tailwind.TwContext::default(), design=custom)
+    assert_eq(
+      st.padding_top,
+      Some(@Tailwind.CssLength::Points((i + 1).to_double())),
+    )
+  }
+
+  // UTF-16 unwrap_bracket & normalize_css_math_spaces parity
+  let math_c = @Tailwind.compile_tw_classes(
+    "w-[calc(100%-2rem)] h-[calc(var(--nav-h)-10px)] content-['a\\_b_c'] mask-[url(my_mask_1.png)]",
+  )
+  assert_eq(math_c.unknown.length(), 0)
+  let math_css = math_c.to_css_rules().join("\n")
+  assert_true(math_css.contains("width: calc(100% - 2rem);"))
+  assert_true(math_css.contains("height: calc(var(--nav-h) - 10px);"))
+  assert_true(math_css.contains("content: 'a_b c';"))
+  assert_true(math_css.contains("mask-image: url(my_mask_1.png);"))
+
+  // Streamed render_rule_css preserves exact outermost-to-innermost at-rule nesting
+  let sheet = @Tailwind.TailwindSheet::new()
+  sheet.add_classes("print:md:@md/card:dark:starting:hover:p-4 p-2 pt-4")
+  let css = sheet.to_css_with_options({
+    ..@Tailwind.TailwindSheetOptions::tailwind_v4(),
+    dark_strategy: @Tailwind.DarkStrategy::Media,
+  })
+  assert_true(
+    css.contains(
+      "@media print { @media (min-width: 768px) { @container card (min-width: 448px) { @media (prefers-color-scheme: dark) { @starting-style { @media (hover: hover) {",
+    ),
+  )
+  // Shorthand p-2 emits before longhand pt-4
+  let p2_idx = css.find(".p-2 {").unwrap()
+  let pt4_idx = css.find(".pt-4 {").unwrap()
+  assert_true(p2_idx < pt4_idx)
+}

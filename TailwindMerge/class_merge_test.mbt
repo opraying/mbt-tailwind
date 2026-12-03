@@ -292,3 +292,79 @@ test "TailwindMerge 0.3.0 variant canonicalization, v4 families, color-vs-width,
     "not-sr-only table-fixed float-right",
   )
 }
+
+///|
+test "TailwindMerge 0.3.1 important shorthand/longhand and arbitrary value classification" {
+  // Important longhand preserved without blocking later non-important shorthand
+  assert_eq(@TailwindMerge.cn_merge("!pl-4 p-2"), "!pl-4 p-2")
+  assert_eq(@TailwindMerge.cn_merge("py-1 !pl-4 p-2"), "!pl-4 p-2")
+  assert_eq(@TailwindMerge.cn_merge("py-1 pl-4! p-2"), "pl-4! p-2")
+  assert_eq(@TailwindMerge.cn_merge("py-1 !pl-4 !p-2"), "!p-2")
+
+  // Arbitrary CSS variables classify as colors; lengths & calc() classify as size/width
+  assert_eq(
+    @TailwindMerge.cn_merge("text-lg text-[var(--fg)]"),
+    "text-lg text-[var(--fg)]",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("text-red-500 text-[var(--fg)]"),
+    "text-[var(--fg)]",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("text-sm text-[calc(100%/2)]"),
+    "text-[calc(100%/2)]",
+  )
+  assert_eq(@TailwindMerge.cn_merge("text-sm text-[18px]"), "text-[18px]")
+  assert_eq(
+    @TailwindMerge.cn_merge("leading-6 text-[calc(100%/2)]/7"),
+    "text-[calc(100%/2)]/7",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("border-2 border-[var(--c)]"),
+    "border-2 border-[var(--c)]",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("border-red-500 border-[var(--c)]"),
+    "border-[var(--c)]",
+  )
+  assert_eq(@TailwindMerge.cn_merge("border-2 border-[4px]"), "border-[4px]")
+  assert_eq(
+    @TailwindMerge.cn_merge("ring-2 ring-[var(--c)]"),
+    "ring-2 ring-[var(--c)]",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("ring-red-500 ring-[var(--c)]"),
+    "ring-[var(--c)]",
+  )
+  assert_eq(@TailwindMerge.cn_merge("outline-2 outline-[4px]"), "outline-[4px]")
+  assert_eq(
+    @TailwindMerge.cn_merge("outline-2 outline-[var(--c)]"),
+    "outline-2 outline-[var(--c)]",
+  )
+
+  // Background images & gradients stay separate from background color
+  assert_eq(
+    @TailwindMerge.cn_merge("bg-slate-900 bg-[url(a.png)]"),
+    "bg-slate-900 bg-[url(a.png)]",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("bg-slate-900 bg-[image:var(--hero)]"),
+    "bg-slate-900 bg-[image:var(--hero)]",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("bg-slate-900 bg-[linear-gradient(90deg,red,blue)]"),
+    "bg-slate-900 bg-[linear-gradient(90deg,red,blue)]",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("bg-slate-900 bg-[radial-gradient(red,blue)]"),
+    "bg-slate-900 bg-[radial-gradient(red,blue)]",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("bg-slate-900 bg-[conic-gradient(red,blue)]"),
+    "bg-slate-900 bg-[conic-gradient(red,blue)]",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("bg-linear-to-r bg-[url(a.png)]"),
+    "bg-[url(a.png)]",
+  )
+}

@@ -31,9 +31,26 @@ echo "==> 7. consumer SDK tarball & standalone check"
 VERSION="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' moon.mod | head -1)"
 baseline="${API_BASELINE_DIR:-}"
 if [[ -z "${baseline}" ]]; then
-  cand="$(cd ../.. && pwd)/mbt-platforms/api-baselines/tailwind/${VERSION}"
-  if [[ -d "${cand}" ]]; then
-    baseline="${cand}"
+  baselines_root=""
+  cand_root="$(cd ../.. 2>/dev/null && pwd)/mbt-platforms/api-baselines/tailwind"
+  if [[ -d "${cand_root}" ]]; then
+    baselines_root="${cand_root}"
+  elif git_common="$(git rev-parse --git-common-dir 2>/dev/null)"; then
+    main_repo="$(cd "${git_common}/.." 2>/dev/null && pwd)"
+    cand_root="$(cd "${main_repo}/../.." 2>/dev/null && pwd)/mbt-platforms/api-baselines/tailwind"
+    if [[ -d "${cand_root}" ]]; then
+      baselines_root="${cand_root}"
+    fi
+  fi
+  if [[ -n "${baselines_root}" ]]; then
+    if [[ -d "${baselines_root}/${VERSION}" ]]; then
+      baseline="${baselines_root}/${VERSION}"
+    else
+      prior="$(ls -1 "${baselines_root}" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1 || true)"
+      if [[ -n "${prior}" && -d "${baselines_root}/${prior}" ]]; then
+        baseline="${baselines_root}/${prior}"
+      fi
+    fi
   fi
 fi
 if [[ -n "${baseline}" && -d "${baseline}" ]]; then

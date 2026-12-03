@@ -133,8 +133,7 @@ fn merge_into(
             None => ()
             Some((at, important)) =>
               if important && !incoming {
-                blocked = true
-                break
+                continue
               } else {
                 kept[at] = None
                 ignore(index.remove(other_key))

@@ -18,7 +18,7 @@ Options:
   -h, --help    Show this help message and exit
 
 Environment overrides:
-  TAILWIND_ORACLE_DIR                Path to node_modules/tailwindcss (default: local tailwindcss@4.3.2)
+  TAILWIND_ORACLE_DIR                Path to node_modules/tailwindcss (default: auto-probed)
   PLAYWRIGHT_CORE_DIR                Path to node_modules/playwright-core
   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH Path to Chrome/Chromium executable
 EOF
@@ -47,9 +47,35 @@ if [[ -z "${MOON_HOME:-}" && -d "${ROOT}/../../mbt-platforms/local-registry/moon
 fi
 unset MOON_REGISTRY_API MOONCAKES_REGISTRY
 
-TW_DIR="${TAILWIND_ORACLE_DIR:-/Users/kee/.cursor/worktrees/holt/herdr-moonbit-migration/node_modules/tailwindcss}"
-if [[ ! -f "${TW_DIR}/dist/lib.mjs" || ! -f "${TW_DIR}/dist/colors.mjs" ]]; then
-  echo "error: official tailwindcss@4.3.2 oracle not found at ${TW_DIR}" >&2
+find_tailwind_oracle() {
+  if [[ -n "${TAILWIND_ORACLE_DIR:-}" ]]; then
+    printf '%s\n' "${TAILWIND_ORACLE_DIR}"
+    return 0
+  fi
+  local cand
+  for cand in \
+    "${ROOT}/node_modules/tailwindcss" \
+    "${ROOT}/../mbt-effect-ui/node_modules/tailwindcss" \
+    "${ROOT}/../mbt-ui/node_modules/tailwindcss"; do
+    if [[ -f "${cand}/dist/lib.mjs" && -f "${cand}/dist/colors.mjs" ]]; then
+      (cd "${cand}" && pwd)
+      return 0
+    fi
+  done
+  if command -v node >/dev/null 2>&1; then
+    local resolved
+    resolved="$(node -e 'try { const path = require("node:path"); console.log(path.dirname(require.resolve("tailwindcss/package.json"))); } catch {}' 2>/dev/null || true)"
+    if [[ -n "${resolved}" && -f "${resolved}/dist/lib.mjs" && -f "${resolved}/dist/colors.mjs" ]]; then
+      printf '%s\n' "${resolved}"
+      return 0
+    fi
+  fi
+  return 1
+}
+
+TW_DIR="$(find_tailwind_oracle || true)"
+if [[ -z "${TW_DIR}" || ! -f "${TW_DIR}/dist/lib.mjs" || ! -f "${TW_DIR}/dist/colors.mjs" ]]; then
+  echo "error: official tailwindcss@4.x oracle not found (set TAILWIND_ORACLE_DIR or install tailwindcss in node_modules)" >&2
   exit 1
 fi
 

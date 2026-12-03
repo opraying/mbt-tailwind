@@ -217,7 +217,44 @@ pub fn TailwindCompiler::resolve(
 }
 
 ///|
-let global_tw_lru : ArenaLru = ArenaLru::new(DEFAULT_CACHE_MAX)
+const MAX_CUSTOM_DESIGN_CACHES : Int32 = 32
+
+///|
+let default_global_tw_lru : ArenaLru = ArenaLru::new(DEFAULT_CACHE_MAX)
+
+///|
+let default_design_key : String = default_design_system().cache_key()
+
+///|
+let custom_design_lrus : Map[String, ArenaLru] = Map([])
+
+///|
+let custom_design_order : Array[String] = []
+
+///|
+fn get_design_lru(design : DesignSystemSpec) -> ArenaLru {
+  if physical_equal(design, default_design_system()) {
+    return default_global_tw_lru
+  }
+  let dkey = design.cache_key()
+  if dkey == default_design_key {
+    return default_global_tw_lru
+  }
+  match custom_design_lrus.get(dkey) {
+    Some(lru) => lru
+    None => {
+      if custom_design_lrus.length() >= MAX_CUSTOM_DESIGN_CACHES &&
+        custom_design_order.length() > 0 {
+        let oldest = custom_design_order.remove(0)
+        ignore(custom_design_lrus.remove(oldest))
+      }
+      let lru = ArenaLru::new(DEFAULT_CACHE_MAX)
+      custom_design_lrus[dkey] = lru
+      custom_design_order.push(dkey)
+      lru
+    }
+  }
+}
 
 ///|
 /// Compile a Tailwind v4 class string against `design` using a shared O(1) bounded LRU cache (4096 entries).
@@ -225,12 +262,12 @@ pub fn compile_tw_classes(
   cls : StringView,
   design~ : DesignSystemSpec = default_design_system(),
 ) -> CompiledClassList {
-  let cache_key = design.cache_key() + "||" + cls.to_owned()
-  match global_tw_lru.get(cache_key) {
+  let lru = get_design_lru(design)
+  match lru.get(cls) {
     Some(hit) => hit
     None => {
       let compiled = parse_tw_classes(cls, design~)
-      global_tw_lru.put(cache_key, compiled)
+      lru.put(cls, compiled)
       compiled
     }
   }

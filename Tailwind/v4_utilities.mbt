@@ -1,7 +1,7 @@
 /// - **Overlay**: builder-values — Tailwind CSS v4.3.2 utilities (`text-shadow`, `mask-*`, `drop-shadow`, `backdrop-*`, `bg-*`, 3D transforms, `scroll-*`/`snap-*`, `columns-*`, `list-*`, `table-*`, `sr-only`, `content-*`, gradients).
 
 ///|
-fn parse_gradient_interp(mod_s : String) -> String? {
+fn parse_gradient_interp(mod_s : StringView) -> String? {
   match mod_s {
     "srgb" => Some("in srgb")
     "hsl" => Some("in hsl")
@@ -28,10 +28,9 @@ fn parse_gradient_v4(u : String, neg : Bool) -> Array[TwDecl]? {
       None => -1
     }
     if idx > b_close {
-      let left = u.clamped_view(end=idx).to_owned()
-      let right = u.clamped_view(start=idx + 1).to_owned()
+      let right = u.clamped_view(start=idx + 1)
       match parse_gradient_interp(right) {
-        Some(interp) => (left, Some(interp))
+        Some(interp) => (u.clamped_view(end=idx).to_owned(), Some(interp))
         None => return None
       }
     } else {
@@ -224,32 +223,34 @@ fn parse_drop_shadow_utility(
 }
 
 ///|
+let scroll_spacing_prefixes : FixedArray[(String, String)] = [
+  ("scroll-mx-", "scroll-margin-inline"),
+  ("scroll-my-", "scroll-margin-block"),
+  ("scroll-mt-", "scroll-margin-top"),
+  ("scroll-mr-", "scroll-margin-right"),
+  ("scroll-mb-", "scroll-margin-bottom"),
+  ("scroll-ml-", "scroll-margin-left"),
+  ("scroll-ms-", "scroll-margin-inline-start"),
+  ("scroll-me-", "scroll-margin-inline-end"),
+  ("scroll-m-", "scroll-margin"),
+  ("scroll-px-", "scroll-padding-inline"),
+  ("scroll-py-", "scroll-padding-block"),
+  ("scroll-pt-", "scroll-padding-top"),
+  ("scroll-pr-", "scroll-padding-right"),
+  ("scroll-pb-", "scroll-padding-bottom"),
+  ("scroll-pl-", "scroll-padding-left"),
+  ("scroll-ps-", "scroll-padding-inline-start"),
+  ("scroll-pe-", "scroll-padding-inline-end"),
+  ("scroll-p-", "scroll-padding"),
+]
+
+///|
 fn parse_scroll_spacing(
   design : DesignSystemSpec,
   u : String,
   neg : Bool,
 ) -> Array[TwDecl]? {
-  let prefixes : Array[(String, String)] = [
-    ("scroll-mx-", "scroll-margin-inline"),
-    ("scroll-my-", "scroll-margin-block"),
-    ("scroll-mt-", "scroll-margin-top"),
-    ("scroll-mr-", "scroll-margin-right"),
-    ("scroll-mb-", "scroll-margin-bottom"),
-    ("scroll-ml-", "scroll-margin-left"),
-    ("scroll-ms-", "scroll-margin-inline-start"),
-    ("scroll-me-", "scroll-margin-inline-end"),
-    ("scroll-m-", "scroll-margin"),
-    ("scroll-px-", "scroll-padding-inline"),
-    ("scroll-py-", "scroll-padding-block"),
-    ("scroll-pt-", "scroll-padding-top"),
-    ("scroll-pr-", "scroll-padding-right"),
-    ("scroll-pb-", "scroll-padding-bottom"),
-    ("scroll-pl-", "scroll-padding-left"),
-    ("scroll-ps-", "scroll-padding-inline-start"),
-    ("scroll-pe-", "scroll-padding-inline-end"),
-    ("scroll-p-", "scroll-padding"),
-  ]
-  for pair in prefixes {
+  for pair in scroll_spacing_prefixes {
     let (pre, prop) = pair
     if u.has_prefix(pre) {
       if neg && pre.has_prefix("scroll-p") {

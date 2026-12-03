@@ -283,13 +283,14 @@ fn build_selector(
 }
 
 ///|
-fn render_rule_css(
+fn write_rule_css(
+  out : StringBuilder,
   rule : CompiledRule,
   sel_base : String,
   design : DesignSystemSpec,
   dark_strategy~ : DarkStrategy = DarkStrategy::ClassLegacy,
   hover_media~ : Bool = false,
-) -> String? {
+) -> Bool {
   let imp = if rule.important { " !important" } else { "" }
   let props : Array[String] = []
   let mut has_child_comb = false
@@ -302,85 +303,177 @@ fn render_rule_css(
     }
   }
   if props.length() == 0 {
-    return None
+    return false
   }
-  let selector = build_selector(
-    sel_base,
-    rule.cond,
-    has_child_comb,
-    dark_strategy~,
-  )
-  let mut block = "\{selector} { " + props.join(" ") + " }"
-  if hover_media && (rule.cond.states & TW_STATE_HOVERED) != 0U {
-    block = "@media (hover: hover) { \{block} }"
+  let cond = rule.cond
+  let mut closers = 0
+  // Stream wrapper at-rules from outermost to innermost into `out`
+  if cond.print_media {
+    out.write_string("@media print { ")
+    closers = closers + 1
   }
-  for ar in rule.cond.at_rules {
-    block = "\{ar} { \{block} }"
+  if cond.forced_colors {
+    out.write_string("@media (forced-colors: active) { ")
+    closers = closers + 1
   }
-  if rule.cond.starting_style {
-    block = "@starting-style { \{block} }"
+  match cond.contrast_more {
+    Some(true) => {
+      out.write_string("@media (prefers-contrast: more) { ")
+      closers = closers + 1
+    }
+    Some(false) => {
+      out.write_string("@media (prefers-contrast: less) { ")
+      closers = closers + 1
+    }
+    None => ()
+  }
+  match cond.reduce_motion {
+    Some(true) => {
+      out.write_string("@media (prefers-reduced-motion: reduce) { ")
+      closers = closers + 1
+    }
+    Some(false) => {
+      out.write_string("@media (prefers-reduced-motion: no-preference) { ")
+      closers = closers + 1
+    }
+    None => ()
+  }
+  match cond.landscape {
+    Some(true) => {
+      out.write_string("@media (orientation: landscape) { ")
+      closers = closers + 1
+    }
+    Some(false) => {
+      out.write_string("@media (orientation: portrait) { ")
+      closers = closers + 1
+    }
+    None => ()
+  }
+  match cond.max_width {
+    Some(w) => {
+      out.write_string("@media (max-width: ")
+      out.write_string(w.to_string())
+      out.write_string("px) { ")
+      closers = closers + 1
+    }
+    None => ()
+  }
+  match cond.min_width {
+    Some(w) => {
+      out.write_string("@media (min-width: ")
+      out.write_string(w.to_string())
+      out.write_string("px) { ")
+      closers = closers + 1
+    }
+    None => ()
+  }
+  match cond.container_max_width {
+    Some(w) => {
+      out.write_string("@container (max-width: ")
+      out.write_string(w.to_string())
+      out.write_string("px) { ")
+      closers = closers + 1
+    }
+    None => ()
+  }
+  match cond.container_min_width {
+    Some(w) => {
+      out.write_string("@container (min-width: ")
+      out.write_string(w.to_string())
+      out.write_string("px) { ")
+      closers = closers + 1
+    }
+    None => ()
+  }
+  let mut ci = cond.container_queries.length() - 1
+  while ci >= 0 {
+    let cq = cond.container_queries[ci]
+    match cq.max_width {
+      Some(w) => {
+        out.write_string("@container ")
+        if cq.name.length() > 0 {
+          out.write_string(cq.name)
+          out.write_char(' ')
+        }
+        out.write_string("(max-width: ")
+        out.write_string(w.to_string())
+        out.write_string("px) { ")
+        closers = closers + 1
+      }
+      None => ()
+    }
+    match cq.min_width {
+      Some(w) => {
+        out.write_string("@container ")
+        if cq.name.length() > 0 {
+          out.write_string(cq.name)
+          out.write_char(' ')
+        }
+        out.write_string("(min-width: ")
+        out.write_string(w.to_string())
+        out.write_string("px) { ")
+        closers = closers + 1
+      }
+      None => ()
+    }
+    ci = ci - 1
   }
   match dark_strategy {
     Media =>
-      if rule.cond.dark is Some(true) {
-        block = "@media (prefers-color-scheme: dark) { \{block} }"
-      } else if rule.cond.dark is Some(false) {
-        block = "@media (prefers-color-scheme: light) { \{block} }"
+      if cond.dark is Some(true) {
+        out.write_string("@media (prefers-color-scheme: dark) { ")
+        closers = closers + 1
+      } else if cond.dark is Some(false) {
+        out.write_string("@media (prefers-color-scheme: light) { ")
+        closers = closers + 1
       }
     ClassLegacy | ClassWhere => ()
   }
-  for cq in rule.cond.container_queries {
-    let name_part = if cq.name.length() > 0 { cq.name + " " } else { "" }
-    match cq.min_width {
-      Some(w) =>
-        block = "@container \{name_part}(min-width: \{w}px) { \{block} }"
-      None => ()
+  if cond.starting_style {
+    out.write_string("@starting-style { ")
+    closers = closers + 1
+  }
+  let mut ai = cond.at_rules.length() - 1
+  while ai >= 0 {
+    out.write_string(cond.at_rules[ai])
+    out.write_string(" { ")
+    closers = closers + 1
+    ai = ai - 1
+  }
+  if hover_media && (cond.states & TW_STATE_HOVERED) != 0U {
+    out.write_string("@media (hover: hover) { ")
+    closers = closers + 1
+  }
+  let selector = build_selector(sel_base, cond, has_child_comb, dark_strategy~)
+  out.write_string(selector)
+  out.write_string(" { ")
+  for i = 0; i < props.length(); i = i + 1 {
+    if i > 0 {
+      out.write_char(' ')
     }
-    match cq.max_width {
-      Some(w) =>
-        block = "@container \{name_part}(max-width: \{w}px) { \{block} }"
-      None => ()
-    }
+    out.write_string(props[i])
   }
-  match rule.cond.container_min_width {
-    Some(w) => block = "@container (min-width: \{w}px) { \{block} }"
-    None => ()
+  out.write_string(" }")
+  for _c = 0; _c < closers; _c = _c + 1 {
+    out.write_string(" }")
   }
-  match rule.cond.container_max_width {
-    Some(w) => block = "@container (max-width: \{w}px) { \{block} }"
-    None => ()
+  true
+}
+
+///|
+fn render_rule_css(
+  rule : CompiledRule,
+  sel_base : String,
+  design : DesignSystemSpec,
+  dark_strategy~ : DarkStrategy = DarkStrategy::ClassLegacy,
+  hover_media~ : Bool = false,
+) -> String? {
+  let buf = StringBuilder()
+  if write_rule_css(buf, rule, sel_base, design, dark_strategy~, hover_media~) {
+    Some(buf.to_string())
+  } else {
+    None
   }
-  match rule.cond.min_width {
-    Some(w) => block = "@media (min-width: \{w}px) { \{block} }"
-    None => ()
-  }
-  match rule.cond.max_width {
-    Some(w) => block = "@media (max-width: \{w}px) { \{block} }"
-    None => ()
-  }
-  match rule.cond.landscape {
-    Some(true) => block = "@media (orientation: landscape) { \{block} }"
-    Some(false) => block = "@media (orientation: portrait) { \{block} }"
-    None => ()
-  }
-  match rule.cond.reduce_motion {
-    Some(true) => block = "@media (prefers-reduced-motion: reduce) { \{block} }"
-    Some(false) =>
-      block = "@media (prefers-reduced-motion: no-preference) { \{block} }"
-    None => ()
-  }
-  match rule.cond.contrast_more {
-    Some(true) => block = "@media (prefers-contrast: more) { \{block} }"
-    Some(false) => block = "@media (prefers-contrast: less) { \{block} }"
-    None => ()
-  }
-  if rule.cond.forced_colors {
-    block = "@media (forced-colors: active) { \{block} }"
-  }
-  if rule.cond.print_media {
-    block = "@media print { \{block} }"
-  }
-  Some(block)
 }
 
 ///|
@@ -407,16 +500,15 @@ pub fn CompiledClassList::to_css_for_selector(
   selector_class : StringView,
   design~ : DesignSystemSpec = default_design_system(),
 ) -> String {
-  let raw_sel = selector_class.to_owned()
-  let sel_base = if raw_sel.has_prefix(".") { raw_sel } else { "." + raw_sel }
+  let sel_base = if selector_class.has_prefix(".") {
+    selector_class.to_owned()
+  } else {
+    "." + selector_class.to_owned()
+  }
   let out = StringBuilder()
   for rule in self.rules {
-    match render_rule_css(rule, sel_base, design) {
-      Some(block) => {
-        out.write_string(block)
-        out.write_string("\n")
-      }
-      None => ()
+    if write_rule_css(out, rule, sel_base, design) {
+      out.write_char('\n')
     }
   }
   out.to_string()
@@ -478,13 +570,14 @@ pub fn TailwindSheet::clear(self : TailwindSheet) -> Unit {
 ///|
 fn append_used_keyframes(
   out : StringBuilder,
-  rules : Array[CompiledRule],
+  entries : Array[(CompiledRule, Int32)],
 ) -> Unit {
   let mut has_spin = false
   let mut has_ping = false
   let mut has_pulse = false
   let mut has_bounce = false
-  for r in rules {
+  for entry in entries {
+    let (r, _) = entry
     for d in r.decls {
       match d {
         SetAnimation(a) =>
@@ -539,15 +632,17 @@ pub fn TailwindSheet::to_css_with_options(
   self : TailwindSheet,
   options : TailwindSheetOptions,
 ) -> String {
-  let rules : Array[CompiledRule] = []
+  let entries : Array[(CompiledRule, Int32)] = []
   for tok in self.tokens {
     match self.seen.get(tok) {
-      Some(r) => rules.push(r)
+      Some(r) => entries.push((r, rule_property_layer(r)))
       None => ()
     }
   }
   // Tailwind v4 cascade sort: non-important before important, VariantRank, shorthand-before-longhand layer, then token lexicographic
-  rules.sort_by(fn(a, b) {
+  entries.sort_by(fn(ea, eb) {
+    let (a, la) = ea
+    let (b, lb) = eb
     if a.important != b.important {
       if a.important {
         1
@@ -559,7 +654,7 @@ pub fn TailwindSheet::to_css_with_options(
       if rc != 0 {
         rc
       } else {
-        let lc = rule_property_layer(a).compare(rule_property_layer(b))
+        let lc = la.compare(lb)
         if lc != 0 {
           lc
         } else {
@@ -587,21 +682,18 @@ pub fn TailwindSheet::to_css_with_options(
   if options.use_layers {
     out.write_string("@layer utilities {\n")
   }
-  for rule in rules {
+  for entry in entries {
+    let (rule, _) = entry
     let sel_base = "." + css_escape_class(rule.raw_token)
-    match
-      render_rule_css(
+    if write_rule_css(
+        out,
         rule,
         sel_base,
         design,
         dark_strategy=options.dark_strategy,
         hover_media=options.hover_media,
       ) {
-      Some(block) => {
-        out.write_string(block)
-        out.write_string("\n")
-      }
-      None => ()
+      out.write_char('\n')
     }
   }
   if options.use_layers {
@@ -610,6 +702,6 @@ pub fn TailwindSheet::to_css_with_options(
   if options.include_properties {
     out.write_string(TW_AT_PROPERTIES)
   }
-  append_used_keyframes(out, rules)
+  append_used_keyframes(out, entries)
   out.to_string()
 }

@@ -384,12 +384,19 @@ pub fn default_design_tokens() -> DesignTokens {
 }
 
 ///|
-let default_design_singleton : DesignSystemSpec = {
-  name: "default",
-  tokens: default_design_tokens(),
-  parts: default_design_parts(),
-  cached_key: None,
+fn make_default_design_singleton() -> DesignSystemSpec {
+  let spec : DesignSystemSpec = {
+    name: "default",
+    tokens: default_design_tokens(),
+    parts: default_design_parts(),
+    cached_key: None,
+  }
+  ignore(spec.cache_key())
+  spec
 }
+
+///|
+let default_design_singleton : DesignSystemSpec = make_default_design_singleton()
 
 ///|
 /// Return the default built-in `DesignSystemSpec` with light and dark semantic palettes.
@@ -474,24 +481,27 @@ pub fn DesignSystemSpec::part_class(
   extra~ : StringView = "",
 ) -> String {
   let base = self.parts.get(key.to_owned()).unwrap_or("")
-  let ext = extra.to_owned()
-  if ext.length() == 0 {
+  if extra.length() == 0 {
     base
   } else if base.length() == 0 {
-    ext
+    extra.to_owned()
   } else {
-    @merge.cn_merge(base + " " + ext)
+    @merge.cn_merge(base + " " + extra.to_owned())
+  }
+}
+
+///|
+fn strip_css_var_prefix_view(name : StringView) -> StringView {
+  match name.strip_prefix("--") {
+    Some(r) => r
+    None => name
   }
 }
 
 ///|
 /// Strip an optional leading `--` CSS custom-property prefix.
 pub fn strip_css_var_prefix(name : StringView) -> String {
-  let s = name.to_owned()
-  match s.strip_prefix("--") {
-    Some(r) => r.to_owned()
-    None => s
-  }
+  strip_css_var_prefix_view(name).to_owned()
 }
 
 ///|
@@ -501,15 +511,15 @@ pub fn DesignSystemSpec::resolve_color(
   name : StringView,
   dark~ : Bool = false,
 ) -> UInt32? {
-  let clean = strip_css_var_prefix(name)
-  let short = match clean.strip_prefix("color-") {
-    Some(s) => s.to_owned()
-    None => clean
-  }
+  let clean_v = strip_css_var_prefix_view(name)
   let map = if dark { self.tokens.dark } else { self.tokens.light }
-  match map.get(clean) {
+  match map.get(clean_v.to_owned()) {
     Some(v) => Some(v)
-    None => map.get(short)
+    None =>
+      match clean_v.strip_prefix("color-") {
+        Some(s) => map.get(s.to_owned())
+        None => None
+      }
   }
 }
 
@@ -519,30 +529,31 @@ pub fn DesignSystemSpec::resolve_number(
   self : DesignSystemSpec,
   name : StringView,
 ) -> Double? {
-  let clean = strip_css_var_prefix(name)
-  if clean == "spacing" {
+  let clean_v = strip_css_var_prefix_view(name)
+  if clean_v == "spacing" {
     return Some(self.tokens.spacing_unit)
   }
+  let clean = clean_v.to_owned()
   match self.tokens.numbers.get(clean) {
     Some(v) => Some(v)
     None =>
       match self.tokens.radii.get(clean) {
         Some(v) => Some(v)
         None =>
-          match clean.strip_prefix("radius-") {
+          match clean_v.strip_prefix("radius-") {
             Some(r) =>
               match self.tokens.radii.get(r.to_owned()) {
                 Some(v) => Some(v)
                 None => self.tokens.border_widths.get(clean)
               }
             None =>
-              if clean == "border-w" {
+              if clean_v == "border-w" {
                 match self.tokens.border_widths.get(clean) {
                   Some(v) => Some(v)
                   None => self.tokens.border_widths.get("default")
                 }
               } else {
-                match clean.strip_prefix("border-w-") {
+                match clean_v.strip_prefix("border-w-") {
                   Some(bw) =>
                     match self.tokens.border_widths.get(clean) {
                       Some(v) => Some(v)
@@ -562,14 +573,14 @@ pub fn DesignSystemSpec::resolve_font(
   self : DesignSystemSpec,
   name : StringView,
 ) -> String? {
-  let clean = strip_css_var_prefix(name)
-  let short = match clean.strip_prefix("font-") {
-    Some(s) => s.to_owned()
-    None => clean
-  }
-  match self.tokens.fonts.get(clean) {
+  let clean_v = strip_css_var_prefix_view(name)
+  match self.tokens.fonts.get(clean_v.to_owned()) {
     Some(v) => Some(v)
-    None => self.tokens.fonts.get(short)
+    None =>
+      match clean_v.strip_prefix("font-") {
+        Some(s) => self.tokens.fonts.get(s.to_owned())
+        None => None
+      }
   }
 }
 
@@ -579,22 +590,30 @@ pub fn DesignSystemSpec::resolve_shadow(
   self : DesignSystemSpec,
   name : StringView,
 ) -> Array[BoxShadowSpec]? {
-  let clean = strip_css_var_prefix(name)
-  let short = match clean.strip_prefix("shadow-") {
-    Some(s) => s.to_owned()
-    None => clean
-  }
-  match self.tokens.shadows.get(clean) {
+  let clean_v = strip_css_var_prefix_view(name)
+  match self.tokens.shadows.get(clean_v.to_owned()) {
     Some(v) => Some(v)
-    None => self.tokens.shadows.get(short)
+    None =>
+      match clean_v.strip_prefix("shadow-") {
+        Some(s) => self.tokens.shadows.get(s.to_owned())
+        None => None
+      }
   }
 }
 
 ///|
 /// Normalize CSS font-family stacks into canonical short names (`mono`, `serif`, `rounded`, `sans`) or preserve custom families.
 pub fn normalize_font_family_stack(raw : StringView) -> String {
-  let trimmed = raw.to_owned().trim().to_owned()
-  let low = trimmed.to_lower()
+  let trimmed = raw.trim()
+  match trimmed {
+    "mono" => return "mono"
+    "serif" => return "serif"
+    "rounded" => return "rounded"
+    "sans" | "system" => return "sans"
+    _ => ()
+  }
+  let owned = trimmed.to_owned()
+  let low = owned.to_lower()
   if low == "mono" ||
     low.contains("monospace") ||
     low.contains("menlo") ||
@@ -613,7 +632,7 @@ pub fn normalize_font_family_stack(raw : StringView) -> String {
     low.contains("-apple-system") {
     "sans"
   } else {
-    trimmed
+    owned
   }
 }
 
@@ -772,8 +791,8 @@ fn compute_design_cache_key(spec : DesignSystemSpec) -> String {
   let raw = buf.to_string()
   let h1 = fnv1a_feed_str(0xCBF29CE484222325UL, raw)
   let h2 = fnv1a_feed_str(
-    0x84222325CBF29CE4UL,
-    raw + "#" + raw.length().to_string(),
+    fnv1a_feed_str(fnv1a_feed_str(0x84222325CBF29CE4UL, raw), "#"),
+    raw.length().to_string(),
   )
   spec.name + "#" + u64_to_hex(h1) + u64_to_hex(h2)
 }
