@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2 (2026-12-03)
+
+### Bug Fixes (`TailwindMerge`)
+- **Stop single-axis `w`/`h` from superseding `size`**: Removed `"w" => ["size"]` and `"h" => ["size"]` from `supersede` (`size` supersedes `w` and `h`, not vice versa), so `cn_merge("size-4 w-8")` returns `"size-4 w-8"` and `cn_merge("size-4 h-8")` returns `"size-4 h-8"` without losing the orthogonal axis.
+
 ## 0.3.1 (2026-12-03)
 
 ### Bug Fixes (`TailwindMerge`)

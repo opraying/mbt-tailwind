@@ -213,8 +213,6 @@ fn supersede(family : String, has_text_lh : Bool) -> Array[String] {
   }
   match family {
     "size" => ["w", "h"]
-    "w" => ["size"]
-    "h" => ["size"]
     "p" => ["px", "py", "pt", "pr", "pb", "pl", "ps", "pe"]
     "px" => ["pr", "pl"]
     "py" => ["pt", "pb"]

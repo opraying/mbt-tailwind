@@ -93,7 +93,7 @@ test "shadow, ring, gap, size, text, font, bg, and bracketed variants" {
   )
   assert_eq(@TailwindMerge.cn_merge("gap-x-2 gap-y-4 gap-3"), "gap-3")
   assert_eq(@TailwindMerge.cn_merge("w-4 h-8 size-10"), "size-10")
-  assert_eq(@TailwindMerge.cn_merge("size-10 w-4"), "w-4")
+  assert_eq(@TailwindMerge.cn_merge("size-10 w-4"), "size-10 w-4")
   assert_eq(
     @TailwindMerge.cn_merge("text-sm text-center text-red-500 text-lg"),
     "text-center text-red-500 text-lg",
@@ -367,4 +367,11 @@ test "TailwindMerge 0.3.1 important shorthand/longhand and arbitrary value class
     @TailwindMerge.cn_merge("bg-linear-to-r bg-[url(a.png)]"),
     "bg-[url(a.png)]",
   )
+}
+
+///|
+test "TailwindMerge 0.3.2 size shorthand is not superseded by single-axis w or h" {
+  assert_eq(@TailwindMerge.cn_merge("size-4 w-8"), "size-4 w-8")
+  assert_eq(@TailwindMerge.cn_merge("size-4 h-8"), "size-4 h-8")
+  assert_eq(@TailwindMerge.cn_merge("w-8 h-6 size-4"), "size-4")
 }
