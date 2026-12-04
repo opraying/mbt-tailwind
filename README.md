@@ -28,7 +28,7 @@ fn main {
     states: @Tailwind.TW_STATE_HOVERED,
   }
   let style = compiled.resolve(hover_ctx)
-  println(style.border_radius.to_string())
+  println(style.background_color.to_u32().to_string())
 }
 ```
 
