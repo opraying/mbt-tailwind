@@ -587,6 +587,16 @@ pub fn TransitionSpec::total_seconds(Self) -> Double
 pub impl Show for TransitionSpec
 
 #derive(Eq, @debug.Debug)
+pub(all) enum UserSelect {
+  None_
+  Text
+  Auto
+  All
+}
+pub fn UserSelect::name(Self) -> String
+pub fn UserSelect::parse(StringView) -> Self?
+
+#derive(Eq, @debug.Debug)
 pub(all) enum WhiteSpace {
   Normal
   Nowrap

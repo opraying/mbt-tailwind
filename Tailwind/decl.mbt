@@ -199,6 +199,7 @@ pub(all) enum TwDecl {
   SetCursor(CursorStyleSpec)
   SetPointerEvents(PointerEvents)
   SetUserSelect(Bool?)
+  SetUserSelectMode(UserSelect)
   SetTransformOp(TransformOp)
   SetTransformOrigin(String)
   SetTransformNone
@@ -258,6 +259,7 @@ pub(all) struct ClassProps {
   mut divide_reverse_x : Bool
   mut divide_reverse_y : Bool
   mut user_select : Bool?
+  mut user_select_mode : UserSelect?
   mut blur_radius : Double?
 }
 
@@ -276,6 +278,7 @@ pub fn ClassProps::default() -> ClassProps {
     divide_reverse_x: false,
     divide_reverse_y: false,
     user_select: None,
+    user_select_mode: None,
     blur_radius: None,
   }
 }

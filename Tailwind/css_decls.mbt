@@ -635,6 +635,7 @@ fn css_decl_lines(
       }
       ["user-select: \{kw}\{imp};"]
     }
+    SetUserSelectMode(mode) => ["user-select: \{mode.name()}\{imp};"]
     SetTransformOp(op) =>
       match op {
         TranslateX(v) =>

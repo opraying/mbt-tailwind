@@ -587,6 +587,39 @@ pub fn PointerEvents::name(self : PointerEvents) -> String {
 }
 
 ///|
+/// CSS `user-select` mode (`none`, `text`, `auto`, `all`).
+#derive(Eq, Debug)
+pub(all) enum UserSelect {
+  None_
+  Text
+  Auto
+  All
+}
+
+///|
+/// Return the CSS keyword for this `UserSelect` value.
+pub fn UserSelect::name(self : UserSelect) -> String {
+  match self {
+    None_ => "none"
+    Text => "text"
+    Auto => "auto"
+    All => "all"
+  }
+}
+
+///|
+/// Parse a CSS `user-select` keyword (`none`, `text`, `auto`, `all`).
+pub fn UserSelect::parse(s : StringView) -> UserSelect? {
+  match s {
+    "none" => Some(None_)
+    "text" => Some(Text)
+    "auto" => Some(Auto)
+    "all" => Some(All)
+    _ => None
+  }
+}
+
+///|
 /// Pointer cursor style.
 #derive(Eq, Debug)
 pub(all) enum CursorStyleSpec {

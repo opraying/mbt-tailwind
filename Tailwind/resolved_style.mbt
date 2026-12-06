@@ -144,6 +144,7 @@ pub(all) struct ResolvedStyle {
   mut cursor : CursorStyleSpec?
   mut pointer_events : PointerEvents?
   mut user_select : Bool?
+  mut user_select_mode : UserSelect?
   mut appearance : String?
   mut resize : String?
   mut will_change : String?
@@ -287,6 +288,7 @@ pub fn ResolvedStyle::default() -> ResolvedStyle {
     cursor: None,
     pointer_events: None,
     user_select: None,
+    user_select_mode: None,
     appearance: None,
     resize: None,
     will_change: None,

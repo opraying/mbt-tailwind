@@ -37,6 +37,7 @@ pub using @tokens {
   type EllipsizeMode,
   type WhiteSpace,
   type PointerEvents,
+  type UserSelect,
   type CursorStyleSpec,
   type TextScaleEntry,
   type DesignTokens,

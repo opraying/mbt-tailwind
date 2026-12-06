@@ -476,3 +476,57 @@ test "0.3.1 default and custom design LRU cache paths, math/url brackets, and st
   let pt4_idx = css.find(".pt-4 {").unwrap()
   assert_true(p2_idx < pt4_idx)
 }
+
+///|
+test "4-state user-select utilities (select-none/text/auto/all) and variant gating" {
+  let compiler = @Tailwind.TailwindCompiler::new()
+  let base_ctx = @Tailwind.TwContext::default()
+
+  let unset = compiler.resolve("w-full overflow-y-auto", base_ctx)
+  assert_eq(unset.user_select_mode, None)
+  assert_eq(unset.custom_props.get("user-select"), None)
+
+  let s_none = compiler.resolve("select-none", base_ctx)
+  assert_eq(s_none.user_select_mode, Some(@Tailwind.UserSelect::None_))
+  assert_eq(s_none.user_select, Some(false))
+  assert_eq(s_none.custom_props.get("user-select"), Some("none"))
+
+  let s_text = compiler.resolve("select-text", base_ctx)
+  assert_eq(s_text.user_select_mode, Some(@Tailwind.UserSelect::Text))
+  assert_eq(s_text.user_select, Some(true))
+  assert_eq(s_text.custom_props.get("user-select"), Some("text"))
+
+  let s_auto = compiler.resolve("select-auto", base_ctx)
+  assert_eq(s_auto.user_select_mode, Some(@Tailwind.UserSelect::Auto))
+  assert_eq(s_auto.user_select, None)
+  assert_eq(s_auto.custom_props.get("user-select"), Some("auto"))
+
+  let s_all = compiler.resolve("select-all", base_ctx)
+  assert_eq(s_all.user_select_mode, Some(@Tailwind.UserSelect::All))
+  assert_eq(s_all.user_select, None)
+  assert_eq(s_all.custom_props.get("user-select"), Some("all"))
+
+  // Later token wins
+  let s_override = compiler.resolve(
+    "select-text select-none select-all", base_ctx,
+  )
+  assert_eq(s_override.user_select_mode, Some(@Tailwind.UserSelect::All))
+
+  // Variant gating (hover:select-all inactive at default states, active on hover)
+  let c_hover = @Tailwind.compile_tw_classes("hover:select-all")
+  assert_eq(c_hover.unknown.length(), 0)
+  assert_eq(c_hover.resolve(base_ctx).user_select_mode, None)
+  let hover_ctx : @Tailwind.TwContext = {
+    ..base_ctx,
+    states: @Tailwind.TW_STATE_HOVERED,
+  }
+  assert_eq(
+    c_hover.resolve(hover_ctx).user_select_mode,
+    Some(@Tailwind.UserSelect::All),
+  )
+
+  // CSS rule emission
+  let c_all = @Tailwind.compile_tw_classes("select-all")
+  assert_eq(c_all.unknown.length(), 0)
+  assert_true(c_all.to_css_rules().join("\n").contains("user-select: all;"))
+}

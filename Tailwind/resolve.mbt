@@ -275,8 +275,28 @@ fn apply_one_decl(
     SetCursor(c) => style.cursor = Some(c)
     SetPointerEvents(pe) => style.pointer_events = Some(pe)
     SetUserSelect(us) => {
+      let mode : UserSelect = match us {
+        Some(false) => None_
+        Some(true) => Text
+        None => Auto
+      }
       props.user_select = us
       style.user_select = us
+      props.user_select_mode = Some(mode)
+      style.user_select_mode = Some(mode)
+      style.custom_props["user-select"] = mode.name()
+    }
+    SetUserSelectMode(mode) => {
+      let legacy : Bool? = match mode {
+        None_ => Some(false)
+        Text => Some(true)
+        Auto | All => None
+      }
+      props.user_select = legacy
+      style.user_select = legacy
+      props.user_select_mode = Some(mode)
+      style.user_select_mode = Some(mode)
+      style.custom_props["user-select"] = mode.name()
     }
     SetTransformOp(_)
     | SetTransformNone
@@ -312,7 +332,25 @@ fn apply_one_decl(
     SetAppearance(v) => style.appearance = Some(v)
     SetResize(v) => style.resize = Some(v)
     SetWillChange(v) => style.will_change = Some(v)
-    SetCssProp(k, v) => style.custom_props[k] = v
+    SetCssProp(k, v) => {
+      style.custom_props[k] = v
+      if k == "user-select" {
+        match UserSelect::parse(v) {
+          Some(mode) => {
+            let legacy : Bool? = match mode {
+              None_ => Some(false)
+              Text => Some(true)
+              Auto | All => None
+            }
+            props.user_select = legacy
+            style.user_select = legacy
+            props.user_select_mode = Some(mode)
+            style.user_select_mode = Some(mode)
+          }
+          None => ()
+        }
+      }
+    }
     SetSpaceX(l) => props.space_x = Some(l)
     SetSpaceY(l) => props.space_y = Some(l)
     SetSpaceReverse(rx, ry) => {
