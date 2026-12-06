@@ -262,35 +262,35 @@ pub fn DesignSystemSpec::from_json_str(
 /// Serialize this `DesignSystemSpec` into a canonical JSON value.
 pub fn DesignSystemSpec::to_json(self : DesignSystemSpec) -> Json {
   let light_obj : Map[String, Json] = Map([])
-  for k in sorted_keys_u32(self.tokens.light) {
+  for k in sorted_map_keys(self.tokens.light) {
     light_obj[k] = Json::string(rgba_u32_to_hex(self.tokens.light[k]))
   }
   let dark_obj : Map[String, Json] = Map([])
-  for k in sorted_keys_u32(self.tokens.dark) {
+  for k in sorted_map_keys(self.tokens.dark) {
     dark_obj[k] = Json::string(rgba_u32_to_hex(self.tokens.dark[k]))
   }
   let radii_obj : Map[String, Json] = Map([])
-  for k in sorted_keys_f64(self.tokens.radii) {
+  for k in sorted_map_keys(self.tokens.radii) {
     radii_obj[k] = Json::number(self.tokens.radii[k])
   }
   let bw_obj : Map[String, Json] = Map([])
-  for k in sorted_keys_f64(self.tokens.border_widths) {
+  for k in sorted_map_keys(self.tokens.border_widths) {
     bw_obj[k] = Json::number(self.tokens.border_widths[k])
   }
   let num_obj : Map[String, Json] = Map([])
-  for k in sorted_keys_f64(self.tokens.numbers) {
+  for k in sorted_map_keys(self.tokens.numbers) {
     num_obj[k] = Json::number(self.tokens.numbers[k])
   }
   let fonts_obj : Map[String, Json] = Map([])
-  for k in sorted_keys_str(self.tokens.fonts) {
+  for k in sorted_map_keys(self.tokens.fonts) {
     fonts_obj[k] = Json::string(self.tokens.fonts[k])
   }
   let dur_obj : Map[String, Json] = Map([])
-  for k in sorted_keys_f64(self.tokens.durations) {
+  for k in sorted_map_keys(self.tokens.durations) {
     dur_obj[k] = Json::number(self.tokens.durations[k])
   }
   let text_obj : Map[String, Json] = Map([])
-  for k in sorted_keys_text(self.tokens.text_scale) {
+  for k in sorted_map_keys(self.tokens.text_scale) {
     let e = self.tokens.text_scale[k]
     text_obj[k] = Json::object({
       "fontSize": Json::number(e.font_size),
@@ -298,7 +298,7 @@ pub fn DesignSystemSpec::to_json(self : DesignSystemSpec) -> Json {
     })
   }
   let sh_obj : Map[String, Json] = Map([])
-  for k in sorted_keys_shadow(self.tokens.shadows) {
+  for k in sorted_map_keys(self.tokens.shadows) {
     let arr : Array[Json] = []
     for l in self.tokens.shadows[k] {
       arr.push(
@@ -315,7 +315,7 @@ pub fn DesignSystemSpec::to_json(self : DesignSystemSpec) -> Json {
     sh_obj[k] = Json::array(arr)
   }
   let parts_obj : Map[String, Json] = Map([])
-  for k in sorted_keys_str(self.parts) {
+  for k in sorted_map_keys(self.parts) {
     parts_obj[k] = Json::string(self.parts[k])
   }
   let tokens_obj : Map[String, Json] = {

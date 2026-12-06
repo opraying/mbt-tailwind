@@ -54,6 +54,250 @@ fn parse_duration_ms(vs : String) -> Double? {
 }
 
 ///|
+let border_prefix_table : ReadOnlyArray[(String, BorderSideMask)] = [
+  ("border-x-", Horizontal),
+  ("border-y-", Vertical),
+  ("border-t-", Top),
+  ("border-r-", Right),
+  ("border-b-", Bottom),
+  ("border-l-", Left),
+  ("border-s-", Start),
+  ("border-e-", End),
+  ("border-", All),
+]
+
+///|
+let rounded_prefix_table : ReadOnlyArray[(String, CornerMask)] = [
+  ("rounded-tl-", TopLeft),
+  ("rounded-tr-", TopRight),
+  ("rounded-br-", BottomRight),
+  ("rounded-bl-", BottomLeft),
+  ("rounded-ss-", StartStart),
+  ("rounded-se-", StartEnd),
+  ("rounded-es-", EndStart),
+  ("rounded-ee-", EndEnd),
+  ("rounded-t-", Top),
+  ("rounded-r-", Right),
+  ("rounded-b-", Bottom),
+  ("rounded-l-", Left),
+  ("rounded-s-", Start),
+  ("rounded-e-", End),
+  ("rounded-", All),
+]
+
+///|
+fn parse_gradient_stop(
+  design : DesignSystemSpec,
+  vs : String,
+  slot : Int32,
+) -> Array[TwDecl]? {
+  match parse_stop_pct(vs) {
+    Some(p) =>
+      return Some([
+        if slot == 0 {
+          SetGradientFromPos(p)
+        } else if slot == 1 {
+          SetGradientViaPos(p)
+        } else {
+          SetGradientToPos(p)
+        },
+      ])
+    None => ()
+  }
+  let col : UInt32 = match parse_color_token(design, vs) {
+    Some(Static(c)) => c
+    Some(Theme(name, a)) =>
+      @tokens.rgba_u32_with_alpha(
+        design.resolve_color(name).unwrap_or(0x000000FFU),
+        a,
+      )
+    _ => return None
+  }
+  Some([
+    if slot == 0 {
+      SetGradientFrom(col, None)
+    } else if slot == 1 {
+      SetGradientVia(col, None)
+    } else {
+      SetGradientTo(col, None)
+    },
+  ])
+}
+
+///|
+fn adjust_shadow_layers(
+  layers : Array[BoxShadowSpec],
+  alpha_opt : Double?,
+) -> Array[BoxShadowSpec] {
+  match alpha_opt {
+    Some(a) =>
+      layers.map(fn(l) {
+        { ..l, color: @tokens.rgba_u32_with_alpha(l.color, a), }
+      })
+    None => layers.copy()
+  }
+}
+
+///|
+#inline(never)
+fn resolve_theme_color_u32(
+  design : DesignSystemSpec,
+  name : String,
+  alpha : Double,
+  fallback : UInt32,
+) -> UInt32 {
+  @tokens.rgba_u32_with_alpha(
+    design.resolve_color(name).unwrap_or(fallback),
+    alpha,
+  )
+}
+
+///|
+#inline(never)
+fn parse_blur_px(vs : String) -> Double? {
+  match @tokens.blur_px(vs) {
+    Some(r) => Some(r)
+    None =>
+      match unwrap_bracket(vs) {
+        Some(raw) => parse_css_length_px(raw)
+        None => None
+      }
+  }
+}
+
+///|
+#inline(never)
+fn parse_ring_utility(
+  design : DesignSystemSpec,
+  vs : String,
+  is_inset : Bool,
+) -> Array[TwDecl]? {
+  match parse_bare_nonneg_int(vs) {
+    Some(n) =>
+      return Some([
+        if is_inset {
+          SetInsetRingWidth(n.to_double())
+        } else {
+          SetRingWidth(n.to_double())
+        },
+      ])
+    None => ()
+  }
+  match unwrap_bracket(vs) {
+    Some(raw) if !starts_with(raw, "#") && !starts_with(raw, "rgb") =>
+      match parse_css_length_px(strip_hint(raw, "length")) {
+        Some(w) =>
+          return Some([
+            if is_inset {
+              SetInsetRingWidth(w)
+            } else {
+              SetRingWidth(w)
+            },
+          ])
+        None => ()
+      }
+    _ => ()
+  }
+  match parse_color_token(design, vs) {
+    Some(Static(c)) =>
+      Some([if is_inset { SetInsetRingColor(c) } else { SetRingColor(c) }])
+    Some(Current(a)) =>
+      Some([if is_inset { SetInsetRingCurrent(a) } else { SetRingCurrent(a) }])
+    Some(Theme(name, a)) =>
+      Some([
+        if is_inset {
+          SetInsetRingTheme(name, a)
+        } else {
+          SetRingTheme(name, a)
+        },
+      ])
+    Some(CssVar(var_name, a)) =>
+      Some([
+        SetCssProp(
+          if is_inset {
+            "--tw-inset-ring-color"
+          } else {
+            "--tw-ring-color"
+          },
+          css_var_color_expr(var_name, a),
+        ),
+      ])
+    None => None
+  }
+}
+
+///|
+priv enum PctFilterKind {
+  Brightness
+  Contrast
+  Grayscale
+  Invert
+  Saturate
+  Sepia
+}
+
+///|
+/// Pure-static table: `(prefix, kind, clamp_01)`.
+let pct_filter_table : ReadOnlyArray[(String, PctFilterKind, Bool)] = [
+  ("brightness-", Brightness, false),
+  ("contrast-", Contrast, false),
+  ("grayscale-", Grayscale, true),
+  ("invert-", Invert, true),
+  ("saturate-", Saturate, false),
+  ("sepia-", Sepia, true),
+]
+
+///|
+/// Sorted keyword table shared by `origin-*` and `perspective-origin-*`.
+let origin_keyword_table : ReadOnlyArray[(String, String)] = [
+  ("bottom", "bottom"),
+  ("bottom-left", "bottom left"),
+  ("bottom-right", "bottom right"),
+  ("center", "center"),
+  ("left", "left"),
+  ("right", "right"),
+  ("top", "top"),
+  ("top-left", "top left"),
+  ("top-right", "top right"),
+]
+
+///|
+priv enum ObjectKeyword {
+  Fit(String)
+  Pos(String)
+}
+
+///|
+let object_keyword_table : ReadOnlyArray[(String, ObjectKeyword)] = [
+  ("bottom", Pos("bottom")),
+  ("bottom-left", Pos("left bottom")),
+  ("bottom-right", Pos("right bottom")),
+  ("center", Pos("center")),
+  ("contain", Fit("contain")),
+  ("cover", Fit("cover")),
+  ("fill", Fit("fill")),
+  ("left", Pos("left")),
+  ("left-bottom", Pos("left bottom")),
+  ("left-top", Pos("left top")),
+  ("none", Fit("none")),
+  ("right", Pos("right")),
+  ("right-bottom", Pos("right bottom")),
+  ("right-top", Pos("right top")),
+  ("scale-down", Fit("scale-down")),
+  ("top", Pos("top")),
+  ("top-left", Pos("left top")),
+  ("top-right", Pos("right top")),
+]
+
+///|
+let will_change_table : ReadOnlyArray[(String, String)] = [
+  ("auto", "auto"),
+  ("contents", "contents"),
+  ("scroll", "scroll-position"),
+  ("transform", "transform"),
+]
+
+///|
 fn parse_visual_effects_utility(
   design : DesignSystemSpec,
   u : String,
@@ -61,19 +305,45 @@ fn parse_visual_effects_utility(
   if u.length() < 2 {
     return None
   }
-  match u.unsafe_get(0) {
-    // 'b' -> bg-*, border-*, backdrop-blur-*, blur-*, brightness-*
+  let c0 = u.unsafe_get(0)
+  for entry in pct_filter_table {
+    let (pre, kind, clamp01) = entry
+    if pre.unsafe_get(0) == c0 && u.has_prefix(pre) {
+      let vs = u.clamped_view(start=pre.length()).to_owned()
+      return match parse_bare_nonneg_num(vs) {
+        Some(n) => {
+          let ratio = n / 100.0
+          let v = if clamp01 { ratio.clamp(min=0.0, max=1.0) } else { ratio }
+          Some([
+            match kind {
+              Brightness => SetFilterBrightness(v)
+              Contrast => SetFilterContrast(v)
+              Grayscale => SetFilterGrayscale(v)
+              Invert => SetFilterInvert(v)
+              Saturate => SetFilterSaturate(v)
+              Sepia => SetFilterSepia(v)
+            },
+          ])
+        }
+        None => None
+      }
+    }
+  }
+  match c0 {
+    // 'b' -> bg-*, border-*, backdrop-blur-*, blur-*
     98 =>
-      if u.has_prefix("bg-linear-") {
-        parse_angle_deg(slice_after(u, "bg-linear-"), false).map(fn(d) {
-          [SetGradientKind(Some(GradientKindSpec::Linear(d)))]
-        })
-      } else if u.has_prefix("bg-conic-") {
-        parse_angle_deg(slice_after(u, "bg-conic-"), false).map(fn(_) {
-          [SetGradientKind(Some(GradientKindSpec::Conic))]
-        })
-      } else if u.has_prefix("bg-") {
-        match parse_color_token(design, slice_after(u, "bg-")) {
+      if strip_prefix_str(u, "bg-linear-") is Some(vs) {
+        match parse_angle_deg(vs, false) {
+          Some(d) => Some([SetGradientKind(Some(GradientKindSpec::Linear(d)))])
+          None => None
+        }
+      } else if strip_prefix_str(u, "bg-conic-") is Some(vs) {
+        match parse_angle_deg(vs, false) {
+          Some(_) => Some([SetGradientKind(Some(GradientKindSpec::Conic))])
+          None => None
+        }
+      } else if strip_prefix_str(u, "bg-") is Some(vs) {
+        match parse_color_token(design, vs) {
           Some(Static(c)) => Some([SetBgColor(c)])
           Some(Current(a)) => Some([SetBgCurrent(a)])
           Some(Theme(name, a)) => Some([SetBgTheme(name, a)])
@@ -83,200 +353,64 @@ fn parse_visual_effects_utility(
             ])
           None => None
         }
-      } else if u.has_prefix("border-x-") {
-        parse_border_utility(design, Horizontal, slice_after(u, "border-x-"))
-      } else if u.has_prefix("border-y-") {
-        parse_border_utility(design, Vertical, slice_after(u, "border-y-"))
-      } else if u.has_prefix("border-t-") {
-        parse_border_utility(design, Top, slice_after(u, "border-t-"))
-      } else if u.has_prefix("border-r-") {
-        parse_border_utility(design, Right, slice_after(u, "border-r-"))
-      } else if u.has_prefix("border-b-") {
-        parse_border_utility(design, Bottom, slice_after(u, "border-b-"))
-      } else if u.has_prefix("border-l-") {
-        parse_border_utility(design, Left, slice_after(u, "border-l-"))
-      } else if u.has_prefix("border-s-") {
-        parse_border_utility(design, Start, slice_after(u, "border-s-"))
-      } else if u.has_prefix("border-e-") {
-        parse_border_utility(design, End, slice_after(u, "border-e-"))
-      } else if u.has_prefix("border-") {
-        parse_border_utility(design, All, slice_after(u, "border-"))
-      } else if u.has_prefix("backdrop-blur-") {
-        let vs = slice_after(u, "backdrop-blur-")
-        match @tokens.blur_px(vs) {
+      } else if starts_with(u, "border-") {
+        match match_prefix_table(border_prefix_table, u) {
+          Some((side, vs)) => parse_border_utility(design, side, vs)
+          None => None
+        }
+      } else if strip_prefix_str(u, "backdrop-blur-") is Some(vs) {
+        match parse_blur_px(vs) {
           Some(r) => Some([SetBackdropBlur(r)])
-          None =>
-            match unwrap_bracket(vs) {
-              Some(raw) =>
-                parse_css_length_px(raw).map(fn(r) { [SetBackdropBlur(r)] })
-              None => None
-            }
+          None => None
         }
-      } else if u.has_prefix("blur-") {
-        let vs = slice_after(u, "blur-")
-        match @tokens.blur_px(vs) {
+      } else if strip_prefix_str(u, "blur-") is Some(vs) {
+        match parse_blur_px(vs) {
           Some(r) => Some([SetBlur(r)])
-          None =>
-            match unwrap_bracket(vs) {
-              Some(raw) => parse_css_length_px(raw).map(fn(r) { [SetBlur(r)] })
-              None => None
-            }
+          None => None
         }
-      } else if u.has_prefix("brightness-") {
-        parse_bare_nonneg_num(slice_after(u, "brightness-")).map(fn(n) {
-          [SetFilterBrightness(n / 100.0)]
-        })
       } else {
         None
       }
     // 'f' -> from-*, fill-*
     102 =>
-      if u.has_prefix("from-") {
-        let vs = slice_after(u, "from-")
-        match parse_stop_pct(vs) {
-          Some(p) => return Some([SetGradientFromPos(p)])
-          None => ()
-        }
-        match parse_color_token(design, vs) {
-          Some(Static(c)) => Some([SetGradientFrom(c, None)])
-          Some(Theme(name, a)) =>
-            Some([
-              SetGradientFrom(
-                @tokens.rgba_u32_with_alpha(
-                  design.resolve_color(name).unwrap_or(0x000000FFU),
-                  a,
-                ),
-                None,
-              ),
-            ])
-          _ => None
-        }
-      } else if u.has_prefix("fill-") {
-        let vs = slice_after(u, "fill-")
+      if strip_prefix_str(u, "from-") is Some(vs) {
+        parse_gradient_stop(design, vs, 0)
+      } else if strip_prefix_str(u, "fill-") is Some(vs) {
         if vs == "none" {
           Some([SetFill("none")])
         } else {
-          color_token_to_css(design, vs).map(fn(c) { [SetFill(c)] })
+          match color_token_to_css(design, vs) {
+            Some(c) => Some([SetFill(c)])
+            None => None
+          }
         }
       } else {
         None
       }
     // 'v' -> via-*
     118 =>
-      if u.has_prefix("via-") {
-        let vs = slice_after(u, "via-")
-        match parse_stop_pct(vs) {
-          Some(p) => return Some([SetGradientViaPos(p)])
-          None => ()
-        }
-        match parse_color_token(design, vs) {
-          Some(Static(c)) => Some([SetGradientVia(c, None)])
-          Some(Theme(name, a)) =>
-            Some([
-              SetGradientVia(
-                @tokens.rgba_u32_with_alpha(
-                  design.resolve_color(name).unwrap_or(0x000000FFU),
-                  a,
-                ),
-                None,
-              ),
-            ])
-          _ => None
-        }
-      } else {
-        None
+      match strip_prefix_str(u, "via-") {
+        Some(vs) => parse_gradient_stop(design, vs, 1)
+        None => None
       }
     // 't' -> to-*
     116 =>
-      if u.has_prefix("to-") {
-        let vs = slice_after(u, "to-")
-        match parse_stop_pct(vs) {
-          Some(p) => return Some([SetGradientToPos(p)])
-          None => ()
-        }
-        match parse_color_token(design, vs) {
-          Some(Static(c)) => Some([SetGradientTo(c, None)])
-          Some(Theme(name, a)) =>
-            Some([
-              SetGradientTo(
-                @tokens.rgba_u32_with_alpha(
-                  design.resolve_color(name).unwrap_or(0x000000FFU),
-                  a,
-                ),
-                None,
-              ),
-            ])
-          _ => None
-        }
-      } else {
-        None
+      match strip_prefix_str(u, "to-") {
+        Some(vs) => parse_gradient_stop(design, vs, 2)
+        None => None
       }
     // 'r' -> rounded-*, ring-*
     114 =>
-      if u.has_prefix("rounded-") {
-        if u.has_prefix("rounded-tl-") {
-          parse_radius_px(design, slice_after(u, "rounded-tl-")).map(fn(r) {
-            [SetCornerRadius(TopLeft, r)]
-          })
-        } else if u.has_prefix("rounded-tr-") {
-          parse_radius_px(design, slice_after(u, "rounded-tr-")).map(fn(r) {
-            [SetCornerRadius(TopRight, r)]
-          })
-        } else if u.has_prefix("rounded-br-") {
-          parse_radius_px(design, slice_after(u, "rounded-br-")).map(fn(r) {
-            [SetCornerRadius(BottomRight, r)]
-          })
-        } else if u.has_prefix("rounded-bl-") {
-          parse_radius_px(design, slice_after(u, "rounded-bl-")).map(fn(r) {
-            [SetCornerRadius(BottomLeft, r)]
-          })
-        } else if u.has_prefix("rounded-ss-") {
-          parse_radius_px(design, slice_after(u, "rounded-ss-")).map(fn(r) {
-            [SetCornerRadius(StartStart, r)]
-          })
-        } else if u.has_prefix("rounded-se-") {
-          parse_radius_px(design, slice_after(u, "rounded-se-")).map(fn(r) {
-            [SetCornerRadius(StartEnd, r)]
-          })
-        } else if u.has_prefix("rounded-es-") {
-          parse_radius_px(design, slice_after(u, "rounded-es-")).map(fn(r) {
-            [SetCornerRadius(EndStart, r)]
-          })
-        } else if u.has_prefix("rounded-ee-") {
-          parse_radius_px(design, slice_after(u, "rounded-ee-")).map(fn(r) {
-            [SetCornerRadius(EndEnd, r)]
-          })
-        } else if u.has_prefix("rounded-t-") {
-          parse_radius_px(design, slice_after(u, "rounded-t-")).map(fn(r) {
-            [SetCornerRadius(Top, r)]
-          })
-        } else if u.has_prefix("rounded-r-") {
-          parse_radius_px(design, slice_after(u, "rounded-r-")).map(fn(r) {
-            [SetCornerRadius(Right, r)]
-          })
-        } else if u.has_prefix("rounded-b-") {
-          parse_radius_px(design, slice_after(u, "rounded-b-")).map(fn(r) {
-            [SetCornerRadius(Bottom, r)]
-          })
-        } else if u.has_prefix("rounded-l-") {
-          parse_radius_px(design, slice_after(u, "rounded-l-")).map(fn(r) {
-            [SetCornerRadius(Left, r)]
-          })
-        } else if u.has_prefix("rounded-s-") {
-          parse_radius_px(design, slice_after(u, "rounded-s-")).map(fn(r) {
-            [SetCornerRadius(Start, r)]
-          })
-        } else if u.has_prefix("rounded-e-") {
-          parse_radius_px(design, slice_after(u, "rounded-e-")).map(fn(r) {
-            [SetCornerRadius(End, r)]
-          })
-        } else {
-          parse_radius_px(design, slice_after(u, "rounded-")).map(fn(r) {
-            [SetCornerRadius(All, r)]
-          })
+      if starts_with(u, "rounded-") {
+        match match_prefix_table(rounded_prefix_table, u) {
+          Some((mask, vs)) =>
+            match parse_radius_px(design, vs) {
+              Some(r) => Some([SetCornerRadius(mask, r)])
+              None => None
+            }
+          None => None
         }
-      } else if u.has_prefix("ring-offset-") {
-        let vs = slice_after(u, "ring-offset-")
+      } else if strip_prefix_str(u, "ring-offset-") is Some(vs) {
         match parse_bare_nonneg_int(vs) {
           Some(n) => return Some([SetRingOffset(n.to_double())])
           None => ()
@@ -286,87 +420,30 @@ fn parse_visual_effects_utility(
           Some(Theme(name, a)) =>
             Some([
               SetRingOffsetColor(
-                @tokens.rgba_u32_with_alpha(
-                  design.resolve_color(name).unwrap_or(0xFFFFFFFFU),
-                  a,
-                ),
+                resolve_theme_color_u32(design, name, a, 0xFFFFFFFFU),
               ),
             ])
           _ => None
         }
-      } else if u.has_prefix("ring-") {
-        let vs = slice_after(u, "ring-")
-        match parse_bare_nonneg_int(vs) {
-          Some(n) => return Some([SetRingWidth(n.to_double())])
-          None => ()
-        }
-        match unwrap_bracket(vs) {
-          Some(raw) if !raw.has_prefix("#") && !raw.has_prefix("rgb") =>
-            match parse_css_length_px(strip_hint(raw, "length")) {
-              Some(w) => return Some([SetRingWidth(w)])
-              None => ()
-            }
-          _ => ()
-        }
-        match parse_color_token(design, vs) {
-          Some(Static(c)) => Some([SetRingColor(c)])
-          Some(Current(a)) => Some([SetRingCurrent(a)])
-          Some(Theme(name, a)) => Some([SetRingTheme(name, a)])
-          Some(CssVar(var_name, a)) =>
-            Some([
-              SetCssProp("--tw-ring-color", css_var_color_expr(var_name, a)),
-            ])
-          None => None
-        }
+      } else if strip_prefix_str(u, "ring-") is Some(vs) {
+        parse_ring_utility(design, vs, false)
       } else {
         None
       }
-    // 'i' -> inset-ring-*, inset-shadow-*, invert-*
+    // 'i' -> inset-ring-*, inset-shadow-*
     105 =>
-      if u.has_prefix("inset-ring-") {
-        let vs = slice_after(u, "inset-ring-")
-        match parse_bare_nonneg_int(vs) {
-          Some(n) => return Some([SetInsetRingWidth(n.to_double())])
-          None => ()
-        }
-        match unwrap_bracket(vs) {
-          Some(raw) if !raw.has_prefix("#") && !raw.has_prefix("rgb") =>
-            match parse_css_length_px(strip_hint(raw, "length")) {
-              Some(w) => return Some([SetInsetRingWidth(w)])
-              None => ()
-            }
-          _ => ()
-        }
-        match parse_color_token(design, vs) {
-          Some(Static(c)) => Some([SetInsetRingColor(c)])
-          Some(Current(a)) => Some([SetInsetRingCurrent(a)])
-          Some(Theme(name, a)) => Some([SetInsetRingTheme(name, a)])
-          Some(CssVar(var_name, a)) =>
-            Some([
-              SetCssProp(
-                "--tw-inset-ring-color",
-                css_var_color_expr(var_name, a),
-              ),
-            ])
-          None => None
-        }
-      } else if u.has_prefix("inset-shadow-") {
-        let vs = slice_after(u, "inset-shadow-")
+      if strip_prefix_str(u, "inset-ring-") is Some(vs) {
+        parse_ring_utility(design, vs, true)
+      } else if strip_prefix_str(u, "inset-shadow-") is Some(vs) {
         let (base, alpha_opt) = match vs.split_once("/") {
           Some((b, m)) => (b.to_owned(), parse_alpha_modifier(m.to_owned()))
           None => (vs, None)
         }
         match @tokens.inset_shadow_spec(base) {
-          Some(layers) => {
-            let adjusted = match alpha_opt {
-              Some(a) =>
-                layers.map(fn(l) {
-                  { ..l, color: @tokens.rgba_u32_with_alpha(l.color, a), }
-                })
-              None => layers.copy()
-            }
-            return Some([SetInsetShadow(adjusted)])
-          }
+          Some(layers) =>
+            return Some([
+              SetInsetShadow(adjust_shadow_layers(layers, alpha_opt)),
+            ])
           None => ()
         }
         match parse_color_token(design, vs) {
@@ -374,29 +451,22 @@ fn parse_visual_effects_utility(
           Some(Theme(name, a)) =>
             Some([
               SetInsetShadowColor(
-                @tokens.rgba_u32_with_alpha(
-                  design.resolve_color(name).unwrap_or(0x0000000DU),
-                  a,
-                ),
+                resolve_theme_color_u32(design, name, a, 0x0000000DU),
               ),
             ])
           _ => None
         }
-      } else if u.has_prefix("invert-") {
-        parse_bare_nonneg_num(slice_after(u, "invert-")).map(fn(n) {
-          [SetFilterInvert((n / 100.0).clamp(min=0.0, max=1.0))]
-        })
       } else {
         None
       }
     // 'o' -> outline-*, opacity-*, origin-*, object-*
     111 =>
-      if u.has_prefix("outline-offset-") {
-        parse_bare_nonneg_num(slice_after(u, "outline-offset-")).map(fn(n) {
-          [SetOutlineOffset(n)]
-        })
-      } else if u.has_prefix("outline-") {
-        let vs = slice_after(u, "outline-")
+      if strip_prefix_str(u, "outline-offset-") is Some(vs) {
+        match parse_bare_nonneg_num(vs) {
+          Some(n) => Some([SetOutlineOffset(n)])
+          None => None
+        }
+      } else if strip_prefix_str(u, "outline-") is Some(vs) {
         match parse_bare_nonneg_int(vs) {
           Some(n) =>
             return Some([
@@ -411,68 +481,51 @@ fn parse_visual_effects_utility(
           Some(Theme(name, a)) =>
             Some([
               SetOutlineColor(
-                @tokens.rgba_u32_with_alpha(
-                  design.resolve_color(name).unwrap_or(0x000000FFU),
-                  a,
-                ),
+                resolve_theme_color_u32(design, name, a, 0x000000FFU),
               ),
             ])
           Some(CssVar(var_name, a)) =>
             Some([SetCssProp("outline-color", css_var_color_expr(var_name, a))])
           None => None
         }
-      } else if u.has_prefix("opacity-") {
-        let vs = slice_after(u, "opacity-")
+      } else if strip_prefix_str(u, "opacity-") is Some(vs) {
         match parse_bare_nonneg_num(vs) {
           Some(n) => Some([SetOpacity((n / 100.0).clamp(min=0.0, max=1.0))])
           None =>
             match unwrap_bracket(vs) {
               Some(raw) =>
-                parse_double_opt(raw.trim().to_owned()).map(fn(o) {
-                  [SetOpacity(o.clamp(min=0.0, max=1.0))]
-                })
+                match parse_double_opt(raw.trim().to_owned()) {
+                  Some(o) => Some([SetOpacity(o.clamp(min=0.0, max=1.0))])
+                  None => None
+                }
               None => None
             }
         }
-      } else if u.has_prefix("origin-") {
-        match slice_after(u, "origin-") {
-          "center" => Some([SetTransformOrigin("center")])
-          "top" => Some([SetTransformOrigin("top")])
-          "top-right" => Some([SetTransformOrigin("top right")])
-          "right" => Some([SetTransformOrigin("right")])
-          "bottom-right" => Some([SetTransformOrigin("bottom right")])
-          "bottom" => Some([SetTransformOrigin("bottom")])
-          "bottom-left" => Some([SetTransformOrigin("bottom left")])
-          "left" => Some([SetTransformOrigin("left")])
-          "top-left" => Some([SetTransformOrigin("top left")])
-          other =>
-            match unwrap_bracket(other) {
+      } else if strip_prefix_str(u, "origin-") is Some(vs) {
+        match bsearch_sv_kv(origin_keyword_table, vs) {
+          Some(v) => Some([SetTransformOrigin(v)])
+          None =>
+            match unwrap_bracket(vs) {
               Some(raw) => Some([SetTransformOrigin(raw)])
               None => None
             }
         }
-      } else if u.has_prefix("object-") {
-        match slice_after(u, "object-") {
-          "contain" | "cover" | "fill" | "none" | "scale-down" as v =>
-            Some([SetObjectFit(v)])
-          "center" | "top" | "bottom" | "left" | "right" as v =>
-            Some([SetObjectPosition(v)])
-          "left-top" | "top-left" => Some([SetObjectPosition("left top")])
-          "right-top" | "top-right" => Some([SetObjectPosition("right top")])
-          "left-bottom" | "bottom-left" =>
-            Some([SetObjectPosition("left bottom")])
-          "right-bottom" | "bottom-right" =>
-            Some([SetObjectPosition("right bottom")])
-          other =>
-            unwrap_bracket(other).map(fn(raw) { [SetObjectPosition(raw)] })
+      } else if strip_prefix_str(u, "object-") is Some(vs) {
+        match bsearch_sv_kv(object_keyword_table, vs) {
+          Some(Fit(v)) => Some([SetObjectFit(v)])
+          Some(Pos(v)) => Some([SetObjectPosition(v)])
+          None =>
+            match unwrap_bracket(vs) {
+              Some(raw) => Some([SetObjectPosition(raw)])
+              None => None
+            }
         }
       } else {
         None
       }
-    // 's' -> shadow-*, saturate-*, sepia-*, stroke-*
+    // 's' -> shadow-*, stroke-*
     115 =>
-      if u.has_prefix("shadow-") {
-        let vs = slice_after(u, "shadow-")
+      if strip_prefix_str(u, "shadow-") is Some(vs) {
         let (base, alpha_opt) = match vs.split_once("/") {
           Some((b, m)) => (b.to_owned(), parse_alpha_modifier(m.to_owned()))
           None => (vs, None)
@@ -481,32 +534,18 @@ fn parse_visual_effects_utility(
           Some((hint, var_name)) =>
             if hint is None || hint is Some("shadow") {
               match design.resolve_shadow(var_name) {
-                Some(layers) => {
-                  let adjusted = match alpha_opt {
-                    Some(a) =>
-                      layers.map(fn(l) {
-                        { ..l, color: @tokens.rgba_u32_with_alpha(l.color, a), }
-                      })
-                    None => layers.copy()
-                  }
-                  return Some([SetShadow(adjusted)])
-                }
+                Some(layers) =>
+                  return Some([
+                    SetShadow(adjust_shadow_layers(layers, alpha_opt)),
+                  ])
                 None => ()
               }
             }
           None => ()
         }
         match design.resolve_shadow(base) {
-          Some(layers) => {
-            let adjusted = match alpha_opt {
-              Some(a) =>
-                layers.map(fn(l) {
-                  { ..l, color: @tokens.rgba_u32_with_alpha(l.color, a), }
-                })
-              None => layers.copy()
-            }
-            return Some([SetShadow(adjusted)])
-          }
+          Some(layers) =>
+            return Some([SetShadow(adjust_shadow_layers(layers, alpha_opt))])
           None => ()
         }
         match unwrap_bracket(base) {
@@ -522,24 +561,12 @@ fn parse_visual_effects_utility(
           Some(Theme(name, a)) =>
             Some([
               SetShadowColor(
-                @tokens.rgba_u32_with_alpha(
-                  design.resolve_color(name).unwrap_or(0x00000040U),
-                  a,
-                ),
+                resolve_theme_color_u32(design, name, a, 0x00000040U),
               ),
             ])
           _ => None
         }
-      } else if u.has_prefix("saturate-") {
-        parse_bare_nonneg_num(slice_after(u, "saturate-")).map(fn(n) {
-          [SetFilterSaturate(n / 100.0)]
-        })
-      } else if u.has_prefix("sepia-") {
-        parse_bare_nonneg_num(slice_after(u, "sepia-")).map(fn(n) {
-          [SetFilterSepia((n / 100.0).clamp(min=0.0, max=1.0))]
-        })
-      } else if u.has_prefix("stroke-") {
-        let vs = slice_after(u, "stroke-")
+      } else if strip_prefix_str(u, "stroke-") is Some(vs) {
         if vs == "none" {
           return Some([SetStroke("none")])
         }
@@ -548,143 +575,106 @@ fn parse_visual_effects_utility(
           None => ()
         }
         match unwrap_bracket(vs) {
-          Some(raw) if raw.has_prefix("length:") ||
-            raw.has_prefix("number:") ||
+          Some(raw) if starts_with(raw, "length:") ||
+            starts_with(raw, "number:") ||
             parse_css_length_px(raw) is Some(_) =>
             return Some([
               SetStrokeWidth(strip_hint(strip_hint(raw, "length"), "number")),
             ])
           _ => ()
         }
-        color_token_to_css(design, vs).map(fn(c) { [SetStroke(c)] })
+        match color_token_to_css(design, vs) {
+          Some(c) => Some([SetStroke(c)])
+          None => None
+        }
       } else {
         None
       }
-    // 'c' -> contrast-*, cursor-*, caret-*
+    // 'c' -> cursor-*, caret-*
     99 =>
-      if u.has_prefix("contrast-") {
-        parse_bare_nonneg_num(slice_after(u, "contrast-")).map(fn(n) {
-          [SetFilterContrast(n / 100.0)]
-        })
-      } else if u.has_prefix("cursor-") {
-        CursorStyleSpec::parse(slice_after(u, "cursor-")).map(fn(c) {
-          [SetCursor(c)]
-        })
-      } else if u.has_prefix("caret-") {
-        color_token_to_css(design, slice_after(u, "caret-")).map(fn(c) {
-          [SetCaretColor(c)]
-        })
-      } else {
-        None
-      }
-    // 'g' -> grayscale-*
-    103 =>
-      if u.has_prefix("grayscale-") {
-        parse_bare_nonneg_num(slice_after(u, "grayscale-")).map(fn(n) {
-          [SetFilterGrayscale((n / 100.0).clamp(min=0.0, max=1.0))]
-        })
+      if strip_prefix_str(u, "cursor-") is Some(vs) {
+        match CursorStyleSpec::parse(vs) {
+          Some(c) => Some([SetCursor(c)])
+          None => None
+        }
+      } else if strip_prefix_str(u, "caret-") is Some(vs) {
+        match color_token_to_css(design, vs) {
+          Some(c) => Some([SetCaretColor(c)])
+          None => None
+        }
       } else {
         None
       }
     // 'd' -> duration-*, delay-*
     100 =>
-      if u.has_prefix("duration-") {
-        parse_duration_ms(slice_after(u, "duration-")).map(fn(ms) {
-          [SetTransitionDuration(ms)]
-        })
-      } else if u.has_prefix("delay-") {
-        parse_duration_ms(slice_after(u, "delay-")).map(fn(ms) {
-          [SetTransitionDelay(ms)]
-        })
+      if strip_prefix_str(u, "duration-") is Some(vs) {
+        match parse_duration_ms(vs) {
+          Some(ms) => Some([SetTransitionDuration(ms)])
+          None => None
+        }
+      } else if strip_prefix_str(u, "delay-") is Some(vs) {
+        match parse_duration_ms(vs) {
+          Some(ms) => Some([SetTransitionDelay(ms)])
+          None => None
+        }
       } else {
         None
       }
     // 'e' -> ease-*
     101 =>
-      if u.has_prefix("ease-spring-") {
-        design.tokens.springs
-        .get(slice_after(u, "ease-spring-"))
-        .map(fn(sp) { [SetTransition(250.0, 0.0, Some(sp))] })
-      } else if u.has_prefix("ease-") {
-        let vs = slice_after(u, "ease-")
+      if strip_prefix_str(u, "ease-spring-") is Some(vs) {
+        match design.tokens.springs.get(vs) {
+          Some(sp) => Some([SetTransition(250.0, 0.0, Some(sp))])
+          None => None
+        }
+      } else if strip_prefix_str(u, "ease-") is Some(vs) {
         match @tokens.ease_timing_css(vs) {
           Some(tf) => Some([SetTransitionTiming(tf)])
-          None => unwrap_bracket(vs).map(fn(raw) { [SetTransitionTiming(raw)] })
+          None =>
+            match unwrap_bracket(vs) {
+              Some(raw) => Some([SetTransitionTiming(raw)])
+              None => None
+            }
         }
       } else {
         None
       }
     // 'a' -> animate-*, accent-*
     97 =>
-      if u.has_prefix("animate-") {
-        let vs = slice_after(u, "animate-")
+      if strip_prefix_str(u, "animate-") is Some(vs) {
         match @tokens.animate_css(vs) {
           Some(anim) => Some([SetAnimation(anim)])
-          None => unwrap_bracket(vs).map(fn(raw) { [SetAnimation(raw)] })
+          None =>
+            match unwrap_bracket(vs) {
+              Some(raw) => Some([SetAnimation(raw)])
+              None => None
+            }
         }
-      } else if u.has_prefix("accent-") {
-        let vs = slice_after(u, "accent-")
+      } else if strip_prefix_str(u, "accent-") is Some(vs) {
         if vs == "auto" {
           Some([SetAccentColor("auto")])
         } else {
-          color_token_to_css(design, vs).map(fn(c) { [SetAccentColor(c)] })
-        }
-      } else {
-        None
-      }
-    // 'm' -> mix-blend-*
-    109 =>
-      if u.has_prefix("mix-blend-") {
-        match slice_after(u, "mix-blend-") {
-          "normal"
-          | "multiply"
-          | "screen"
-          | "overlay"
-          | "darken"
-          | "lighten"
-          | "color-dodge"
-          | "color-burn"
-          | "hard-light"
-          | "soft-light"
-          | "difference"
-          | "exclusion"
-          | "hue"
-          | "saturation"
-          | "color"
-          | "luminosity"
-          | "plus-darker"
-          | "plus-lighter" as v => Some([SetMixBlendMode(v)])
-          _ => None
+          match color_token_to_css(design, vs) {
+            Some(c) => Some([SetAccentColor(c)])
+            None => None
+          }
         }
       } else {
         None
       }
     // 'w' -> will-change-*
     119 =>
-      if u.has_prefix("will-change-") {
-        match slice_after(u, "will-change-") {
-          "auto" => Some([SetWillChange("auto")])
-          "scroll" => Some([SetWillChange("scroll-position")])
-          "contents" => Some([SetWillChange("contents")])
-          "transform" => Some([SetWillChange("transform")])
-          other => unwrap_bracket(other).map(fn(raw) { [SetWillChange(raw)] })
-        }
-      } else {
-        None
-      }
-    // 'p' -> perspective-*
-    112 =>
-      if u.has_prefix("perspective-") {
-        match slice_after(u, "perspective-") {
-          "dramatic" => Some([SetTransformOp(Perspective(100.0))])
-          "near" => Some([SetTransformOp(Perspective(300.0))])
-          "normal" => Some([SetTransformOp(Perspective(500.0))])
-          "midrange" => Some([SetTransformOp(Perspective(800.0))])
-          "distant" => Some([SetTransformOp(Perspective(1200.0))])
-          _ => None
-        }
-      } else {
-        None
+      match strip_prefix_str(u, "will-change-") {
+        Some(vs) =>
+          match bsearch_sv_kv(will_change_table, vs) {
+            Some(v) => Some([SetWillChange(v)])
+            None =>
+              match unwrap_bracket(vs) {
+                Some(raw) => Some([SetWillChange(raw)])
+                None => None
+              }
+          }
+        None => None
       }
     _ => None
   }

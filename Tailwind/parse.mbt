@@ -1,328 +1,608 @@
 /// - **Overlay**: builder-values — Tailwind v4 token parser, keyword utilities, and deterministic cascade sorter (`parse_tw_classes`).
 
 ///|
-fn parse_keyword_utility(u : StringView) -> Array[TwDecl]? {
-  match u {
-    "flex" => Some([SetDisplay(Display::Flex)])
-    "inline-flex" => Some([SetDisplay(Display::InlineFlex)])
-    "block" => Some([SetDisplay(Display::Block)])
-    "inline-block" => Some([SetDisplay(Display::InlineBlock)])
-    "inline" => Some([SetDisplay(Display::Inline)])
-    "grid" => Some([SetDisplay(Display::Grid)])
-    "inline-grid" => Some([SetDisplay(Display::InlineGrid)])
-    "contents" => Some([SetDisplay(Display::Contents)])
-    "flow-root" => Some([SetDisplay(Display::FlowRoot)])
-    "table" => Some([SetDisplay(Display::Table)])
-    "table-row" => Some([SetDisplay(Display::TableRow)])
-    "table-cell" => Some([SetDisplay(Display::TableCell)])
-    "hidden" => Some([SetDisplay(Display::NoneDisplay)])
-    "static" => Some([SetPosition(Position::Static)])
-    "relative" => Some([SetPosition(Position::Relative)])
-    "absolute" => Some([SetPosition(Position::Absolute)])
-    "fixed" => Some([SetPosition(Position::Fixed)])
-    "sticky" => Some([SetPosition(Position::Sticky)])
-    "box-border" => Some([SetBoxSizing(BoxSizing::BorderBox)])
-    "box-content" => Some([SetBoxSizing(BoxSizing::ContentBox)])
-    "order-first" => Some([SetOrder(-9999)])
-    "order-last" => Some([SetOrder(9999)])
-    "order-none" => Some([SetOrder(0)])
-    "visible" => Some([SetVisibilityHidden(false)])
-    "invisible" | "collapse" => Some([SetVisibilityHidden(true)])
-    "isolate" => Some([SetIsolation("isolate")])
-    "isolation-auto" => Some([SetIsolation("auto")])
-    "appearance-none" => Some([SetAppearance("none")])
-    "appearance-auto" => Some([SetAppearance("auto")])
-    "resize" => Some([SetResize("both")])
-    "resize-none" => Some([SetResize("none")])
-    "resize-x" => Some([SetResize("horizontal")])
-    "resize-y" => Some([SetResize("vertical")])
-    "overflow-visible" => Some([SetOverflow(OverflowMode::Visible)])
-    "overflow-hidden" => Some([SetOverflow(OverflowMode::Hidden)])
-    "overflow-clip" => Some([SetOverflow(OverflowMode::Clip)])
-    "overflow-scroll" => Some([SetOverflow(OverflowMode::Scroll)])
-    "overflow-auto" => Some([SetOverflow(OverflowMode::Auto)])
-    "overflow-x-visible" => Some([SetOverflowX(OverflowMode::Visible)])
-    "overflow-x-hidden" => Some([SetOverflowX(OverflowMode::Hidden)])
-    "overflow-x-clip" => Some([SetOverflowX(OverflowMode::Clip)])
-    "overflow-x-scroll" => Some([SetOverflowX(OverflowMode::Scroll)])
-    "overflow-x-auto" => Some([SetOverflowX(OverflowMode::Auto)])
-    "overflow-y-visible" => Some([SetOverflowY(OverflowMode::Visible)])
-    "overflow-y-hidden" => Some([SetOverflowY(OverflowMode::Hidden)])
-    "overflow-y-clip" => Some([SetOverflowY(OverflowMode::Clip)])
-    "overflow-y-scroll" => Some([SetOverflowY(OverflowMode::Scroll)])
-    "overflow-y-auto" => Some([SetOverflowY(OverflowMode::Auto)])
-    "corner-squircle" | "corner-continuous" =>
-      Some([SetCornerCurve(CornerCurve::Continuous)])
-    "corner-round" => Some([SetCornerCurve(CornerCurve::Circular)])
-    "corner-bevel" => Some([SetCornerCurve(CornerCurve::Bevel)])
-    "corner-square" => Some([SetCornerCurve(CornerCurve::Square)])
-    "flex-row" => Some([SetFlexDir(FlexDirection::Row)])
-    "flex-row-reverse" => Some([SetFlexDir(FlexDirection::RowReverse)])
-    "flex-col" => Some([SetFlexDir(FlexDirection::Column)])
-    "flex-col-reverse" => Some([SetFlexDir(FlexDirection::ColumnReverse)])
-    "flex-wrap" => Some([SetFlexWrap(FlexWrap::Wrap)])
-    "flex-wrap-reverse" => Some([SetFlexWrap(FlexWrap::WrapReverse)])
-    "flex-nowrap" => Some([SetFlexWrap(FlexWrap::NoWrap)])
-    "flex-1" =>
-      Some([
-        SetFlexGrow(1.0),
-        SetFlexShrink(1.0),
-        SetFlexBasis(CssLength::Percent(0.0)),
-      ])
-    "flex-auto" =>
-      Some([SetFlexGrow(1.0), SetFlexShrink(1.0), SetFlexBasis(CssLength::Auto)])
-    "flex-initial" =>
-      Some([SetFlexGrow(0.0), SetFlexShrink(1.0), SetFlexBasis(CssLength::Auto)])
-    "flex-none" =>
-      Some([SetFlexGrow(0.0), SetFlexShrink(0.0), SetFlexBasis(CssLength::Auto)])
-    "grow" => Some([SetFlexGrow(1.0)])
-    "shrink" => Some([SetFlexShrink(1.0)])
-    "justify-start" => Some([SetJustifyContent(JustifyContent::FlexStart)])
-    "justify-end" => Some([SetJustifyContent(JustifyContent::FlexEnd)])
-    "justify-center" => Some([SetJustifyContent(JustifyContent::Center)])
-    "justify-between" => Some([SetJustifyContent(JustifyContent::SpaceBetween)])
-    "justify-around" => Some([SetJustifyContent(JustifyContent::SpaceAround)])
-    "justify-evenly" => Some([SetJustifyContent(JustifyContent::SpaceEvenly)])
-    "justify-stretch" => Some([SetJustifyContent(JustifyContent::Stretch)])
-    "justify-normal" => Some([SetJustifyContent(JustifyContent::Normal)])
-    "items-start" => Some([SetAlignItems(AlignItems::FlexStart)])
-    "items-end" => Some([SetAlignItems(AlignItems::FlexEnd)])
-    "items-center" => Some([SetAlignItems(AlignItems::Center)])
-    "items-baseline" => Some([SetAlignItems(AlignItems::Baseline)])
-    "items-stretch" => Some([SetAlignItems(AlignItems::Stretch)])
-    "self-auto" => Some([SetAlignSelf(AlignSelf::Auto)])
-    "self-start" => Some([SetAlignSelf(AlignSelf::FlexStart)])
-    "self-end" => Some([SetAlignSelf(AlignSelf::FlexEnd)])
-    "self-center" => Some([SetAlignSelf(AlignSelf::Center)])
-    "self-stretch" => Some([SetAlignSelf(AlignSelf::Stretch)])
-    "self-baseline" => Some([SetAlignSelf(AlignSelf::Baseline)])
-    "content-start" => Some([SetAlignContent(AlignContent::FlexStart)])
-    "content-end" => Some([SetAlignContent(AlignContent::FlexEnd)])
-    "content-center" => Some([SetAlignContent(AlignContent::Center)])
-    "content-between" => Some([SetAlignContent(AlignContent::SpaceBetween)])
-    "content-around" => Some([SetAlignContent(AlignContent::SpaceAround)])
-    "content-evenly" => Some([SetAlignContent(AlignContent::SpaceEvenly)])
-    "content-stretch" | "content-normal" =>
-      Some([SetAlignContent(AlignContent::Stretch)])
-    "grid-cols-none" => Some([SetGridCols(None)])
-    "grid-rows-none" => Some([SetGridRows(None)])
-    "grid-cols-subgrid" => Some([SetGridColsSubgrid])
-    "grid-rows-subgrid" => Some([SetGridRowsSubgrid])
-    "grid-flow-row" => Some([SetGridAutoFlow(GridAutoFlowSpec::Row)])
-    "grid-flow-col" => Some([SetGridAutoFlow(GridAutoFlowSpec::Column)])
-    "grid-flow-row-dense" => Some([SetGridAutoFlow(GridAutoFlowSpec::RowDense)])
-    "grid-flow-col-dense" =>
-      Some([SetGridAutoFlow(GridAutoFlowSpec::ColumnDense)])
-    "col-span-full" => Some([SetColSpan(Some(-1))])
-    "row-span-full" => Some([SetRowSpan(Some(-1))])
-    "col-end-auto" => Some([SetGridColEnd(Some(0))])
-    "row-end-auto" => Some([SetGridRowEnd(Some(0))])
-    "aspect-auto" => Some([SetAspectRatio(None)])
-    "italic" => Some([SetItalic(true)])
-    "not-italic" => Some([SetItalic(false)])
-    "normal-nums" => Some([SetFontVariantNumeric("normal")])
-    "ordinal" => Some([SetFontVariantNumeric("ordinal")])
-    "slashed-zero" => Some([SetFontVariantNumeric("slashed-zero")])
-    "lining-nums" => Some([SetFontVariantNumeric("lining-nums")])
-    "oldstyle-nums" => Some([SetFontVariantNumeric("oldstyle-nums")])
-    "proportional-nums" => Some([SetFontVariantNumeric("proportional-nums")])
-    "tabular-nums" => Some([SetFontVariantNumeric("tabular-nums")])
-    "diagonal-fractions" => Some([SetFontVariantNumeric("diagonal-fractions")])
-    "stacked-fractions" => Some([SetFontVariantNumeric("stacked-fractions")])
-    "underline" => Some([SetTextDecoration(TextDecoration::underline())])
-    "overline" => Some([SetTextDecoration(TextDecoration::overline())])
-    "line-through" => Some([SetTextDecoration(TextDecoration::line_through())])
-    "no-underline" => Some([SetTextDecoration(TextDecoration::none())])
-    "uppercase" => Some([SetTextTransform(TextTransform::Uppercase)])
-    "lowercase" => Some([SetTextTransform(TextTransform::Lowercase)])
-    "capitalize" => Some([SetTextTransform(TextTransform::Capitalize)])
-    "normal-case" => Some([SetTextTransform(TextTransform::None_)])
-    "text-left" => Some([SetTextAlign(TextAlign::Left)])
-    "text-start" => Some([SetTextAlign(TextAlign::Start)])
-    "text-center" => Some([SetTextAlign(TextAlign::Center)])
-    "text-right" => Some([SetTextAlign(TextAlign::Right)])
-    "text-end" => Some([SetTextAlign(TextAlign::End)])
-    "text-justify" => Some([SetTextAlign(TextAlign::Justify)])
-    "text-ellipsis" => Some([SetEllipsize(EllipsizeMode::Tail)])
-    "text-clip" => Some([SetEllipsize(EllipsizeMode::Clip)])
-    "text-wrap" => Some([SetTextWrap("wrap")])
-    "text-nowrap" => Some([SetTextWrap("nowrap")])
-    "text-balance" => Some([SetTextWrap("balance")])
-    "text-pretty" => Some([SetTextWrap("pretty")])
-    "break-normal" => Some([SetOverflowWrap("normal"), SetWordBreak("normal")])
-    "break-words" | "wrap-break-word" => Some([SetOverflowWrap("break-word")])
-    "wrap-anywhere" => Some([SetOverflowWrap("anywhere")])
-    "wrap-normal" => Some([SetOverflowWrap("normal")])
-    "break-all" => Some([SetWordBreak("break-all")])
-    "break-keep" => Some([SetWordBreak("keep-all")])
-    "truncate" =>
-      Some([
-        SetTruncate(true),
-        SetNumberOfLines(1),
-        SetEllipsize(EllipsizeMode::Tail),
-        SetWhiteSpace(WhiteSpace::Nowrap),
-        SetOverflow(OverflowMode::Hidden),
-      ])
-    "whitespace-nowrap" => Some([SetWhiteSpace(WhiteSpace::Nowrap)])
-    "whitespace-normal" => Some([SetWhiteSpace(WhiteSpace::Normal)])
-    "whitespace-pre" => Some([SetWhiteSpace(WhiteSpace::Pre)])
-    "whitespace-pre-line" => Some([SetWhiteSpace(WhiteSpace::PreLine)])
-    "whitespace-pre-wrap" => Some([SetWhiteSpace(WhiteSpace::PreWrap)])
-    "line-clamp-none" => Some([SetNumberOfLines(0)])
-    "border-solid" => Some([SetBorderStyle(BorderLineStyle::Solid)])
-    "border-dashed" => Some([SetBorderStyle(BorderLineStyle::Dashed)])
-    "border-dotted" => Some([SetBorderStyle(BorderLineStyle::Dotted)])
-    "border-double" => Some([SetBorderStyle(BorderLineStyle::Double)])
-    "border-none" | "border-hidden" =>
-      Some([SetBorderStyle(BorderLineStyle::None)])
-    "divide-solid" => Some([SetDivideStyle(BorderLineStyle::Solid)])
-    "divide-dashed" => Some([SetDivideStyle(BorderLineStyle::Dashed)])
-    "divide-dotted" => Some([SetDivideStyle(BorderLineStyle::Dotted)])
-    "divide-double" => Some([SetDivideStyle(BorderLineStyle::Double)])
-    "divide-none" => Some([SetDivideStyle(BorderLineStyle::None)])
-    "divide-x-reverse" => Some([SetDivideReverse(true, false)])
-    "divide-y-reverse" => Some([SetDivideReverse(false, true)])
-    "outline-solid" => Some([SetOutlineStyle(BorderLineStyle::Solid)])
-    "outline-dashed" => Some([SetOutlineStyle(BorderLineStyle::Dashed)])
-    "outline-dotted" => Some([SetOutlineStyle(BorderLineStyle::Dotted)])
-    "outline-double" => Some([SetOutlineStyle(BorderLineStyle::Double)])
-    "outline-none" | "outline-hidden" =>
-      Some([SetOutlineStyle(BorderLineStyle::None)])
-    "ring-inset" => Some([SetRingInset(true)])
-    "shadow-none" => Some([SetShadow([])])
-    "inset-shadow-none" => Some([SetInsetShadow([])])
-    "bg-none" => Some([SetGradientKind(None)])
-    "bg-linear-to-t" | "bg-gradient-to-t" =>
-      Some([SetGradientKind(Some(GradientKindSpec::Linear(0.0)))])
-    "bg-linear-to-tr" | "bg-gradient-to-tr" =>
-      Some([SetGradientKind(Some(GradientKindSpec::Linear(45.0)))])
-    "bg-linear-to-r" | "bg-gradient-to-r" =>
-      Some([SetGradientKind(Some(GradientKindSpec::Linear(90.0)))])
-    "bg-linear-to-br" | "bg-gradient-to-br" =>
-      Some([SetGradientKind(Some(GradientKindSpec::Linear(135.0)))])
-    "bg-linear-to-b" | "bg-gradient-to-b" =>
-      Some([SetGradientKind(Some(GradientKindSpec::Linear(180.0)))])
-    "bg-linear-to-bl" | "bg-gradient-to-bl" =>
-      Some([SetGradientKind(Some(GradientKindSpec::Linear(225.0)))])
-    "bg-linear-to-l" | "bg-gradient-to-l" =>
-      Some([SetGradientKind(Some(GradientKindSpec::Linear(270.0)))])
-    "bg-linear-to-tl" | "bg-gradient-to-tl" =>
-      Some([SetGradientKind(Some(GradientKindSpec::Linear(315.0)))])
-    "bg-radial" => Some([SetGradientKind(Some(GradientKindSpec::Radial))])
-    "bg-conic" => Some([SetGradientKind(Some(GradientKindSpec::Conic))])
-    "grayscale" => Some([SetFilterGrayscale(1.0)])
-    "sepia" => Some([SetFilterSepia(1.0)])
-    "invert" => Some([SetFilterInvert(1.0)])
-    "transform-none" => Some([SetTransformNone])
-    "transition-none" =>
-      Some([SetTransitionProperty("none"), SetTransition(0.0, 0.0, None)])
-    "pointer-events-none" => Some([SetPointerEvents(PointerEvents::None_)])
-    "pointer-events-auto" => Some([SetPointerEvents(PointerEvents::Auto)])
-    "select-none" => Some([SetUserSelectMode(UserSelect::None_)])
-    "select-text" => Some([SetUserSelectMode(UserSelect::Text)])
-    "select-auto" => Some([SetUserSelectMode(UserSelect::Auto)])
-    "select-all" => Some([SetUserSelectMode(UserSelect::All)])
-    "space-x-reverse" => Some([SetSpaceReverse(true, false)])
-    "space-y-reverse" => Some([SetSpaceReverse(false, true)])
-    "@container" => Some([SetContainer("")])
-    _ =>
-      match u.strip_prefix("@container/") {
-        Some(cname) if cname.length() > 0 =>
-          Some([SetContainer(cname.to_owned())])
-        _ => None
-      }
+fn sv_cmp_str(a : StringView, b : String) -> Int32 {
+  let la = a.length()
+  let lb = b.length()
+  let n = if la < lb { la } else { lb }
+  for i in 0..<n {
+    let ca = a.unsafe_get(i)
+    let cb = b.unsafe_get(i)
+    if ca != cb {
+      return if ca < cb { -1 } else { 1 }
+    }
+  }
+  if la < lb {
+    -1
+  } else if la > lb {
+    1
+  } else {
+    0
   }
 }
+
+///|
+#inline(never)
+fn[V] bsearch_sv_kv(table : ReadOnlyArray[(String, V)], key : StringView) -> V? {
+  let mut lo = 0
+  let mut hi = table.length() - 1
+  while lo <= hi {
+    let mid = lo + (hi - lo) / 2
+    let entry = table[mid]
+    let c = sv_cmp_str(key, entry.0)
+    if c == 0 {
+      return Some(entry.1)
+    } else if c < 0 {
+      hi = mid - 1
+    } else {
+      lo = mid + 1
+    }
+  }
+  None
+}
+
+///|
+#inline(never)
+fn[A, B] bsearch_sv_kv2(
+  table : ReadOnlyArray[(String, A, B)],
+  key : StringView,
+) -> (A, B)? {
+  let mut lo = 0
+  let mut hi = table.length() - 1
+  while lo <= hi {
+    let mid = lo + (hi - lo) / 2
+    let entry = table[mid]
+    let c = sv_cmp_str(key, entry.0)
+    if c == 0 {
+      return Some((entry.1, entry.2))
+    } else if c < 0 {
+      hi = mid - 1
+    } else {
+      lo = mid + 1
+    }
+  }
+  None
+}
+
+///|
+#inline(never)
+fn bsearch_sv_set(table : ReadOnlyArray[String], key : StringView) -> Bool {
+  let mut lo = 0
+  let mut hi = table.length() - 1
+  while lo <= hi {
+    let mid = lo + (hi - lo) / 2
+    let c = sv_cmp_str(key, table[mid])
+    if c == 0 {
+      return true
+    } else if c < 0 {
+      hi = mid - 1
+    } else {
+      lo = mid + 1
+    }
+  }
+  false
+}
+
+///|
+/// Pure-constant keyword utility table: every value is a compile-time constant
+/// (no 0-arg constructors of tagged enums or global refs) so MoonBit emits the
+/// entire table as static rodata with zero `moonbit_init` code.
+let keyword_utility_table : ReadOnlyArray[(String, TwDecl)] = [
+  ("@container", SetContainer("")),
+  ("absolute", SetPosition(Position::Absolute)),
+  ("appearance-auto", SetAppearance("auto")),
+  ("appearance-none", SetAppearance("none")),
+  ("bg-gradient-to-b", SetGradientKind(Some(GradientKindSpec::Linear(180.0)))),
+  ("bg-gradient-to-bl", SetGradientKind(Some(GradientKindSpec::Linear(225.0)))),
+  ("bg-gradient-to-br", SetGradientKind(Some(GradientKindSpec::Linear(135.0)))),
+  ("bg-gradient-to-l", SetGradientKind(Some(GradientKindSpec::Linear(270.0)))),
+  ("bg-gradient-to-r", SetGradientKind(Some(GradientKindSpec::Linear(90.0)))),
+  ("bg-gradient-to-t", SetGradientKind(Some(GradientKindSpec::Linear(0.0)))),
+  ("bg-gradient-to-tl", SetGradientKind(Some(GradientKindSpec::Linear(315.0)))),
+  ("bg-gradient-to-tr", SetGradientKind(Some(GradientKindSpec::Linear(45.0)))),
+  ("bg-linear-to-b", SetGradientKind(Some(GradientKindSpec::Linear(180.0)))),
+  ("bg-linear-to-bl", SetGradientKind(Some(GradientKindSpec::Linear(225.0)))),
+  ("bg-linear-to-br", SetGradientKind(Some(GradientKindSpec::Linear(135.0)))),
+  ("bg-linear-to-l", SetGradientKind(Some(GradientKindSpec::Linear(270.0)))),
+  ("bg-linear-to-r", SetGradientKind(Some(GradientKindSpec::Linear(90.0)))),
+  ("bg-linear-to-t", SetGradientKind(Some(GradientKindSpec::Linear(0.0)))),
+  ("bg-linear-to-tl", SetGradientKind(Some(GradientKindSpec::Linear(315.0)))),
+  ("bg-linear-to-tr", SetGradientKind(Some(GradientKindSpec::Linear(45.0)))),
+  ("block", SetDisplay(Display::Block)),
+  ("border-dashed", SetBorderStyle(BorderLineStyle::Dashed)),
+  ("border-dotted", SetBorderStyle(BorderLineStyle::Dotted)),
+  ("border-double", SetBorderStyle(BorderLineStyle::Double)),
+  ("border-hidden", SetBorderStyle(BorderLineStyle::None)),
+  ("border-none", SetBorderStyle(BorderLineStyle::None)),
+  ("border-solid", SetBorderStyle(BorderLineStyle::Solid)),
+  ("box-border", SetBoxSizing(BoxSizing::BorderBox)),
+  ("box-content", SetBoxSizing(BoxSizing::ContentBox)),
+  ("break-all", SetWordBreak("break-all")),
+  ("break-keep", SetWordBreak("keep-all")),
+  ("break-words", SetOverflowWrap("break-word")),
+  ("capitalize", SetTextTransform(TextTransform::Capitalize)),
+  ("col-end-auto", SetGridColEnd(Some(0))),
+  ("col-span-full", SetColSpan(Some(-1))),
+  ("collapse", SetVisibilityHidden(true)),
+  ("content-around", SetAlignContent(AlignContent::SpaceAround)),
+  ("content-between", SetAlignContent(AlignContent::SpaceBetween)),
+  ("content-center", SetAlignContent(AlignContent::Center)),
+  ("content-end", SetAlignContent(AlignContent::FlexEnd)),
+  ("content-evenly", SetAlignContent(AlignContent::SpaceEvenly)),
+  ("content-normal", SetAlignContent(AlignContent::Stretch)),
+  ("content-start", SetAlignContent(AlignContent::FlexStart)),
+  ("content-stretch", SetAlignContent(AlignContent::Stretch)),
+  ("contents", SetDisplay(Display::Contents)),
+  ("corner-bevel", SetCornerCurve(CornerCurve::Bevel)),
+  ("corner-continuous", SetCornerCurve(CornerCurve::Continuous)),
+  ("corner-round", SetCornerCurve(CornerCurve::Circular)),
+  ("corner-square", SetCornerCurve(CornerCurve::Square)),
+  ("corner-squircle", SetCornerCurve(CornerCurve::Continuous)),
+  ("diagonal-fractions", SetFontVariantNumeric("diagonal-fractions")),
+  ("divide-dashed", SetDivideStyle(BorderLineStyle::Dashed)),
+  ("divide-dotted", SetDivideStyle(BorderLineStyle::Dotted)),
+  ("divide-double", SetDivideStyle(BorderLineStyle::Double)),
+  ("divide-none", SetDivideStyle(BorderLineStyle::None)),
+  ("divide-solid", SetDivideStyle(BorderLineStyle::Solid)),
+  ("divide-x-reverse", SetDivideReverse(true, false)),
+  ("divide-y-reverse", SetDivideReverse(false, true)),
+  ("fixed", SetPosition(Position::Fixed)),
+  ("flex", SetDisplay(Display::Flex)),
+  ("flex-col", SetFlexDir(FlexDirection::Column)),
+  ("flex-col-reverse", SetFlexDir(FlexDirection::ColumnReverse)),
+  ("flex-nowrap", SetFlexWrap(FlexWrap::NoWrap)),
+  ("flex-row", SetFlexDir(FlexDirection::Row)),
+  ("flex-row-reverse", SetFlexDir(FlexDirection::RowReverse)),
+  ("flex-wrap", SetFlexWrap(FlexWrap::Wrap)),
+  ("flex-wrap-reverse", SetFlexWrap(FlexWrap::WrapReverse)),
+  ("flow-root", SetDisplay(Display::FlowRoot)),
+  ("grayscale", SetFilterGrayscale(1.0)),
+  ("grid", SetDisplay(Display::Grid)),
+  ("grid-flow-col", SetGridAutoFlow(GridAutoFlowSpec::Column)),
+  ("grid-flow-col-dense", SetGridAutoFlow(GridAutoFlowSpec::ColumnDense)),
+  ("grid-flow-row", SetGridAutoFlow(GridAutoFlowSpec::Row)),
+  ("grid-flow-row-dense", SetGridAutoFlow(GridAutoFlowSpec::RowDense)),
+  ("grow", SetFlexGrow(1.0)),
+  ("hidden", SetDisplay(Display::NoneDisplay)),
+  ("inline", SetDisplay(Display::Inline)),
+  ("inline-block", SetDisplay(Display::InlineBlock)),
+  ("inline-flex", SetDisplay(Display::InlineFlex)),
+  ("inline-grid", SetDisplay(Display::InlineGrid)),
+  ("invert", SetFilterInvert(1.0)),
+  ("invisible", SetVisibilityHidden(true)),
+  ("isolate", SetIsolation("isolate")),
+  ("isolation-auto", SetIsolation("auto")),
+  ("italic", SetItalic(true)),
+  ("items-baseline", SetAlignItems(AlignItems::Baseline)),
+  ("items-center", SetAlignItems(AlignItems::Center)),
+  ("items-end", SetAlignItems(AlignItems::FlexEnd)),
+  ("items-start", SetAlignItems(AlignItems::FlexStart)),
+  ("items-stretch", SetAlignItems(AlignItems::Stretch)),
+  ("justify-around", SetJustifyContent(JustifyContent::SpaceAround)),
+  ("justify-between", SetJustifyContent(JustifyContent::SpaceBetween)),
+  ("justify-center", SetJustifyContent(JustifyContent::Center)),
+  ("justify-end", SetJustifyContent(JustifyContent::FlexEnd)),
+  ("justify-evenly", SetJustifyContent(JustifyContent::SpaceEvenly)),
+  ("justify-items-center", SetJustifyItems("center")),
+  ("justify-items-end", SetJustifyItems("end")),
+  ("justify-items-normal", SetJustifyItems("normal")),
+  ("justify-items-start", SetJustifyItems("start")),
+  ("justify-items-stretch", SetJustifyItems("stretch")),
+  ("justify-normal", SetJustifyContent(JustifyContent::Normal)),
+  ("justify-self-auto", SetJustifySelf("auto")),
+  ("justify-self-center", SetJustifySelf("center")),
+  ("justify-self-end", SetJustifySelf("flex-end")),
+  ("justify-self-start", SetJustifySelf("flex-start")),
+  ("justify-self-stretch", SetJustifySelf("stretch")),
+  ("justify-start", SetJustifyContent(JustifyContent::FlexStart)),
+  ("justify-stretch", SetJustifyContent(JustifyContent::Stretch)),
+  ("line-clamp-none", SetNumberOfLines(0)),
+  ("line-through", SetTextDecoration(TextDecoration::LineThrough)),
+  ("lining-nums", SetFontVariantNumeric("lining-nums")),
+  ("lowercase", SetTextTransform(TextTransform::Lowercase)),
+  ("mix-blend-color", SetMixBlendMode("color")),
+  ("mix-blend-color-burn", SetMixBlendMode("color-burn")),
+  ("mix-blend-color-dodge", SetMixBlendMode("color-dodge")),
+  ("mix-blend-darken", SetMixBlendMode("darken")),
+  ("mix-blend-difference", SetMixBlendMode("difference")),
+  ("mix-blend-exclusion", SetMixBlendMode("exclusion")),
+  ("mix-blend-hard-light", SetMixBlendMode("hard-light")),
+  ("mix-blend-hue", SetMixBlendMode("hue")),
+  ("mix-blend-lighten", SetMixBlendMode("lighten")),
+  ("mix-blend-luminosity", SetMixBlendMode("luminosity")),
+  ("mix-blend-multiply", SetMixBlendMode("multiply")),
+  ("mix-blend-normal", SetMixBlendMode("normal")),
+  ("mix-blend-overlay", SetMixBlendMode("overlay")),
+  ("mix-blend-plus-darker", SetMixBlendMode("plus-darker")),
+  ("mix-blend-plus-lighter", SetMixBlendMode("plus-lighter")),
+  ("mix-blend-saturation", SetMixBlendMode("saturation")),
+  ("mix-blend-screen", SetMixBlendMode("screen")),
+  ("mix-blend-soft-light", SetMixBlendMode("soft-light")),
+  ("no-underline", SetTextDecoration(TextDecoration::None_)),
+  ("normal-case", SetTextTransform(TextTransform::None_)),
+  ("normal-nums", SetFontVariantNumeric("normal")),
+  ("not-italic", SetItalic(false)),
+  ("oldstyle-nums", SetFontVariantNumeric("oldstyle-nums")),
+  ("order-first", SetOrder(-9999)),
+  ("order-last", SetOrder(9999)),
+  ("order-none", SetOrder(0)),
+  ("ordinal", SetFontVariantNumeric("ordinal")),
+  ("outline-dashed", SetOutlineStyle(BorderLineStyle::Dashed)),
+  ("outline-dotted", SetOutlineStyle(BorderLineStyle::Dotted)),
+  ("outline-double", SetOutlineStyle(BorderLineStyle::Double)),
+  ("outline-hidden", SetOutlineStyle(BorderLineStyle::None)),
+  ("outline-none", SetOutlineStyle(BorderLineStyle::None)),
+  ("outline-solid", SetOutlineStyle(BorderLineStyle::Solid)),
+  ("overflow-auto", SetOverflow(OverflowMode::Auto)),
+  ("overflow-clip", SetOverflow(OverflowMode::Clip)),
+  ("overflow-hidden", SetOverflow(OverflowMode::Hidden)),
+  ("overflow-scroll", SetOverflow(OverflowMode::Scroll)),
+  ("overflow-visible", SetOverflow(OverflowMode::Visible)),
+  ("overflow-x-auto", SetOverflowX(OverflowMode::Auto)),
+  ("overflow-x-clip", SetOverflowX(OverflowMode::Clip)),
+  ("overflow-x-hidden", SetOverflowX(OverflowMode::Hidden)),
+  ("overflow-x-scroll", SetOverflowX(OverflowMode::Scroll)),
+  ("overflow-x-visible", SetOverflowX(OverflowMode::Visible)),
+  ("overflow-y-auto", SetOverflowY(OverflowMode::Auto)),
+  ("overflow-y-clip", SetOverflowY(OverflowMode::Clip)),
+  ("overflow-y-hidden", SetOverflowY(OverflowMode::Hidden)),
+  ("overflow-y-scroll", SetOverflowY(OverflowMode::Scroll)),
+  ("overflow-y-visible", SetOverflowY(OverflowMode::Visible)),
+  ("overline", SetTextDecoration(TextDecoration::Overline)),
+  ("perspective-distant", SetTransformOp(Perspective(1200.0))),
+  ("perspective-dramatic", SetTransformOp(Perspective(100.0))),
+  ("perspective-midrange", SetTransformOp(Perspective(800.0))),
+  ("perspective-near", SetTransformOp(Perspective(300.0))),
+  ("perspective-normal", SetTransformOp(Perspective(500.0))),
+  ("place-content-around", SetPlaceContent("space-around")),
+  ("place-content-baseline", SetPlaceContent("baseline")),
+  ("place-content-between", SetPlaceContent("space-between")),
+  ("place-content-center", SetPlaceContent("center")),
+  ("place-content-end", SetPlaceContent("end")),
+  ("place-content-evenly", SetPlaceContent("space-evenly")),
+  ("place-content-start", SetPlaceContent("start")),
+  ("place-content-stretch", SetPlaceContent("stretch")),
+  ("place-items-baseline", SetPlaceItems("baseline")),
+  ("place-items-center", SetPlaceItems("center")),
+  ("place-items-end", SetPlaceItems("end")),
+  ("place-items-start", SetPlaceItems("start")),
+  ("place-items-stretch", SetPlaceItems("stretch")),
+  ("place-self-auto", SetPlaceSelf("auto")),
+  ("place-self-center", SetPlaceSelf("center")),
+  ("place-self-end", SetPlaceSelf("end")),
+  ("place-self-start", SetPlaceSelf("start")),
+  ("place-self-stretch", SetPlaceSelf("stretch")),
+  ("pointer-events-auto", SetPointerEvents(PointerEvents::Auto)),
+  ("pointer-events-none", SetPointerEvents(PointerEvents::None_)),
+  ("proportional-nums", SetFontVariantNumeric("proportional-nums")),
+  ("relative", SetPosition(Position::Relative)),
+  ("resize", SetResize("both")),
+  ("resize-none", SetResize("none")),
+  ("resize-x", SetResize("horizontal")),
+  ("resize-y", SetResize("vertical")),
+  ("ring-inset", SetRingInset(true)),
+  ("row-end-auto", SetGridRowEnd(Some(0))),
+  ("row-span-full", SetRowSpan(Some(-1))),
+  ("select-all", SetUserSelectMode(UserSelect::All)),
+  ("select-auto", SetUserSelectMode(UserSelect::Auto)),
+  ("select-none", SetUserSelectMode(UserSelect::None_)),
+  ("select-text", SetUserSelectMode(UserSelect::Text)),
+  ("self-auto", SetAlignSelf(AlignSelf::Auto)),
+  ("self-baseline", SetAlignSelf(AlignSelf::Baseline)),
+  ("self-center", SetAlignSelf(AlignSelf::Center)),
+  ("self-end", SetAlignSelf(AlignSelf::FlexEnd)),
+  ("self-start", SetAlignSelf(AlignSelf::FlexStart)),
+  ("self-stretch", SetAlignSelf(AlignSelf::Stretch)),
+  ("sepia", SetFilterSepia(1.0)),
+  ("shrink", SetFlexShrink(1.0)),
+  ("slashed-zero", SetFontVariantNumeric("slashed-zero")),
+  ("space-x-reverse", SetSpaceReverse(true, false)),
+  ("space-y-reverse", SetSpaceReverse(false, true)),
+  ("stacked-fractions", SetFontVariantNumeric("stacked-fractions")),
+  ("static", SetPosition(Position::Static)),
+  ("sticky", SetPosition(Position::Sticky)),
+  ("table", SetDisplay(Display::Table)),
+  ("table-cell", SetDisplay(Display::TableCell)),
+  ("table-row", SetDisplay(Display::TableRow)),
+  ("tabular-nums", SetFontVariantNumeric("tabular-nums")),
+  ("text-balance", SetTextWrap("balance")),
+  ("text-center", SetTextAlign(TextAlign::Center)),
+  ("text-clip", SetEllipsize(EllipsizeMode::Clip)),
+  ("text-ellipsis", SetEllipsize(EllipsizeMode::Tail)),
+  ("text-end", SetTextAlign(TextAlign::End)),
+  ("text-justify", SetTextAlign(TextAlign::Justify)),
+  ("text-left", SetTextAlign(TextAlign::Left)),
+  ("text-nowrap", SetTextWrap("nowrap")),
+  ("text-pretty", SetTextWrap("pretty")),
+  ("text-right", SetTextAlign(TextAlign::Right)),
+  ("text-start", SetTextAlign(TextAlign::Start)),
+  ("text-wrap", SetTextWrap("wrap")),
+  ("underline", SetTextDecoration(TextDecoration::Underline)),
+  ("uppercase", SetTextTransform(TextTransform::Uppercase)),
+  ("visible", SetVisibilityHidden(false)),
+  ("whitespace-normal", SetWhiteSpace(WhiteSpace::Normal)),
+  ("whitespace-nowrap", SetWhiteSpace(WhiteSpace::Nowrap)),
+  ("whitespace-pre", SetWhiteSpace(WhiteSpace::Pre)),
+  ("whitespace-pre-line", SetWhiteSpace(WhiteSpace::PreLine)),
+  ("whitespace-pre-wrap", SetWhiteSpace(WhiteSpace::PreWrap)),
+  ("wrap-anywhere", SetOverflowWrap("anywhere")),
+  ("wrap-break-word", SetOverflowWrap("break-word")),
+  ("wrap-normal", SetOverflowWrap("normal")),
+]
+
+///|
+/// Keyword utilities whose declarations contain 0-arg tagged-enum constructors
+/// (e.g. `None`, `SetTransformNone`) or fresh mutable arrays. Keeping them in a
+/// unit-enum table preserves static rodata for both tables with zero `moonbit_init`.
+priv enum SpecialKeyword {
+  AspectAuto
+  BgConic
+  BgNone
+  BgRadial
+  GridColsNone
+  GridColsSubgrid
+  GridRowsNone
+  GridRowsSubgrid
+  InsetShadowNone
+  ShadowNone
+  TransformNone
+}
+
+///|
+let special_keyword_table : ReadOnlyArray[(String, SpecialKeyword)] = [
+  ("aspect-auto", AspectAuto),
+  ("bg-conic", BgConic),
+  ("bg-none", BgNone),
+  ("bg-radial", BgRadial),
+  ("grid-cols-none", GridColsNone),
+  ("grid-cols-subgrid", GridColsSubgrid),
+  ("grid-rows-none", GridRowsNone),
+  ("grid-rows-subgrid", GridRowsSubgrid),
+  ("inset-shadow-none", InsetShadowNone),
+  ("shadow-none", ShadowNone),
+  ("transform-none", TransformNone),
+]
+
+///|
+priv enum MultiKeyword {
+  BreakNormal
+  Flex1
+  FlexAuto
+  FlexInitial
+  FlexNone
+  TransitionNone
+  Truncate
+}
+
+///|
+let keyword_multi_table : ReadOnlyArray[(String, MultiKeyword)] = [
+  ("break-normal", BreakNormal),
+  ("flex-1", Flex1),
+  ("flex-auto", FlexAuto),
+  ("flex-initial", FlexInitial),
+  ("flex-none", FlexNone),
+  ("transition-none", TransitionNone),
+  ("truncate", Truncate),
+]
+
+///|
+fn parse_keyword_utility(u : StringView) -> Array[TwDecl]? {
+  match bsearch_sv_kv(keyword_utility_table, u) {
+    Some(decl) => return Some([decl])
+    None => ()
+  }
+  match bsearch_sv_kv(special_keyword_table, u) {
+    Some(sp) =>
+      return Some([
+        match sp {
+          AspectAuto => SetAspectRatio(None)
+          BgConic => SetGradientKind(Some(GradientKindSpec::Conic))
+          BgNone => SetGradientKind(None)
+          BgRadial => SetGradientKind(Some(GradientKindSpec::Radial))
+          GridColsNone => SetGridCols(None)
+          GridColsSubgrid => SetGridColsSubgrid
+          GridRowsNone => SetGridRows(None)
+          GridRowsSubgrid => SetGridRowsSubgrid
+          InsetShadowNone => SetInsetShadow([])
+          ShadowNone => SetShadow([])
+          TransformNone => SetTransformNone
+        },
+      ])
+    None => ()
+  }
+  match bsearch_sv_kv(keyword_multi_table, u) {
+    Some(mk) =>
+      return Some(
+        match mk {
+          BreakNormal => [SetOverflowWrap("normal"), SetWordBreak("normal")]
+          Flex1 =>
+            [
+              SetFlexGrow(1.0),
+              SetFlexShrink(1.0),
+              SetFlexBasis(CssLength::Percent(0.0)),
+            ]
+          FlexAuto =>
+            [
+              SetFlexGrow(1.0),
+              SetFlexShrink(1.0),
+              SetFlexBasis(CssLength::Auto),
+            ]
+          FlexInitial =>
+            [
+              SetFlexGrow(0.0),
+              SetFlexShrink(1.0),
+              SetFlexBasis(CssLength::Auto),
+            ]
+          FlexNone =>
+            [
+              SetFlexGrow(0.0),
+              SetFlexShrink(0.0),
+              SetFlexBasis(CssLength::Auto),
+            ]
+          TransitionNone =>
+            [SetTransitionProperty("none"), SetTransition(0.0, 0.0, None)]
+          Truncate =>
+            [
+              SetTruncate(true),
+              SetNumberOfLines(1),
+              SetEllipsize(EllipsizeMode::Tail),
+              SetWhiteSpace(WhiteSpace::Nowrap),
+              SetOverflow(OverflowMode::Hidden),
+            ]
+        },
+      )
+    None => ()
+  }
+  match u.strip_prefix("@container/") {
+    Some(cname) if cname.length() > 0 => Some([SetContainer(cname.to_owned())])
+    _ => None
+  }
+}
+
+///|
+priv enum BareDefault {
+  Outline
+  Shadow
+}
+
+///|
+priv enum BareUtilityAction {
+  Fixed(TwDecl)
+  Default(BareDefault)
+  BorderWidth(BorderSideMask)
+  CornerRadius(CornerMask)
+  Transition(String)
+}
+
+///|
+let bare_utility_table : ReadOnlyArray[(String, BareUtilityAction)] = [
+  ("backdrop-blur", Fixed(SetBackdropBlur(8.0))),
+  ("blur", Fixed(SetBlur(8.0))),
+  ("border", BorderWidth(All)),
+  ("border-b", BorderWidth(Bottom)),
+  ("border-e", BorderWidth(End)),
+  ("border-l", BorderWidth(Left)),
+  ("border-r", BorderWidth(Right)),
+  ("border-s", BorderWidth(Start)),
+  ("border-t", BorderWidth(Top)),
+  ("border-x", BorderWidth(Horizontal)),
+  ("border-y", BorderWidth(Vertical)),
+  ("divide-x", Fixed(SetDivideX(1.0))),
+  ("divide-y", Fixed(SetDivideY(1.0))),
+  ("inset-ring", Fixed(SetInsetRingWidth(1.0))),
+  ("outline", Default(Outline)),
+  ("ring", Fixed(SetRingWidth(1.0))),
+  ("rounded", CornerRadius(All)),
+  ("rounded-b", CornerRadius(Bottom)),
+  ("rounded-bl", CornerRadius(BottomLeft)),
+  ("rounded-br", CornerRadius(BottomRight)),
+  ("rounded-e", CornerRadius(End)),
+  ("rounded-ee", CornerRadius(EndEnd)),
+  ("rounded-es", CornerRadius(EndStart)),
+  ("rounded-l", CornerRadius(Left)),
+  ("rounded-r", CornerRadius(Right)),
+  ("rounded-s", CornerRadius(Start)),
+  ("rounded-se", CornerRadius(StartEnd)),
+  ("rounded-ss", CornerRadius(StartStart)),
+  ("rounded-t", CornerRadius(Top)),
+  ("rounded-tl", CornerRadius(TopLeft)),
+  ("rounded-tr", CornerRadius(TopRight)),
+  ("shadow", Default(Shadow)),
+  (
+    "transition",
+    Transition(
+      "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, translate, scale, rotate, filter, backdrop-filter",
+    ),
+  ),
+  ("transition-all", Transition("all")),
+  (
+    "transition-colors",
+    Transition(
+      "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke",
+    ),
+  ),
+  ("transition-opacity", Transition("opacity")),
+  ("transition-shadow", Transition("box-shadow")),
+  ("transition-transform", Transition("transform, translate, scale, rotate")),
+]
 
 ///|
 fn parse_bare_utility(
   design : DesignSystemSpec,
   u : StringView,
 ) -> Array[TwDecl]? {
-  let def_bw = design.tokens.border_widths.get("default").unwrap_or(1.0)
-  let def_r = design.tokens.radii.get("sm").unwrap_or(4.0)
-  let def_dur = design.tokens.durations.get("normal").unwrap_or(150.0)
-  match u {
-    "border" => Some([SetBorderWidth(All, def_bw)])
-    "border-t" => Some([SetBorderWidth(Top, def_bw)])
-    "border-r" => Some([SetBorderWidth(Right, def_bw)])
-    "border-b" => Some([SetBorderWidth(Bottom, def_bw)])
-    "border-l" => Some([SetBorderWidth(Left, def_bw)])
-    "border-x" => Some([SetBorderWidth(Horizontal, def_bw)])
-    "border-y" => Some([SetBorderWidth(Vertical, def_bw)])
-    "border-s" => Some([SetBorderWidth(Start, def_bw)])
-    "border-e" => Some([SetBorderWidth(End, def_bw)])
-    "outline" =>
+  match bsearch_sv_kv(bare_utility_table, u) {
+    None => None
+    Some(Fixed(decl)) => Some([decl])
+    Some(Default(Outline)) =>
       Some([SetOutlineWidth(1.0), SetOutlineStyle(BorderLineStyle::Solid)])
-    "ring" => Some([SetRingWidth(1.0)])
-    "inset-ring" => Some([SetInsetRingWidth(1.0)])
-    "shadow" => Some([SetShadow(design.resolve_shadow("").unwrap_or([]))])
-    "rounded" => Some([SetCornerRadius(All, def_r)])
-    "rounded-t" => Some([SetCornerRadius(Top, def_r)])
-    "rounded-r" => Some([SetCornerRadius(Right, def_r)])
-    "rounded-b" => Some([SetCornerRadius(Bottom, def_r)])
-    "rounded-l" => Some([SetCornerRadius(Left, def_r)])
-    "rounded-tl" => Some([SetCornerRadius(TopLeft, def_r)])
-    "rounded-tr" => Some([SetCornerRadius(TopRight, def_r)])
-    "rounded-br" => Some([SetCornerRadius(BottomRight, def_r)])
-    "rounded-bl" => Some([SetCornerRadius(BottomLeft, def_r)])
-    "rounded-s" => Some([SetCornerRadius(Start, def_r)])
-    "rounded-e" => Some([SetCornerRadius(End, def_r)])
-    "rounded-ss" => Some([SetCornerRadius(StartStart, def_r)])
-    "rounded-se" => Some([SetCornerRadius(StartEnd, def_r)])
-    "rounded-es" => Some([SetCornerRadius(EndStart, def_r)])
-    "rounded-ee" => Some([SetCornerRadius(EndEnd, def_r)])
-    "backdrop-blur" => Some([SetBackdropBlur(8.0)])
-    "blur" => Some([SetBlur(8.0)])
-    "divide-x" => Some([SetDivideX(1.0)])
-    "divide-y" => Some([SetDivideY(1.0)])
-    "transition" =>
-      Some([
-        SetTransitionProperty(
-          "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, translate, scale, rotate, filter, backdrop-filter",
-        ),
-        SetTransition(def_dur, 0.0, None),
-      ])
-    "transition-all" =>
-      Some([SetTransitionProperty("all"), SetTransition(def_dur, 0.0, None)])
-    "transition-colors" =>
-      Some([
-        SetTransitionProperty(
-          "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke",
-        ),
-        SetTransition(def_dur, 0.0, None),
-      ])
-    "transition-opacity" =>
-      Some([SetTransitionProperty("opacity"), SetTransition(def_dur, 0.0, None)])
-    "transition-shadow" =>
-      Some([
-        SetTransitionProperty("box-shadow"),
-        SetTransition(def_dur, 0.0, None),
-      ])
-    "transition-transform" =>
-      Some([
-        SetTransitionProperty("transform, translate, scale, rotate"),
-        SetTransition(def_dur, 0.0, None),
-      ])
-    _ => None
+    Some(Default(Shadow)) =>
+      Some([SetShadow(design.resolve_shadow("").unwrap_or([]))])
+    Some(BorderWidth(mask)) => {
+      let def_bw = design.tokens.border_widths.get("default").unwrap_or(1.0)
+      Some([SetBorderWidth(mask, def_bw)])
+    }
+    Some(CornerRadius(mask)) => {
+      let def_r = design.tokens.radii.get("sm").unwrap_or(4.0)
+      Some([SetCornerRadius(mask, def_r)])
+    }
+    Some(Transition(prop)) => {
+      let def_dur = design.tokens.durations.get("normal").unwrap_or(150.0)
+      Some([SetTransitionProperty(prop), SetTransition(def_dur, 0.0, None)])
+    }
   }
 }
 
 ///|
+priv enum SizeKeyword {
+  Dvh
+  Dvw
+  Fit
+  Lvh
+  Lvw
+  Max
+  Min
+  Prose
+  Screen
+  Svh
+  Svw
+}
+
+///|
+let size_keyword_table : ReadOnlyArray[(String, SizeKeyword)] = [
+  ("dvh", Dvh),
+  ("dvw", Dvw),
+  ("fit", Fit),
+  ("lvh", Lvh),
+  ("lvw", Lvw),
+  ("max", Max),
+  ("min", Min),
+  ("prose", Prose),
+  ("screen", Screen),
+  ("svh", Svh),
+  ("svw", Svw),
+]
+
+///|
 fn parse_size_val(design : DesignSystemSpec, v : StringView) -> CssLength? {
-  match v {
-    "fit" => Some(CssLength::FitContent)
-    "min" => Some(CssLength::MinContent)
-    "max" => Some(CssLength::MaxContent)
-    "screen" => Some(CssLength::Screen)
-    "svw" => Some(CssLength::Svw)
-    "svh" => Some(CssLength::Svh)
-    "lvw" => Some(CssLength::Lvw)
-    "lvh" => Some(CssLength::Lvh)
-    "dvw" => Some(CssLength::Dvw)
-    "dvh" => Some(CssLength::Dvh)
-    "prose" => Some(CssLength::Ch(65.0))
-    _ =>
+  match bsearch_sv_kv(size_keyword_table, v) {
+    Some(kw) =>
+      Some(
+        match kw {
+          Dvh => CssLength::Dvh
+          Dvw => CssLength::Dvw
+          Fit => CssLength::FitContent
+          Lvh => CssLength::Lvh
+          Lvw => CssLength::Lvw
+          Max => CssLength::MaxContent
+          Min => CssLength::MinContent
+          Prose => CssLength::Ch(65.0)
+          Screen => CssLength::Screen
+          Svh => CssLength::Svh
+          Svw => CssLength::Svw
+        },
+      )
+    None =>
       match @tokens.container_px(v) {
         Some(cw) => Some(CssLength::Points(cw))
         None => parse_length_val(design, v, false, true, true)
@@ -399,17 +679,17 @@ fn parse_text_utility(
   let (base, lh_opt) : (StringView, StringView?) = if slash >= 0 {
     let b = v.clamped_view(end=slash)
     let l = v.clamped_view(start=slash + 1)
-    let is_bracket_or_len = b.has_prefix("(length:") ||
+    let is_bracket_or_len = starts_with(b, "(length:") ||
       (
-        b.has_prefix("[") &&
-        !b.has_prefix("[#") &&
-        !b.has_prefix("[rgb") &&
-        !b.has_prefix("[hsl") &&
-        !b.has_prefix("[oklch") &&
-        !b.has_prefix("[color:")
+        starts_with(b, "[") &&
+        !starts_with(b, "[#") &&
+        !starts_with(b, "[rgb") &&
+        !starts_with(b, "[hsl") &&
+        !starts_with(b, "[oklch") &&
+        !starts_with(b, "[color:")
       )
     if is_bracket_or_len ||
-      (!b.has_prefix("[") && design.tokens.text_scale.contains(b.to_owned())) {
+      (!starts_with(b, "[") && design.tokens.text_scale.contains(b.to_owned())) {
       (b, Some(l))
     } else {
       (v, None)
@@ -417,7 +697,7 @@ fn parse_text_utility(
   } else {
     (v, None)
   }
-  if !base.has_prefix("[") && !base.has_prefix("(") {
+  if !starts_with(base, "[") && !starts_with(base, "(") {
     match design.tokens.text_scale.get(base.to_owned()) {
       Some(entry) => {
         let decls : Array[TwDecl] = [SetFontSize(entry.font_size)]
@@ -443,7 +723,7 @@ fn parse_text_utility(
   }
   match unwrap_bracket(base) {
     Some(raw) => {
-      if raw.has_prefix("length:") {
+      if starts_with(raw, "length:") {
         return parse_css_length_px(strip_hint_view(raw, "length")).map(fn(fs) {
           let decls : Array[TwDecl] = [SetFontSize(fs)]
           match lh_opt {
@@ -457,7 +737,7 @@ fn parse_text_utility(
           decls
         })
       }
-      if !raw.has_prefix("color:") {
+      if !starts_with(raw, "color:") {
         match parse_css_length_px(raw) {
           Some(fs) => {
             let decls : Array[TwDecl] = [SetFontSize(fs)]
@@ -580,10 +860,10 @@ fn parse_utility_decls(
   }
   if u.unsafe_get(0) == 98 &&
     (
-      u.has_prefix("bg-linear") ||
-      u.has_prefix("bg-gradient-") ||
-      u.has_prefix("bg-radial") ||
-      u.has_prefix("bg-conic")
+      starts_with(u, "bg-linear") ||
+      starts_with(u, "bg-gradient-") ||
+      starts_with(u, "bg-radial") ||
+      starts_with(u, "bg-conic")
     ) {
     match parse_gradient_v4(u, false) {
       Some(d) => return Some(d)
@@ -667,13 +947,13 @@ fn parse_single_token_view(
       if u_view == "group" {
         return Some(Group(""))
       }
-      if u_view.has_prefix("group/") && u_view.length() > 6 {
+      if starts_with(u_view, "group/") && u_view.length() > 6 {
         return Some(Group(u_view.clamped_view(start=6).to_owned()))
       }
       if u_view == "peer" {
         return Some(Peer(""))
       }
-      if u_view.has_prefix("peer/") && u_view.length() > 5 {
+      if starts_with(u_view, "peer/") && u_view.length() > 5 {
         return Some(Peer(u_view.clamped_view(start=5).to_owned()))
       }
     }
@@ -748,6 +1028,7 @@ fn is_ws_cu(cu : UInt16) -> Bool {
 ///|
 /// Parse a Tailwind v4 class string against `design` without caching, returning
 /// cascade-ordered `CompiledClassList`.
+#inline(never)
 pub fn parse_tw_classes(
   cls : StringView,
   design~ : DesignSystemSpec = default_design_system(),

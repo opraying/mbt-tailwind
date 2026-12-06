@@ -1,11 +1,60 @@
 /// - **Overlay**: builder-values — Tailwind CSS v4.3.2 mask, backdrop filter chain, and background utility parsers.
 
 ///|
+let mask_css_prop_table : ReadOnlyArray[(String, String, String)] = [
+  ("mask-add", "mask-composite", "add"),
+  ("mask-alpha", "mask-mode", "alpha"),
+  ("mask-auto", "mask-size", "auto"),
+  ("mask-bottom", "mask-position", "bottom"),
+  ("mask-bottom-left", "mask-position", "bottom left"),
+  ("mask-bottom-right", "mask-position", "bottom right"),
+  ("mask-center", "mask-position", "center"),
+  ("mask-circle", "--tw-mask-radial-shape", "circle"),
+  ("mask-clip-border", "mask-clip", "border-box"),
+  ("mask-clip-content", "mask-clip", "content-box"),
+  ("mask-clip-fill", "mask-clip", "fill-box"),
+  ("mask-clip-padding", "mask-clip", "padding-box"),
+  ("mask-clip-stroke", "mask-clip", "stroke-box"),
+  ("mask-clip-view", "mask-clip", "view-box"),
+  ("mask-composite-add", "mask-composite", "add"),
+  ("mask-composite-exclude", "mask-composite", "exclude"),
+  ("mask-composite-intersect", "mask-composite", "intersect"),
+  ("mask-composite-subtract", "mask-composite", "subtract"),
+  ("mask-contain", "mask-size", "contain"),
+  ("mask-cover", "mask-size", "cover"),
+  ("mask-ellipse", "--tw-mask-radial-shape", "ellipse"),
+  ("mask-exclude", "mask-composite", "exclude"),
+  ("mask-intersect", "mask-composite", "intersect"),
+  ("mask-left", "mask-position", "left"),
+  ("mask-luminance", "mask-mode", "luminance"),
+  ("mask-match", "mask-mode", "match-source"),
+  ("mask-match-source", "mask-mode", "match-source"),
+  ("mask-no-clip", "mask-clip", "no-clip"),
+  ("mask-no-repeat", "mask-repeat", "no-repeat"),
+  ("mask-origin-border", "mask-origin", "border-box"),
+  ("mask-origin-content", "mask-origin", "content-box"),
+  ("mask-origin-fill", "mask-origin", "fill-box"),
+  ("mask-origin-padding", "mask-origin", "padding-box"),
+  ("mask-origin-stroke", "mask-origin", "stroke-box"),
+  ("mask-origin-view", "mask-origin", "view-box"),
+  ("mask-repeat", "mask-repeat", "repeat"),
+  ("mask-repeat-round", "mask-repeat", "round"),
+  ("mask-repeat-space", "mask-repeat", "space"),
+  ("mask-repeat-x", "mask-repeat", "repeat-x"),
+  ("mask-repeat-y", "mask-repeat", "repeat-y"),
+  ("mask-right", "mask-position", "right"),
+  ("mask-subtract", "mask-composite", "subtract"),
+  ("mask-top", "mask-position", "top"),
+  ("mask-top-left", "mask-position", "top left"),
+  ("mask-top-right", "mask-position", "top right"),
+]
+
+///|
 fn parse_mask_utility(u : String, neg : Bool) -> Array[TwDecl]? {
   if u == "mask-none" && !neg {
     return Some([SetMaskImage("none")])
   }
-  if u.has_prefix("mask-linear-") {
+  if starts_with(u, "mask-linear-") {
     let vs = slice_after(u, "mask-linear-")
     match parse_angle_deg(vs, neg) {
       Some(d) =>
@@ -16,12 +65,12 @@ fn parse_mask_utility(u : String, neg : Bool) -> Array[TwDecl]? {
         ])
       None => ()
     }
-    if !neg && vs.has_prefix("from-") {
+    if !neg && starts_with(vs, "from-") {
       return Some([
         SetCssProp("--tw-mask-linear-from-position", slice_after(vs, "from-")),
       ])
     }
-    if !neg && vs.has_prefix("to-") {
+    if !neg && starts_with(vs, "to-") {
       return Some([
         SetCssProp("--tw-mask-linear-to-position", slice_after(vs, "to-")),
       ])
@@ -38,7 +87,7 @@ fn parse_mask_utility(u : String, neg : Bool) -> Array[TwDecl]? {
       ),
     ])
   }
-  if u.has_prefix("mask-radial-") {
+  if starts_with(u, "mask-radial-") {
     let vs = slice_after(u, "mask-radial-")
     match unwrap_bracket(vs) {
       Some(raw) =>
@@ -49,7 +98,7 @@ fn parse_mask_utility(u : String, neg : Bool) -> Array[TwDecl]? {
         ])
       None => ()
     }
-    if vs.has_prefix("at-") {
+    if starts_with(vs, "at-") {
       let pos = slice_after(vs, "at-").replace_all(old="-", new=" ")
       return Some([
         SetMaskImage(
@@ -57,85 +106,33 @@ fn parse_mask_utility(u : String, neg : Bool) -> Array[TwDecl]? {
         ),
       ])
     }
-    if vs.has_prefix("from-") {
+    if starts_with(vs, "from-") {
       return Some([
         SetCssProp("--tw-mask-radial-from-position", slice_after(vs, "from-")),
       ])
     }
-    if vs.has_prefix("to-") {
+    if starts_with(vs, "to-") {
       return Some([
         SetCssProp("--tw-mask-radial-to-position", slice_after(vs, "to-")),
       ])
     }
     return None
   }
-  match u {
-    "mask-auto" => return Some([SetCssProp("mask-size", "auto")])
-    "mask-cover" => return Some([SetCssProp("mask-size", "cover")])
-    "mask-contain" => return Some([SetCssProp("mask-size", "contain")])
-    "mask-center" => return Some([SetCssProp("mask-position", "center")])
-    "mask-top" => return Some([SetCssProp("mask-position", "top")])
-    "mask-bottom" => return Some([SetCssProp("mask-position", "bottom")])
-    "mask-left" => return Some([SetCssProp("mask-position", "left")])
-    "mask-right" => return Some([SetCssProp("mask-position", "right")])
-    "mask-top-left" => return Some([SetCssProp("mask-position", "top left")])
-    "mask-top-right" => return Some([SetCssProp("mask-position", "top right")])
-    "mask-bottom-left" =>
-      return Some([SetCssProp("mask-position", "bottom left")])
-    "mask-bottom-right" =>
-      return Some([SetCssProp("mask-position", "bottom right")])
-    "mask-repeat" => return Some([SetCssProp("mask-repeat", "repeat")])
-    "mask-no-repeat" => return Some([SetCssProp("mask-repeat", "no-repeat")])
-    "mask-repeat-x" => return Some([SetCssProp("mask-repeat", "repeat-x")])
-    "mask-repeat-y" => return Some([SetCssProp("mask-repeat", "repeat-y")])
-    "mask-repeat-round" => return Some([SetCssProp("mask-repeat", "round")])
-    "mask-repeat-space" => return Some([SetCssProp("mask-repeat", "space")])
-    "mask-clip-border" => return Some([SetCssProp("mask-clip", "border-box")])
-    "mask-clip-padding" => return Some([SetCssProp("mask-clip", "padding-box")])
-    "mask-clip-content" => return Some([SetCssProp("mask-clip", "content-box")])
-    "mask-clip-fill" => return Some([SetCssProp("mask-clip", "fill-box")])
-    "mask-clip-stroke" => return Some([SetCssProp("mask-clip", "stroke-box")])
-    "mask-clip-view" => return Some([SetCssProp("mask-clip", "view-box")])
-    "mask-no-clip" => return Some([SetCssProp("mask-clip", "no-clip")])
-    "mask-origin-border" =>
-      return Some([SetCssProp("mask-origin", "border-box")])
-    "mask-origin-padding" =>
-      return Some([SetCssProp("mask-origin", "padding-box")])
-    "mask-origin-content" =>
-      return Some([SetCssProp("mask-origin", "content-box")])
-    "mask-origin-fill" => return Some([SetCssProp("mask-origin", "fill-box")])
-    "mask-origin-stroke" =>
-      return Some([SetCssProp("mask-origin", "stroke-box")])
-    "mask-origin-view" => return Some([SetCssProp("mask-origin", "view-box")])
-    "mask-add" | "mask-composite-add" =>
-      return Some([SetCssProp("mask-composite", "add")])
-    "mask-subtract" | "mask-composite-subtract" =>
-      return Some([SetCssProp("mask-composite", "subtract")])
-    "mask-intersect" | "mask-composite-intersect" =>
-      return Some([SetCssProp("mask-composite", "intersect")])
-    "mask-exclude" | "mask-composite-exclude" =>
-      return Some([SetCssProp("mask-composite", "exclude")])
-    "mask-alpha" => return Some([SetCssProp("mask-mode", "alpha")])
-    "mask-luminance" => return Some([SetCssProp("mask-mode", "luminance")])
-    "mask-match" | "mask-match-source" =>
-      return Some([SetCssProp("mask-mode", "match-source")])
-    "mask-circle" =>
-      return Some([SetCssProp("--tw-mask-radial-shape", "circle")])
-    "mask-ellipse" =>
-      return Some([SetCssProp("--tw-mask-radial-shape", "ellipse")])
-    _ => ()
+  match bsearch_sv_kv2(mask_css_prop_table, u) {
+    Some((prop, val)) => return Some([SetCssProp(prop, val)])
+    None => ()
   }
-  if u.has_prefix("mask-size-") {
+  if starts_with(u, "mask-size-") {
     return unwrap_bracket(slice_after(u, "mask-size-")).map(fn(raw) {
       [SetCssProp("mask-size", raw)]
     })
   }
-  if u.has_prefix("mask-position-") {
+  if starts_with(u, "mask-position-") {
     return unwrap_bracket(slice_after(u, "mask-position-")).map(fn(raw) {
       [SetCssProp("mask-position", raw)]
     })
   }
-  if u.has_prefix("mask-") {
+  if starts_with(u, "mask-") {
     return unwrap_bracket(slice_after(u, "mask-")).map(fn(raw) {
       [SetMaskImage(raw)]
     })
@@ -145,7 +142,7 @@ fn parse_mask_utility(u : String, neg : Bool) -> Array[TwDecl]? {
 
 ///|
 fn parse_backdrop_v4(u : String, neg : Bool) -> Array[TwDecl]? {
-  if u.has_prefix("backdrop-hue-rotate-") {
+  if starts_with(u, "backdrop-hue-rotate-") {
     return parse_angle_deg(slice_after(u, "backdrop-hue-rotate-"), neg).map(fn(
       d,
     ) {
@@ -161,47 +158,47 @@ fn parse_backdrop_v4(u : String, neg : Bool) -> Array[TwDecl]? {
     "backdrop-sepia" => return Some([SetBackdropSepia(1.0)])
     _ => ()
   }
-  if u.has_prefix("backdrop-brightness-") {
+  if starts_with(u, "backdrop-brightness-") {
     return parse_bare_nonneg_num(slice_after(u, "backdrop-brightness-")).map(fn(
       n,
     ) {
       [SetBackdropBrightness(n / 100.0)]
     })
   }
-  if u.has_prefix("backdrop-contrast-") {
+  if starts_with(u, "backdrop-contrast-") {
     return parse_bare_nonneg_num(slice_after(u, "backdrop-contrast-")).map(fn(
       n,
     ) {
       [SetBackdropContrast(n / 100.0)]
     })
   }
-  if u.has_prefix("backdrop-grayscale-") {
+  if starts_with(u, "backdrop-grayscale-") {
     return parse_bare_nonneg_num(slice_after(u, "backdrop-grayscale-")).map(fn(
       n,
     ) {
       [SetBackdropGrayscale((n / 100.0).clamp(min=0.0, max=1.0))]
     })
   }
-  if u.has_prefix("backdrop-invert-") {
+  if starts_with(u, "backdrop-invert-") {
     return parse_bare_nonneg_num(slice_after(u, "backdrop-invert-")).map(fn(n) {
       [SetBackdropInvert((n / 100.0).clamp(min=0.0, max=1.0))]
     })
   }
-  if u.has_prefix("backdrop-opacity-") {
+  if starts_with(u, "backdrop-opacity-") {
     return parse_bare_nonneg_num(slice_after(u, "backdrop-opacity-")).map(fn(
       n,
     ) {
       [SetBackdropOpacity((n / 100.0).clamp(min=0.0, max=1.0))]
     })
   }
-  if u.has_prefix("backdrop-saturate-") {
+  if starts_with(u, "backdrop-saturate-") {
     return parse_bare_nonneg_num(slice_after(u, "backdrop-saturate-")).map(fn(
       n,
     ) {
       [SetBackdropSaturate(n / 100.0)]
     })
   }
-  if u.has_prefix("backdrop-sepia-") {
+  if starts_with(u, "backdrop-sepia-") {
     return parse_bare_nonneg_num(slice_after(u, "backdrop-sepia-")).map(fn(n) {
       [SetBackdropSepia((n / 100.0).clamp(min=0.0, max=1.0))]
     })
@@ -210,74 +207,77 @@ fn parse_backdrop_v4(u : String, neg : Bool) -> Array[TwDecl]? {
 }
 
 ///|
+let bg_extra_prop_table : ReadOnlyArray[(String, String, String)] = [
+  ("bg-auto", "background-size", "auto"),
+  ("bg-bottom", "background-position", "bottom"),
+  ("bg-bottom-left", "background-position", "left bottom"),
+  ("bg-bottom-right", "background-position", "right bottom"),
+  ("bg-center", "background-position", "center"),
+  ("bg-clip-border", "background-clip", "border-box"),
+  ("bg-clip-content", "background-clip", "content-box"),
+  ("bg-clip-padding", "background-clip", "padding-box"),
+  ("bg-clip-text", "background-clip", "text"),
+  ("bg-contain", "background-size", "contain"),
+  ("bg-cover", "background-size", "cover"),
+  ("bg-fixed", "background-attachment", "fixed"),
+  ("bg-left", "background-position", "left"),
+  ("bg-left-bottom", "background-position", "left bottom"),
+  ("bg-left-top", "background-position", "left top"),
+  ("bg-local", "background-attachment", "local"),
+  ("bg-no-repeat", "background-repeat", "no-repeat"),
+  ("bg-origin-border", "background-origin", "border-box"),
+  ("bg-origin-content", "background-origin", "content-box"),
+  ("bg-origin-padding", "background-origin", "padding-box"),
+  ("bg-repeat", "background-repeat", "repeat"),
+  ("bg-repeat-round", "background-repeat", "round"),
+  ("bg-repeat-space", "background-repeat", "space"),
+  ("bg-repeat-x", "background-repeat", "repeat-x"),
+  ("bg-repeat-y", "background-repeat", "repeat-y"),
+  ("bg-right", "background-position", "right"),
+  ("bg-right-bottom", "background-position", "right bottom"),
+  ("bg-right-top", "background-position", "right top"),
+  ("bg-scroll", "background-attachment", "scroll"),
+  ("bg-top", "background-position", "top"),
+  ("bg-top-left", "background-position", "left top"),
+  ("bg-top-right", "background-position", "right top"),
+]
+
+///|
 fn parse_bg_extras(u : String) -> Array[TwDecl]? {
-  match u {
-    "bg-auto" => Some([SetCssProp("background-size", "auto")])
-    "bg-cover" => Some([SetCssProp("background-size", "cover")])
-    "bg-contain" => Some([SetCssProp("background-size", "contain")])
-    "bg-center" => Some([SetCssProp("background-position", "center")])
-    "bg-top" => Some([SetCssProp("background-position", "top")])
-    "bg-bottom" => Some([SetCssProp("background-position", "bottom")])
-    "bg-left" => Some([SetCssProp("background-position", "left")])
-    "bg-right" => Some([SetCssProp("background-position", "right")])
-    "bg-left-top" | "bg-top-left" =>
-      Some([SetCssProp("background-position", "left top")])
-    "bg-left-bottom" | "bg-bottom-left" =>
-      Some([SetCssProp("background-position", "left bottom")])
-    "bg-right-top" | "bg-top-right" =>
-      Some([SetCssProp("background-position", "right top")])
-    "bg-right-bottom" | "bg-bottom-right" =>
-      Some([SetCssProp("background-position", "right bottom")])
-    "bg-repeat" => Some([SetCssProp("background-repeat", "repeat")])
-    "bg-no-repeat" => Some([SetCssProp("background-repeat", "no-repeat")])
-    "bg-repeat-x" => Some([SetCssProp("background-repeat", "repeat-x")])
-    "bg-repeat-y" => Some([SetCssProp("background-repeat", "repeat-y")])
-    "bg-repeat-round" => Some([SetCssProp("background-repeat", "round")])
-    "bg-repeat-space" => Some([SetCssProp("background-repeat", "space")])
-    "bg-fixed" => Some([SetCssProp("background-attachment", "fixed")])
-    "bg-local" => Some([SetCssProp("background-attachment", "local")])
-    "bg-scroll" => Some([SetCssProp("background-attachment", "scroll")])
-    "bg-clip-border" => Some([SetCssProp("background-clip", "border-box")])
-    "bg-clip-padding" => Some([SetCssProp("background-clip", "padding-box")])
-    "bg-clip-content" => Some([SetCssProp("background-clip", "content-box")])
-    "bg-clip-text" => Some([SetCssProp("background-clip", "text")])
-    "bg-origin-border" => Some([SetCssProp("background-origin", "border-box")])
-    "bg-origin-padding" =>
-      Some([SetCssProp("background-origin", "padding-box")])
-    "bg-origin-content" =>
-      Some([SetCssProp("background-origin", "content-box")])
-    _ =>
-      if u.has_prefix("bg-blend-") {
-        let mode = slice_after(u, "bg-blend-")
-        match mode {
-          "normal"
-          | "multiply"
-          | "screen"
-          | "overlay"
-          | "darken"
-          | "lighten"
-          | "color-dodge"
-          | "color-burn"
-          | "hard-light"
-          | "soft-light"
-          | "difference"
-          | "exclusion"
-          | "hue"
-          | "saturation"
-          | "color"
-          | "luminosity" => Some([SetCssProp("background-blend-mode", mode)])
-          _ => None
-        }
-      } else if u.has_prefix("bg-size-") {
-        unwrap_bracket(slice_after(u, "bg-size-")).map(fn(raw) {
-          [SetCssProp("background-size", raw)]
-        })
-      } else if u.has_prefix("bg-position-") {
-        unwrap_bracket(slice_after(u, "bg-position-")).map(fn(raw) {
-          [SetCssProp("background-position", raw)]
-        })
-      } else {
-        None
-      }
+  match bsearch_sv_kv2(bg_extra_prop_table, u) {
+    Some((prop, val)) => return Some([SetCssProp(prop, val)])
+    None => ()
+  }
+  if starts_with(u, "bg-blend-") {
+    let mode = slice_after(u, "bg-blend-")
+    match mode {
+      "normal"
+      | "multiply"
+      | "screen"
+      | "overlay"
+      | "darken"
+      | "lighten"
+      | "color-dodge"
+      | "color-burn"
+      | "hard-light"
+      | "soft-light"
+      | "difference"
+      | "exclusion"
+      | "hue"
+      | "saturation"
+      | "color"
+      | "luminosity" => Some([SetCssProp("background-blend-mode", mode)])
+      _ => None
+    }
+  } else if starts_with(u, "bg-size-") {
+    unwrap_bracket(slice_after(u, "bg-size-")).map(fn(raw) {
+      [SetCssProp("background-size", raw)]
+    })
+  } else if starts_with(u, "bg-position-") {
+    unwrap_bracket(slice_after(u, "bg-position-")).map(fn(raw) {
+      [SetCssProp("background-position", raw)]
+    })
+  } else {
+    None
   }
 }

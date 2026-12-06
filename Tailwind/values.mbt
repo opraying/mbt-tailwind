@@ -154,13 +154,13 @@ fn unwrap_paren_var(v : StringView) -> (String?, String)? {
   let inner = v.clamped_view(start=1, end=vlen - 1)
   match inner.split_once(":") {
     Some((h, rest)) =>
-      if rest.has_prefix("--") {
+      if starts_with(rest, "--") {
         Some((Some(h.to_owned()), rest.to_owned()))
       } else {
         None
       }
     None =>
-      if inner.has_prefix("--") {
+      if starts_with(inner, "--") {
         Some((None, inner.to_owned()))
       } else {
         None
@@ -177,7 +177,7 @@ fn unwrap_var_fn(raw : StringView) -> String? {
       match rest.strip_suffix(")") {
         Some(inner) => {
           let name = inner.trim()
-          if name.has_prefix("--") {
+          if starts_with(name, "--") {
             Some(name.to_owned())
           } else {
             None
@@ -297,7 +297,7 @@ fn css_var_color_expr(var_name : String, alpha : Double) -> String {
 
 ///|
 fn parse_color_token(design : DesignSystemSpec, v : StringView) -> ParsedColor? {
-  let (base, mod_opt) : (StringView, StringView?) = if v.has_prefix("[") {
+  let (base, mod_opt) : (StringView, StringView?) = if starts_with(v, "[") {
     match v.find("]") {
       Some(end_idx) => {
         let b = v.clamped_view(end=end_idx + 1)
@@ -310,7 +310,7 @@ fn parse_color_token(design : DesignSystemSpec, v : StringView) -> ParsedColor? 
       }
       None => return None
     }
-  } else if v.has_prefix("(") {
+  } else if starts_with(v, "(") {
     match v.find(")") {
       Some(end_idx) => {
         let b = v.clamped_view(end=end_idx + 1)
@@ -430,7 +430,7 @@ fn parse_length_val(
       return Some(CssLength::Points(sign * steps * design.tokens.spacing_unit))
     None => ()
   }
-  if allow_frac && v.contains("/") && !v.has_prefix("[") {
+  if allow_frac && v.contains("/") && !starts_with(v, "[") {
     match parse_fraction(v) {
       Some(f) => return Some(CssLength::Percent(sign * f * 100.0))
       None => return None
@@ -480,10 +480,10 @@ fn parse_length_val(
           }
         None => ()
       }
-      if s.has_prefix("calc(") ||
-        s.has_prefix("min(") ||
-        s.has_prefix("max(") ||
-        s.has_prefix("clamp(") {
+      if starts_with(s, "calc(") ||
+        starts_with(s, "min(") ||
+        starts_with(s, "max(") ||
+        starts_with(s, "clamp(") {
         let norm = normalize_css_math_spaces(s)
         return Some(
           CssLength::Raw(if neg { "calc((\{norm}) * -1)" } else { norm }),

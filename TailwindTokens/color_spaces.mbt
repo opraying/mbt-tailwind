@@ -117,8 +117,12 @@ fn parse_unit_or_pct(s : String, pct_scale : Double) -> Double? {
 }
 
 ///|
-fn parse_oklch_fn(s : String) -> UInt32? {
-  let inner = match s.strip_prefix("oklch(") {
+#inline(never)
+fn parse_color_fn_parts(
+  s : String,
+  prefix : String,
+) -> (String, String, String, Int32)? {
+  let inner = match s.strip_prefix(prefix) {
     Some(r) =>
       match r.strip_suffix(")") {
         Some(x) => x.to_owned()
@@ -130,18 +134,6 @@ fn parse_oklch_fn(s : String) -> UInt32? {
   if parts.length() != 3 && parts.length() != 4 {
     return None
   }
-  let l = match parse_unit_or_pct(parts[0], 1.0) {
-    Some(v) => v
-    None => return None
-  }
-  let c = match parse_unit_or_pct(parts[1], 0.4) {
-    Some(v) => v
-    None => return None
-  }
-  let h_rad = match parse_angle_rad(parts[2]) {
-    Some(v) => v
-    None => return None
-  }
   let alpha = if parts.length() == 4 {
     match parse_alpha_channel(parts[3]) {
       Some(v) => v
@@ -150,44 +142,47 @@ fn parse_oklch_fn(s : String) -> UInt32? {
   } else {
     255
   }
-  let a = c * @math.cos(h_rad)
-  let b = c * @math.sin(h_rad)
-  Some(oklab_to_u32(l, a, b, alpha))
+  Some((parts[0], parts[1], parts[2], alpha))
+}
+
+///|
+fn parse_oklch_fn(s : String) -> UInt32? {
+  let (p0, p1, p2, alpha) = match parse_color_fn_parts(s, "oklch(") {
+    Some(t) => t
+    None => return None
+  }
+  let l = match parse_unit_or_pct(p0, 1.0) {
+    Some(v) => v
+    None => return None
+  }
+  let c = match parse_unit_or_pct(p1, 0.4) {
+    Some(v) => v
+    None => return None
+  }
+  let h_rad = match parse_angle_rad(p2) {
+    Some(v) => v
+    None => return None
+  }
+  Some(oklab_to_u32(l, c * @math.cos(h_rad), c * @math.sin(h_rad), alpha))
 }
 
 ///|
 fn parse_oklab_fn(s : String) -> UInt32? {
-  let inner = match s.strip_prefix("oklab(") {
-    Some(r) =>
-      match r.strip_suffix(")") {
-        Some(x) => x.to_owned()
-        None => return None
-      }
+  let (p0, p1, p2, alpha) = match parse_color_fn_parts(s, "oklab(") {
+    Some(t) => t
     None => return None
   }
-  let parts = split_color_args(inner)
-  if parts.length() != 3 && parts.length() != 4 {
-    return None
-  }
-  let l = match parse_unit_or_pct(parts[0], 1.0) {
+  let l = match parse_unit_or_pct(p0, 1.0) {
     Some(v) => v
     None => return None
   }
-  let a = match parse_unit_or_pct(parts[1], 0.4) {
+  let a = match parse_unit_or_pct(p1, 0.4) {
     Some(v) => v
     None => return None
   }
-  let b = match parse_unit_or_pct(parts[2], 0.4) {
+  let b = match parse_unit_or_pct(p2, 0.4) {
     Some(v) => v
     None => return None
-  }
-  let alpha = if parts.length() == 4 {
-    match parse_alpha_channel(parts[3]) {
-      Some(v) => v
-      None => return None
-    }
-  } else {
-    255
   }
   Some(oklab_to_u32(l, a, b, alpha))
 }
@@ -235,112 +230,64 @@ fn cielab_to_u32(l : Double, a : Double, b : Double, alpha : Int32) -> UInt32 {
 
 ///|
 fn parse_lab_fn(s : String) -> UInt32? {
-  let inner = match s.strip_prefix("lab(") {
-    Some(r) =>
-      match r.strip_suffix(")") {
-        Some(x) => x.to_owned()
-        None => return None
-      }
+  let (p0, p1, p2, alpha) = match parse_color_fn_parts(s, "lab(") {
+    Some(t) => t
     None => return None
   }
-  let parts = split_color_args(inner)
-  if parts.length() != 3 && parts.length() != 4 {
-    return None
-  }
-  let l = match parse_unit_or_pct(parts[0], 100.0) {
+  let l = match parse_unit_or_pct(p0, 100.0) {
     Some(v) => v
     None => return None
   }
-  let a = match parse_unit_or_pct(parts[1], 125.0) {
+  let a = match parse_unit_or_pct(p1, 125.0) {
     Some(v) => v
     None => return None
   }
-  let b = match parse_unit_or_pct(parts[2], 125.0) {
+  let b = match parse_unit_or_pct(p2, 125.0) {
     Some(v) => v
     None => return None
-  }
-  let alpha = if parts.length() == 4 {
-    match parse_alpha_channel(parts[3]) {
-      Some(v) => v
-      None => return None
-    }
-  } else {
-    255
   }
   Some(cielab_to_u32(l, a, b, alpha))
 }
 
 ///|
 fn parse_lch_fn(s : String) -> UInt32? {
-  let inner = match s.strip_prefix("lch(") {
-    Some(r) =>
-      match r.strip_suffix(")") {
-        Some(x) => x.to_owned()
-        None => return None
-      }
+  let (p0, p1, p2, alpha) = match parse_color_fn_parts(s, "lch(") {
+    Some(t) => t
     None => return None
   }
-  let parts = split_color_args(inner)
-  if parts.length() != 3 && parts.length() != 4 {
-    return None
-  }
-  let l = match parse_unit_or_pct(parts[0], 100.0) {
+  let l = match parse_unit_or_pct(p0, 100.0) {
     Some(v) => v
     None => return None
   }
-  let c = match parse_unit_or_pct(parts[1], 150.0) {
+  let c = match parse_unit_or_pct(p1, 150.0) {
     Some(v) => v
     None => return None
   }
-  let h_rad = match parse_angle_rad(parts[2]) {
+  let h_rad = match parse_angle_rad(p2) {
     Some(v) => v
     None => return None
-  }
-  let alpha = if parts.length() == 4 {
-    match parse_alpha_channel(parts[3]) {
-      Some(v) => v
-      None => return None
-    }
-  } else {
-    255
   }
   Some(cielab_to_u32(l, c * @math.cos(h_rad), c * @math.sin(h_rad), alpha))
 }
 
 ///|
 fn parse_hwb_fn(s : String) -> UInt32? {
-  let inner = match s.strip_prefix("hwb(") {
-    Some(r) =>
-      match r.strip_suffix(")") {
-        Some(x) => x.to_owned()
-        None => return None
-      }
+  let (p0, p1, p2, alpha) = match parse_color_fn_parts(s, "hwb(") {
+    Some(t) => t
     None => return None
   }
-  let parts = split_color_args(inner)
-  if parts.length() != 3 && parts.length() != 4 {
-    return None
-  }
-  let h_rad = match parse_angle_rad(parts[0]) {
+  let h_rad = match parse_angle_rad(p0) {
     Some(v) => v
     None => return None
   }
   let h_deg = (h_rad * 180.0 / 3.141592653589793 % 360.0 + 360.0) % 360.0
-  let w = match parse_unit_or_pct(parts[1], 1.0) {
+  let w = match parse_unit_or_pct(p1, 1.0) {
     Some(v) => clamp01(v)
     None => return None
   }
-  let bl = match parse_unit_or_pct(parts[2], 1.0) {
+  let bl = match parse_unit_or_pct(p2, 1.0) {
     Some(v) => clamp01(v)
     None => return None
-  }
-  let alpha = if parts.length() == 4 {
-    match parse_alpha_channel(parts[3]) {
-      Some(v) => v
-      None => return None
-    }
-  } else {
-    255
   }
   if w + bl >= 1.0 {
     let gray = (w / (w + bl) * 255.0).round().to_int()
@@ -487,148 +434,194 @@ fn parse_color_mix_fn(s : String) -> UInt32? {
 }
 
 ///|
-fn parse_named_css_color(lower : String) -> UInt32? {
-  match lower {
-    "transparent" => Some(0x00000000U)
-    "aliceblue" => Some(0xF0F8FFFFU)
-    "antiquewhite" => Some(0xFAEBD7FFU)
-    "aqua" | "cyan" => Some(0x00FFFFFFU)
-    "aquamarine" => Some(0x7FFFD4FFU)
-    "azure" => Some(0xF0FFFFFFU)
-    "beige" => Some(0xF5F5DCFFU)
-    "bisque" => Some(0xFFE4C4FFU)
-    "black" => Some(0x000000FFU)
-    "blanchedalmond" => Some(0xFFEBCDFFU)
-    "blue" => Some(0x0000FFFFU)
-    "blueviolet" => Some(0x8A2BE2FFU)
-    "brown" => Some(0xA52A2AFFU)
-    "burlywood" => Some(0xDEB887FFU)
-    "cadetblue" => Some(0x5F9EA0FFU)
-    "chartreuse" => Some(0x7FFF00FFU)
-    "chocolate" => Some(0xD2691EFFU)
-    "coral" => Some(0xFF7F50FFU)
-    "cornflowerblue" => Some(0x6495EDFFU)
-    "cornsilk" => Some(0xFFF8DCFFU)
-    "crimson" => Some(0xDC143CFFU)
-    "darkblue" => Some(0x00008BFFU)
-    "darkcyan" => Some(0x008B8BFFU)
-    "darkgoldenrod" => Some(0xB8860BFFU)
-    "darkgray" | "darkgrey" => Some(0xA9A9A9FFU)
-    "darkgreen" => Some(0x006400FFU)
-    "darkkhaki" => Some(0xBDB76BFFU)
-    "darkmagenta" => Some(0x8B008BFFU)
-    "darkolivegreen" => Some(0x556B2FFFU)
-    "darkorange" => Some(0xFF8C00FFU)
-    "darkorchid" => Some(0x9932CCFFU)
-    "darkred" => Some(0x8B0000FFU)
-    "darksalmon" => Some(0xE9967AFFU)
-    "darkseagreen" => Some(0x8FBC8FFFU)
-    "darkslateblue" => Some(0x483D8BFFU)
-    "darkslategray" | "darkslategrey" => Some(0x2F4F4FFFU)
-    "darkturquoise" => Some(0x00CED1FFU)
-    "darkviolet" => Some(0x9400D3FFU)
-    "deeppink" => Some(0xFF1493FFU)
-    "deepskyblue" => Some(0x00BFFFFFU)
-    "dimgray" | "dimgrey" => Some(0x696969FFU)
-    "dodgerblue" => Some(0x1E90FFFFU)
-    "firebrick" => Some(0xB22222FFU)
-    "floralwhite" => Some(0xFFFAF0FFU)
-    "forestgreen" => Some(0x228B22FFU)
-    "fuchsia" | "magenta" => Some(0xFF00FFFFU)
-    "gainsboro" => Some(0xDCDCDCFFU)
-    "ghostwhite" => Some(0xF8F8FFFFU)
-    "gold" => Some(0xFFD700FFU)
-    "goldenrod" => Some(0xDAA520FFU)
-    "gray" | "grey" => Some(0x808080FFU)
-    "green" => Some(0x008000FFU)
-    "greenyellow" => Some(0xADFF2FFFU)
-    "honeydew" => Some(0xF0FFF0FFU)
-    "hotpink" => Some(0xFF69B4FFU)
-    "indianred" => Some(0xCD5C5CFFU)
-    "indigo" => Some(0x4B0082FFU)
-    "ivory" => Some(0xFFFFF0FFU)
-    "khaki" => Some(0xF0E68CFFU)
-    "lavender" => Some(0xE6E6FAFFU)
-    "lavenderblush" => Some(0xFFF0F5FFU)
-    "lawngreen" => Some(0x7CFC00FFU)
-    "lemonchiffon" => Some(0xFFFACDFFU)
-    "lightblue" => Some(0xADD8E6FFU)
-    "lightcoral" => Some(0xF08080FFU)
-    "lightcyan" => Some(0xE0FFFFFFU)
-    "lightgoldenrodyellow" => Some(0xFAFAD2FFU)
-    "lightgray" | "lightgrey" => Some(0xD3D3D3FFU)
-    "lightgreen" => Some(0x90EE90FFU)
-    "lightpink" => Some(0xFFB6C1FFU)
-    "lightsalmon" => Some(0xFFA07AFFU)
-    "lightseagreen" => Some(0x20B2AAFFU)
-    "lightskyblue" => Some(0x87CEFAFFU)
-    "lightslategray" | "lightslategrey" => Some(0x778899FFU)
-    "lightsteelblue" => Some(0xB0C4DEFFU)
-    "lightyellow" => Some(0xFFFFE0FFU)
-    "lime" => Some(0x00FF00FFU)
-    "limegreen" => Some(0x32CD32FFU)
-    "linen" => Some(0xFAF0E6FFU)
-    "maroon" => Some(0x800000FFU)
-    "mediumaquamarine" => Some(0x66CDAAFFU)
-    "mediumblue" => Some(0x0000CDFFU)
-    "mediumorchid" => Some(0xBA55D3FFU)
-    "mediumpurple" => Some(0x9370DBFFU)
-    "mediumseagreen" => Some(0x3CB371FFU)
-    "mediumslateblue" => Some(0x7B68EEFFU)
-    "mediumspringgreen" => Some(0x00FA9AFFU)
-    "mediumturquoise" => Some(0x48D1CCFFU)
-    "mediumvioletred" => Some(0xC71585FFU)
-    "midnightblue" => Some(0x191970FFU)
-    "mintcream" => Some(0xF5FFFAFFU)
-    "mistyrose" => Some(0xFFE4E1FFU)
-    "moccasin" => Some(0xFFE4B5FFU)
-    "navajowhite" => Some(0xFFDEADFFU)
-    "navy" => Some(0x000080FFU)
-    "oldlace" => Some(0xFDF5E6FFU)
-    "olive" => Some(0x808000FFU)
-    "olivedrab" => Some(0x6B8E23FFU)
-    "orange" => Some(0xFFA500FFU)
-    "orangered" => Some(0xFF4500FFU)
-    "orchid" => Some(0xDA70D6FFU)
-    "palegoldenrod" => Some(0xEEE8AAFFU)
-    "palegreen" => Some(0x98FB98FFU)
-    "paleturquoise" => Some(0xAFEEEEFFU)
-    "palevioletred" => Some(0xDB7093FFU)
-    "papayawhip" => Some(0xFFEFD5FFU)
-    "peachpuff" => Some(0xFFDAB9FFU)
-    "peru" => Some(0xCD853FFFU)
-    "pink" => Some(0xFFC0CBFFU)
-    "plum" => Some(0xDDA0DDFFU)
-    "powderblue" => Some(0xB0E0E6FFU)
-    "purple" => Some(0x800080FFU)
-    "rebeccapurple" => Some(0x663399FFU)
-    "red" => Some(0xFF0000FFU)
-    "rosybrown" => Some(0xBC8F8FFFU)
-    "royalblue" => Some(0x4169E1FFU)
-    "saddlebrown" => Some(0x8B4513FFU)
-    "salmon" => Some(0xFA8072FFU)
-    "sandybrown" => Some(0xF4A460FFU)
-    "seagreen" => Some(0x2E8B57FFU)
-    "seashell" => Some(0xFFF5EEFFU)
-    "sienna" => Some(0xA0522DFFU)
-    "silver" => Some(0xC0C0C0FFU)
-    "skyblue" => Some(0x87CEEBFFU)
-    "slateblue" => Some(0x6A5ACDFFU)
-    "slategray" | "slategrey" => Some(0x708090FFU)
-    "snow" => Some(0xFFFAFAFFU)
-    "springgreen" => Some(0x00FF7FFFU)
-    "steelblue" => Some(0x4682B4FFU)
-    "tan" => Some(0xD2B48CFFU)
-    "teal" => Some(0x008080FFU)
-    "thistle" => Some(0xD8BFD8FFU)
-    "tomato" => Some(0xFF6347FFU)
-    "turquoise" => Some(0x40E0D0FFU)
-    "violet" => Some(0xEE82EEFFU)
-    "wheat" => Some(0xF5DEB3FFU)
-    "white" => Some(0xFFFFFFFFU)
-    "whitesmoke" => Some(0xF5F5F5FFU)
-    "yellow" => Some(0xFFFF00FFU)
-    "yellowgreen" => Some(0x9ACD32FFU)
-    _ => None
+let named_css_colors : ReadOnlyArray[(String, UInt32)] = [
+  ("aliceblue", 0xF0F8FFFFU),
+  ("antiquewhite", 0xFAEBD7FFU),
+  ("aqua", 0x00FFFFFFU),
+  ("aquamarine", 0x7FFFD4FFU),
+  ("azure", 0xF0FFFFFFU),
+  ("beige", 0xF5F5DCFFU),
+  ("bisque", 0xFFE4C4FFU),
+  ("black", 0x000000FFU),
+  ("blanchedalmond", 0xFFEBCDFFU),
+  ("blue", 0x0000FFFFU),
+  ("blueviolet", 0x8A2BE2FFU),
+  ("brown", 0xA52A2AFFU),
+  ("burlywood", 0xDEB887FFU),
+  ("cadetblue", 0x5F9EA0FFU),
+  ("chartreuse", 0x7FFF00FFU),
+  ("chocolate", 0xD2691EFFU),
+  ("coral", 0xFF7F50FFU),
+  ("cornflowerblue", 0x6495EDFFU),
+  ("cornsilk", 0xFFF8DCFFU),
+  ("crimson", 0xDC143CFFU),
+  ("cyan", 0x00FFFFFFU),
+  ("darkblue", 0x00008BFFU),
+  ("darkcyan", 0x008B8BFFU),
+  ("darkgoldenrod", 0xB8860BFFU),
+  ("darkgray", 0xA9A9A9FFU),
+  ("darkgreen", 0x006400FFU),
+  ("darkgrey", 0xA9A9A9FFU),
+  ("darkkhaki", 0xBDB76BFFU),
+  ("darkmagenta", 0x8B008BFFU),
+  ("darkolivegreen", 0x556B2FFFU),
+  ("darkorange", 0xFF8C00FFU),
+  ("darkorchid", 0x9932CCFFU),
+  ("darkred", 0x8B0000FFU),
+  ("darksalmon", 0xE9967AFFU),
+  ("darkseagreen", 0x8FBC8FFFU),
+  ("darkslateblue", 0x483D8BFFU),
+  ("darkslategray", 0x2F4F4FFFU),
+  ("darkslategrey", 0x2F4F4FFFU),
+  ("darkturquoise", 0x00CED1FFU),
+  ("darkviolet", 0x9400D3FFU),
+  ("deeppink", 0xFF1493FFU),
+  ("deepskyblue", 0x00BFFFFFU),
+  ("dimgray", 0x696969FFU),
+  ("dimgrey", 0x696969FFU),
+  ("dodgerblue", 0x1E90FFFFU),
+  ("firebrick", 0xB22222FFU),
+  ("floralwhite", 0xFFFAF0FFU),
+  ("forestgreen", 0x228B22FFU),
+  ("fuchsia", 0xFF00FFFFU),
+  ("gainsboro", 0xDCDCDCFFU),
+  ("ghostwhite", 0xF8F8FFFFU),
+  ("gold", 0xFFD700FFU),
+  ("goldenrod", 0xDAA520FFU),
+  ("gray", 0x808080FFU),
+  ("green", 0x008000FFU),
+  ("greenyellow", 0xADFF2FFFU),
+  ("grey", 0x808080FFU),
+  ("honeydew", 0xF0FFF0FFU),
+  ("hotpink", 0xFF69B4FFU),
+  ("indianred", 0xCD5C5CFFU),
+  ("indigo", 0x4B0082FFU),
+  ("ivory", 0xFFFFF0FFU),
+  ("khaki", 0xF0E68CFFU),
+  ("lavender", 0xE6E6FAFFU),
+  ("lavenderblush", 0xFFF0F5FFU),
+  ("lawngreen", 0x7CFC00FFU),
+  ("lemonchiffon", 0xFFFACDFFU),
+  ("lightblue", 0xADD8E6FFU),
+  ("lightcoral", 0xF08080FFU),
+  ("lightcyan", 0xE0FFFFFFU),
+  ("lightgoldenrodyellow", 0xFAFAD2FFU),
+  ("lightgray", 0xD3D3D3FFU),
+  ("lightgreen", 0x90EE90FFU),
+  ("lightgrey", 0xD3D3D3FFU),
+  ("lightpink", 0xFFB6C1FFU),
+  ("lightsalmon", 0xFFA07AFFU),
+  ("lightseagreen", 0x20B2AAFFU),
+  ("lightskyblue", 0x87CEFAFFU),
+  ("lightslategray", 0x778899FFU),
+  ("lightslategrey", 0x778899FFU),
+  ("lightsteelblue", 0xB0C4DEFFU),
+  ("lightyellow", 0xFFFFE0FFU),
+  ("lime", 0x00FF00FFU),
+  ("limegreen", 0x32CD32FFU),
+  ("linen", 0xFAF0E6FFU),
+  ("magenta", 0xFF00FFFFU),
+  ("maroon", 0x800000FFU),
+  ("mediumaquamarine", 0x66CDAAFFU),
+  ("mediumblue", 0x0000CDFFU),
+  ("mediumorchid", 0xBA55D3FFU),
+  ("mediumpurple", 0x9370DBFFU),
+  ("mediumseagreen", 0x3CB371FFU),
+  ("mediumslateblue", 0x7B68EEFFU),
+  ("mediumspringgreen", 0x00FA9AFFU),
+  ("mediumturquoise", 0x48D1CCFFU),
+  ("mediumvioletred", 0xC71585FFU),
+  ("midnightblue", 0x191970FFU),
+  ("mintcream", 0xF5FFFAFFU),
+  ("mistyrose", 0xFFE4E1FFU),
+  ("moccasin", 0xFFE4B5FFU),
+  ("navajowhite", 0xFFDEADFFU),
+  ("navy", 0x000080FFU),
+  ("oldlace", 0xFDF5E6FFU),
+  ("olive", 0x808000FFU),
+  ("olivedrab", 0x6B8E23FFU),
+  ("orange", 0xFFA500FFU),
+  ("orangered", 0xFF4500FFU),
+  ("orchid", 0xDA70D6FFU),
+  ("palegoldenrod", 0xEEE8AAFFU),
+  ("palegreen", 0x98FB98FFU),
+  ("paleturquoise", 0xAFEEEEFFU),
+  ("palevioletred", 0xDB7093FFU),
+  ("papayawhip", 0xFFEFD5FFU),
+  ("peachpuff", 0xFFDAB9FFU),
+  ("peru", 0xCD853FFFU),
+  ("pink", 0xFFC0CBFFU),
+  ("plum", 0xDDA0DDFFU),
+  ("powderblue", 0xB0E0E6FFU),
+  ("purple", 0x800080FFU),
+  ("rebeccapurple", 0x663399FFU),
+  ("red", 0xFF0000FFU),
+  ("rosybrown", 0xBC8F8FFFU),
+  ("royalblue", 0x4169E1FFU),
+  ("saddlebrown", 0x8B4513FFU),
+  ("salmon", 0xFA8072FFU),
+  ("sandybrown", 0xF4A460FFU),
+  ("seagreen", 0x2E8B57FFU),
+  ("seashell", 0xFFF5EEFFU),
+  ("sienna", 0xA0522DFFU),
+  ("silver", 0xC0C0C0FFU),
+  ("skyblue", 0x87CEEBFFU),
+  ("slateblue", 0x6A5ACDFFU),
+  ("slategray", 0x708090FFU),
+  ("slategrey", 0x708090FFU),
+  ("snow", 0xFFFAFAFFU),
+  ("springgreen", 0x00FF7FFFU),
+  ("steelblue", 0x4682B4FFU),
+  ("tan", 0xD2B48CFFU),
+  ("teal", 0x008080FFU),
+  ("thistle", 0xD8BFD8FFU),
+  ("tomato", 0xFF6347FFU),
+  ("transparent", 0x00000000U),
+  ("turquoise", 0x40E0D0FFU),
+  ("violet", 0xEE82EEFFU),
+  ("wheat", 0xF5DEB3FFU),
+  ("white", 0xFFFFFFFFU),
+  ("whitesmoke", 0xF5F5F5FFU),
+  ("yellow", 0xFFFF00FFU),
+  ("yellowgreen", 0x9ACD32FFU),
+]
+
+///|
+fn str_cmp_lex(a : String, b : String) -> Int32 {
+  let la = a.length()
+  let lb = b.length()
+  let n = if la < lb { la } else { lb }
+  for i in 0..<n {
+    let ca = a.unsafe_get(i)
+    let cb = b.unsafe_get(i)
+    if ca != cb {
+      return if ca < cb { -1 } else { 1 }
+    }
   }
+  if la < lb {
+    -1
+  } else if la > lb {
+    1
+  } else {
+    0
+  }
+}
+
+///|
+fn parse_named_css_color(lower : String) -> UInt32? {
+  let mut lo = 0
+  let mut hi = named_css_colors.length() - 1
+  while lo <= hi {
+    let mid = lo + (hi - lo) / 2
+    let entry = named_css_colors[mid]
+    let c = str_cmp_lex(lower, entry.0)
+    if c == 0 {
+      return Some(entry.1)
+    } else if c < 0 {
+      hi = mid - 1
+    } else {
+      lo = mid + 1
+    }
+  }
+  None
 }

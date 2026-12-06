@@ -383,14 +383,17 @@ fn apply_one_decl(
 }
 
 ///|
-/// Apply all matching rules in `self` onto `style` and `props` using `ctx` and `design`.
-pub fn CompiledClassList::apply_with_props(
+fn CompiledClassList::apply_with_props_core(
   self : CompiledClassList,
   ctx : TwContext,
   design : DesignSystemSpec,
   style : ResolvedStyle,
   props : ClassProps,
-) -> Unit {
+) -> (Bool, Bool, Bool, Bool) {
+  let mut has_shadows = false
+  let mut has_gradient = false
+  let mut has_filter = false
+  let mut has_backdrop = false
   let mut current = ctx.current_color
   let need_text_scan = self.has_text_color &&
     ((self.deps & TW_DEP_CURRENT_COLOR) != 0U || self.has_parts)
@@ -527,7 +530,7 @@ pub fn CompiledClassList::apply_with_props(
           None => ()
         }
         style.box_shadows = layers
-        style.box_shadow = Some(@tokens.box_shadows_to_css(layers))
+        has_shadows = true
       }
       if parts.gradient_cleared {
         style.gradient = None
@@ -555,7 +558,7 @@ pub fn CompiledClassList::apply_with_props(
             )
             let g : GradientSpec = { kind, stops, }
             style.gradient = Some(g)
-            style.background_image = Some(g.to_css())
+            has_gradient = true
           }
           None => ()
         }
@@ -563,14 +566,14 @@ pub fn CompiledClassList::apply_with_props(
       match parts.filter {
         Some(f) if !f.is_empty() => {
           style.filter = Some(f)
-          style.filter_css = Some(f.to_css())
+          has_filter = true
         }
         _ => ()
       }
       match parts.backdrop_filter {
         Some(bf) if !bf.is_empty() => {
           style.backdrop_filter = Some(bf)
-          style.backdrop_filter_css = Some(bf.to_css())
+          has_backdrop = true
         }
         _ => ()
       }
@@ -628,6 +631,57 @@ pub fn CompiledClassList::apply_with_props(
         style.row_gap = Some(l)
       }
     _ => ()
+  }
+  (has_shadows, has_gradient, has_filter, has_backdrop)
+}
+
+///|
+/// Apply all matching rules in `self` onto `style` and `props` using `ctx` and
+/// `design`, updating structured typed fields only (omitting CSS string
+/// formatting of `box_shadow`, `background_image`, `filter_css`, and
+/// `backdrop_filter_css` so native backends can DCE CSS serializers).
+pub fn CompiledClassList::apply_with_props_typed(
+  self : CompiledClassList,
+  ctx : TwContext,
+  design : DesignSystemSpec,
+  style : ResolvedStyle,
+  props : ClassProps,
+) -> Unit {
+  ignore(self.apply_with_props_core(ctx, design, style, props))
+}
+
+///|
+/// Apply all matching rules in `self` onto `style` and `props` using `ctx` and `design`.
+pub fn CompiledClassList::apply_with_props(
+  self : CompiledClassList,
+  ctx : TwContext,
+  design : DesignSystemSpec,
+  style : ResolvedStyle,
+  props : ClassProps,
+) -> Unit {
+  let (has_shadows, has_gradient, has_filter, has_backdrop) = self.apply_with_props_core(
+    ctx, design, style, props,
+  )
+  if has_shadows {
+    style.box_shadow = Some(@tokens.box_shadows_to_css(style.box_shadows))
+  }
+  if has_gradient {
+    match style.gradient {
+      Some(g) => style.background_image = Some(g.to_css())
+      None => ()
+    }
+  }
+  if has_filter {
+    match style.filter {
+      Some(f) => style.filter_css = Some(f.to_css())
+      None => ()
+    }
+  }
+  if has_backdrop {
+    match style.backdrop_filter {
+      Some(bf) => style.backdrop_filter_css = Some(bf.to_css())
+      None => ()
+    }
   }
 }
 

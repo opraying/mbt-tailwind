@@ -637,63 +637,38 @@ pub fn normalize_font_family_stack(raw : StringView) -> String {
 }
 
 ///|
-fn sort_string_array(arr : Array[String]) -> Unit {
-  arr.sort_by(fn(a, b) { a.compare(b) })
-}
-
-///|
-fn sorted_keys_u32(m : Map[String, UInt32]) -> Array[String] {
-  let keys : Array[String] = []
+fn[V] sorted_map_keys(m : Map[String, V]) -> Array[String] {
+  let keys : Array[String] = Array(capacity=m.length())
   m.each(fn(k, _) { keys.push(k) })
-  sort_string_array(keys)
+  keys.sort()
   keys
 }
 
 ///|
-fn sorted_keys_f64(m : Map[String, Double]) -> Array[String] {
-  let keys : Array[String] = []
-  m.each(fn(k, _) { keys.push(k) })
-  sort_string_array(keys)
-  keys
-}
-
-///|
-fn sorted_keys_str(m : Map[String, String]) -> Array[String] {
-  let keys : Array[String] = []
-  m.each(fn(k, _) { keys.push(k) })
-  sort_string_array(keys)
-  keys
-}
-
-///|
-fn sorted_keys_text(m : Map[String, TextScaleEntry]) -> Array[String] {
-  let keys : Array[String] = []
-  m.each(fn(k, _) { keys.push(k) })
-  sort_string_array(keys)
-  keys
-}
-
-///|
-fn sorted_keys_shadow(m : Map[String, Array[BoxShadowSpec]]) -> Array[String] {
-  let keys : Array[String] = []
-  m.each(fn(k, _) { keys.push(k) })
-  sort_string_array(keys)
-  keys
-}
-
-///|
-fn sorted_keys_spring(
-  m : Map[String, (Double, Double, Double)],
-) -> Array[String] {
-  let keys : Array[String] = []
-  m.each(fn(k, _) { keys.push(k) })
-  sort_string_array(keys)
-  keys
-}
-
-///|
-fn fnv1a_feed_str(h : UInt64, s : String) -> UInt64 {
+#inline(never)
+fn fnv1a_feed_u64(h : UInt64, v : UInt64) -> UInt64 {
   let mut acc = h
+  acc = (acc ^ (v & 0xFFUL)) * 0x00000100000001B3UL
+  acc = (acc ^ ((v >> 8) & 0xFFUL)) * 0x00000100000001B3UL
+  acc = (acc ^ ((v >> 16) & 0xFFUL)) * 0x00000100000001B3UL
+  acc = (acc ^ ((v >> 24) & 0xFFUL)) * 0x00000100000001B3UL
+  acc = (acc ^ ((v >> 32) & 0xFFUL)) * 0x00000100000001B3UL
+  acc = (acc ^ ((v >> 40) & 0xFFUL)) * 0x00000100000001B3UL
+  acc = (acc ^ ((v >> 48) & 0xFFUL)) * 0x00000100000001B3UL
+  (acc ^ ((v >> 56) & 0xFFUL)) * 0x00000100000001B3UL
+}
+
+///|
+fn fnv1a_feed_f64(h : UInt64, v : Double) -> UInt64 {
+  // Normalize -0.0 to +0.0 so semantically equal floats hash identically.
+  let bits = if v == 0.0 { 0UL } else { v.reinterpret_as_uint64() }
+  fnv1a_feed_u64(h, bits)
+}
+
+///|
+#inline(never)
+fn fnv1a_feed_str(h : UInt64, s : String) -> UInt64 {
+  let mut acc = fnv1a_feed_u64(h, s.length().to_uint64())
   let len = s.length()
   for i = 0; i < len; i = i + 1 {
     acc = (acc ^ s.unsafe_get(i).to_uint64()) * 0x00000100000001B3UL
@@ -713,88 +688,112 @@ fn u64_to_hex(v : UInt64) -> String {
 }
 
 ///|
-fn compute_design_cache_key(spec : DesignSystemSpec) -> String {
-  let buf = StringBuilder()
-  buf.write_string(spec.name)
-  buf.write_string("|sp=")
-  buf.write_string(spec.tokens.spacing_unit.to_string())
-  buf.write_string("|cv=")
-  buf.write_string(spec.tokens.corner_curve.name())
-  for k in sorted_keys_u32(spec.tokens.light) {
-    buf.write_string("|l:")
-    buf.write_string(k)
-    buf.write_string("=")
-    buf.write_string(spec.tokens.light[k].to_string())
-  }
-  for k in sorted_keys_u32(spec.tokens.dark) {
-    buf.write_string("|d:")
-    buf.write_string(k)
-    buf.write_string("=")
-    buf.write_string(spec.tokens.dark[k].to_string())
-  }
-  for k in sorted_keys_f64(spec.tokens.numbers) {
-    buf.write_string("|n:")
-    buf.write_string(k)
-    buf.write_string("=")
-    buf.write_string(spec.tokens.numbers[k].to_string())
-  }
-  for k in sorted_keys_f64(spec.tokens.radii) {
-    buf.write_string("|r:")
-    buf.write_string(k)
-    buf.write_string("=")
-    buf.write_string(spec.tokens.radii[k].to_string())
-  }
-  for k in sorted_keys_f64(spec.tokens.border_widths) {
-    buf.write_string("|b:")
-    buf.write_string(k)
-    buf.write_string("=")
-    buf.write_string(spec.tokens.border_widths[k].to_string())
-  }
-  for k in sorted_keys_str(spec.tokens.fonts) {
-    buf.write_string("|f:")
-    buf.write_string(k)
-    buf.write_string("=")
-    buf.write_string(spec.tokens.fonts[k])
-  }
-  for k in sorted_keys_text(spec.tokens.text_scale) {
-    let e = spec.tokens.text_scale[k]
-    buf.write_string("|t:")
-    buf.write_string(k)
-    buf.write_string("=")
-    buf.write_string(e.font_size.to_string())
-    buf.write_string("/")
-    buf.write_string(e.line_height.to_string())
-  }
-  for k in sorted_keys_shadow(spec.tokens.shadows) {
-    buf.write_string("|sh:")
-    buf.write_string(k)
-    buf.write_string("=")
-    buf.write_string(box_shadows_to_css(spec.tokens.shadows[k]))
-  }
-  for k in sorted_keys_f64(spec.tokens.durations) {
-    buf.write_string("|dur:")
-    buf.write_string(k)
-    buf.write_string("=")
-    buf.write_string(spec.tokens.durations[k].to_string())
-  }
-  for k in sorted_keys_spring(spec.tokens.springs) {
-    let (stiff, damp, mass) = spec.tokens.springs[k]
-    buf.write_string("|spr:")
-    buf.write_string(k)
-    buf.write_string("=")
-    buf.write_string(stiff.to_string())
-    buf.write_string(",")
-    buf.write_string(damp.to_string())
-    buf.write_string(",")
-    buf.write_string(mass.to_string())
-  }
-  let raw = buf.to_string()
-  let h1 = fnv1a_feed_str(0xCBF29CE484222325UL, raw)
-  let h2 = fnv1a_feed_str(
-    fnv1a_feed_str(fnv1a_feed_str(0x84222325CBF29CE4UL, raw), "#"),
-    raw.length().to_string(),
+#inline(never)
+fn fmix64(x : UInt64) -> UInt64 {
+  let mut v = x ^ (x >> 33)
+  v = v * 0xFF51AFD7ED558CCDUL
+  v = v ^ (v >> 33)
+  v = v * 0xC4CEB9FE1A85EC53UL
+  v ^ (v >> 33)
+}
+
+///|
+#inline(never)
+fn hash_map_finish(
+  h1_in : UInt64,
+  h2_in : UInt64,
+  tag : UInt64,
+  len : Int32,
+  sum1 : UInt64,
+  sum2 : UInt64,
+) -> (UInt64, UInt64) {
+  let h1 = fnv1a_feed_u64(
+    fnv1a_feed_u64(fnv1a_feed_u64(h1_in, tag), len.to_uint64()),
+    sum1,
   )
-  spec.name + "#" + u64_to_hex(h1) + u64_to_hex(h2)
+  let h2 = fnv1a_feed_u64(
+    fnv1a_feed_u64(
+      fnv1a_feed_u64(h2_in, tag ^ 0x9E3779B97F4A7C15UL),
+      len.to_uint64(),
+    ),
+    sum2,
+  )
+  (h1, h2)
+}
+
+///|
+/// Order-independent 128-bit multiset hash over a `Map[String, V]`.
+/// Each `(k, v)` is hashed independently across two distinct 64-bit lanes
+/// (`seed1`, `seed2`) and combined via wrapping addition after `fmix64`
+/// avalanche so the digest is deterministic regardless of iteration order,
+/// needs no temporary array or sort, and preserves full 128-bit collision
+/// resistance on both keys and values.
+fn[V] hash_map_entries(
+  h1_in : UInt64,
+  h2_in : UInt64,
+  tag : UInt64,
+  m : Map[String, V],
+  feed : (UInt64, V) -> UInt64,
+) -> (UInt64, UInt64) {
+  let seed1 = 0xCBF29CE484222325UL ^ (tag * 0x9E3779B97F4A7C15UL)
+  let seed2 = 0x84222325CBF29CE4UL ^ (tag * 0x517CC1B727220A95UL)
+  let mut sum1 = 0UL
+  let mut sum2 = 0UL
+  m.each(fn(k, v) {
+    let e1 = feed(fnv1a_feed_str(seed1, k), v)
+    let e2 = feed(fnv1a_feed_str(seed2, k), v)
+    sum1 = sum1 + fmix64(e1)
+    sum2 = sum2 + fmix64(e2)
+  })
+  hash_map_finish(h1_in, h2_in, tag, m.length(), sum1, sum2)
+}
+
+///|
+fn compute_design_cache_key(spec : DesignSystemSpec) -> String {
+  let mut h1 = fnv1a_feed_str(0xCBF29CE484222325UL, spec.name)
+  let mut h2 = fnv1a_feed_str(0x84222325CBF29CE4UL, spec.name)
+  h1 = fnv1a_feed_f64(h1, spec.tokens.spacing_unit)
+  h2 = fnv1a_feed_f64(h2, spec.tokens.spacing_unit)
+  h1 = fnv1a_feed_str(h1, spec.tokens.corner_curve.name())
+  h2 = fnv1a_feed_str(h2, spec.tokens.corner_curve.name())
+  let feed_u32 = fn(h : UInt64, v : UInt32) { fnv1a_feed_u64(h, v.to_uint64()) }
+  let feed_f64 = fn(h : UInt64, v : Double) { fnv1a_feed_f64(h, v) }
+  let feed_str = fn(h : UInt64, v : String) { fnv1a_feed_str(h, v) }
+  let (a1, a2) = hash_map_entries(h1, h2, 1UL, spec.tokens.light, feed_u32)
+  let (b1, b2) = hash_map_entries(a1, a2, 2UL, spec.tokens.dark, feed_u32)
+  let (c1, c2) = hash_map_entries(b1, b2, 3UL, spec.tokens.numbers, feed_f64)
+  let (d1, d2) = hash_map_entries(c1, c2, 4UL, spec.tokens.radii, feed_f64)
+  let (e1, e2) = hash_map_entries(
+    d1,
+    d2,
+    5UL,
+    spec.tokens.border_widths,
+    feed_f64,
+  )
+  let (f1, f2) = hash_map_entries(e1, e2, 6UL, spec.tokens.fonts, feed_str)
+  let (g1, g2) = hash_map_entries(f1, f2, 7UL, spec.tokens.text_scale, fn(
+    h,
+    e,
+  ) {
+    fnv1a_feed_f64(fnv1a_feed_f64(h, e.font_size), e.line_height)
+  })
+  let (i1, i2) = hash_map_entries(g1, g2, 8UL, spec.tokens.shadows, fn(h, arr) {
+    let mut acc = fnv1a_feed_u64(h, arr.length().to_uint64())
+    for s in arr {
+      acc = fnv1a_feed_f64(acc, s.dx)
+      acc = fnv1a_feed_f64(acc, s.dy)
+      acc = fnv1a_feed_f64(acc, s.blur)
+      acc = fnv1a_feed_f64(acc, s.spread)
+      acc = fnv1a_feed_u64(acc, s.color.to_uint64())
+      acc = fnv1a_feed_u64(acc, if s.inset { 1UL } else { 0UL })
+    }
+    acc
+  })
+  let (j1, j2) = hash_map_entries(i1, i2, 9UL, spec.tokens.durations, feed_f64)
+  let (k1, k2) = hash_map_entries(j1, j2, 10UL, spec.tokens.springs, fn(h, sp) {
+    fnv1a_feed_f64(fnv1a_feed_f64(fnv1a_feed_f64(h, sp.0), sp.1), sp.2)
+  })
+  spec.name + "#" + u64_to_hex(k1) + u64_to_hex(k2)
 }
 
 ///|

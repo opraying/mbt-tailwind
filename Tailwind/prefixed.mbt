@@ -28,13 +28,13 @@ fn parse_decoration_utility(
   }
   match unwrap_bracket(vs) {
     Some(raw) =>
-      if raw.has_prefix("length:") {
+      if starts_with(raw, "length:") {
         return Some([SetTextDecorationThickness(strip_hint(raw, "length"))])
-      } else if !raw.has_prefix("#") &&
-        !raw.has_prefix("rgb") &&
-        !raw.has_prefix("hsl") &&
-        !raw.has_prefix("oklch") &&
-        !raw.has_prefix("color:") &&
+      } else if !starts_with(raw, "#") &&
+        !starts_with(raw, "rgb") &&
+        !starts_with(raw, "hsl") &&
+        !starts_with(raw, "oklch") &&
+        !starts_with(raw, "color:") &&
         parse_css_length_px(raw) is Some(_) {
         return Some([SetTextDecorationThickness(raw)])
       }
@@ -53,6 +53,96 @@ fn parse_decoration_utility(
 }
 
 ///|
+priv enum SizeProp {
+  MinW
+  MaxW
+  MinH
+  MaxH
+  W
+  H
+  Basis
+  Size
+}
+
+///|
+let size_prop_table : ReadOnlyArray[(String, SizeProp)] = [
+  ("min-w-", MinW),
+  ("max-w-", MaxW),
+  ("min-h-", MinH),
+  ("max-h-", MaxH),
+  ("w-", W),
+  ("h-", H),
+  ("basis-", Basis),
+  ("size-", Size),
+]
+
+///|
+priv enum GridPosProp {
+  ColSpan
+  ColStart
+  ColEnd
+  RowSpan
+  RowStart
+  RowEnd
+}
+
+///|
+let grid_pos_table : ReadOnlyArray[(String, GridPosProp)] = [
+  ("col-span-", ColSpan),
+  ("col-start-", ColStart),
+  ("col-end-", ColEnd),
+  ("row-span-", RowSpan),
+  ("row-start-", RowStart),
+  ("row-end-", RowEnd),
+]
+
+///|
+let align_keyword_table : ReadOnlyArray[String] = [
+  "baseline", "bottom", "middle", "sub", "super", "text-bottom", "text-top", "top",
+]
+
+///|
+fn parse_aspect_fraction(s : String) -> Array[TwDecl]? {
+  match s.split_once("/") {
+    Some((a_s, b_s)) =>
+      match
+        (
+          parse_bare_nonneg_int(a_s.to_owned()),
+          parse_bare_nonneg_int(b_s.to_owned()),
+        ) {
+        (Some(a), Some(b)) if a > 0 && b > 0 =>
+          Some([SetAspectRatioFraction(a, b)])
+        _ => None
+      }
+    None => None
+  }
+}
+
+///|
+fn parse_grid_template(vs : String, is_cols : Bool) -> Array[TwDecl]? {
+  match parse_bare_nonneg_int(vs) {
+    Some(n) if n > 0 =>
+      Some([if is_cols { SetGridCols(Some(n)) } else { SetGridRows(Some(n)) }])
+    _ =>
+      match unwrap_bracket(vs) {
+        Some(raw) =>
+          match parse_grid_track_list(raw) {
+            Some(ts) =>
+              Some([
+                if is_cols {
+                  SetGridColTracks(ts)
+                } else {
+                  SetGridRowTracks(ts)
+                },
+              ])
+            None => None
+          }
+        None => None
+      }
+  }
+}
+
+///|
 fn parse_sizing_flex_grid_typo(
   design : DesignSystemSpec,
   u : String,
@@ -60,101 +150,78 @@ fn parse_sizing_flex_grid_typo(
   if u.length() < 2 {
     return None
   }
+  match match_prefix_table(size_prop_table, u) {
+    Some((prop, vs)) =>
+      match prop {
+        MaxW if vs == "none" => return Some([SetMaxWidth(CssLength::None_)])
+        MaxH if vs == "none" => return Some([SetMaxHeight(CssLength::None_)])
+        Size if vs == "screen" => return None
+        _ =>
+          return match parse_size_val(design, vs) {
+            Some(l) =>
+              Some(
+                match prop {
+                  MinW => [SetMinWidth(l)]
+                  MaxW => [SetMaxWidth(l)]
+                  MinH => [SetMinHeight(l)]
+                  MaxH => [SetMaxHeight(l)]
+                  W => [SetWidth(l)]
+                  H => [SetHeight(l)]
+                  Basis => [SetFlexBasis(l)]
+                  Size => [SetWidth(l), SetHeight(l)]
+                },
+              )
+            None => None
+          }
+      }
+    None => ()
+  }
+  match match_prefix_table(grid_pos_table, u) {
+    Some((prop, vs)) =>
+      return match parse_bare_nonneg_int(vs) {
+        Some(n) if n > 0 =>
+          Some([
+            match prop {
+              ColSpan => SetColSpan(Some(n))
+              ColStart => SetGridColStart(Some(n))
+              ColEnd => SetGridColEnd(Some(n))
+              RowSpan => SetRowSpan(Some(n))
+              RowStart => SetGridRowStart(Some(n))
+              RowEnd => SetGridRowEnd(Some(n))
+            },
+          ])
+        _ => None
+      }
+    None => ()
+  }
   match u.unsafe_get(0) {
-    // 'm' -> min-w, max-w, min-h, max-h
-    109 =>
-      if u.has_prefix("min-w-") {
-        parse_size_val(design, slice_after(u, "min-w-")).map(fn(l) {
-          [SetMinWidth(l)]
-        })
-      } else if u.has_prefix("max-w-") {
-        let vs = slice_after(u, "max-w-")
-        if vs == "none" {
-          Some([SetMaxWidth(CssLength::None_)])
-        } else {
-          parse_size_val(design, vs).map(fn(l) { [SetMaxWidth(l)] })
-        }
-      } else if u.has_prefix("min-h-") {
-        parse_size_val(design, slice_after(u, "min-h-")).map(fn(l) {
-          [SetMinHeight(l)]
-        })
-      } else if u.has_prefix("max-h-") {
-        let vs = slice_after(u, "max-h-")
-        if vs == "none" {
-          Some([SetMaxHeight(CssLength::None_)])
-        } else {
-          parse_size_val(design, vs).map(fn(l) { [SetMaxHeight(l)] })
-        }
-      } else {
-        None
-      }
-    // 's' -> size-*, shrink-*
+    // 's' -> shrink-*
     115 =>
-      if u.has_prefix("size-") {
-        let vs = slice_after(u, "size-")
-        if vs == "screen" {
-          return None
-        }
-        parse_size_val(design, vs).map(fn(sz) { [SetWidth(sz), SetHeight(sz)] })
-      } else if u.has_prefix("shrink-") {
-        parse_bare_nonneg_num(slice_after(u, "shrink-")).map(fn(n) {
-          [SetFlexShrink(n)]
-        })
-      } else {
-        None
-      }
-    // 'w' -> w-*
-    119 =>
-      if u.has_prefix("w-") {
-        parse_size_val(design, slice_after(u, "w-")).map(fn(l) { [SetWidth(l)] })
-      } else {
-        None
-      }
-    // 'h' -> h-*
-    104 =>
-      if u.has_prefix("h-") {
-        parse_size_val(design, slice_after(u, "h-")).map(fn(l) {
-          [SetHeight(l)]
-        })
-      } else {
-        None
+      match strip_prefix_str(u, "shrink-") {
+        Some(vs) =>
+          match parse_bare_nonneg_num(vs) {
+            Some(n) => Some([SetFlexShrink(n)])
+            None => None
+          }
+        None => None
       }
     // 'a' -> aspect-*, align-*, auto-cols-*, auto-rows-*
     97 =>
-      if u.has_prefix("aspect-") {
-        let vs = slice_after(u, "aspect-")
+      if strip_prefix_str(u, "aspect-") is Some(vs) {
         if vs == "video" {
           return Some([SetAspectRatioFraction(16, 9)])
         }
         match @tokens.aspect_ratio_value(vs) {
           Some(r) => Some([SetAspectRatio(Some(r))])
           None =>
-            match vs.split_once("/") {
-              Some((a_s, b_s)) =>
-                match
-                  (
-                    parse_bare_nonneg_int(a_s.to_owned()),
-                    parse_bare_nonneg_int(b_s.to_owned()),
-                  ) {
-                  (Some(a), Some(b)) if a > 0 && b > 0 =>
-                    Some([SetAspectRatioFraction(a, b)])
-                  _ => None
-                }
+            match parse_aspect_fraction(vs) {
+              Some(d) => Some(d)
               None =>
                 match unwrap_bracket(vs) {
                   Some(raw) => {
                     let clean = raw.replace(old=" ", new="")
-                    match clean.split_once("/") {
-                      Some((a_s, b_s)) =>
-                        match
-                          (
-                            parse_bare_nonneg_int(a_s.to_owned()),
-                            parse_bare_nonneg_int(b_s.to_owned()),
-                          ) {
-                          (Some(a), Some(b)) if a > 0 && b > 0 =>
-                            Some([SetAspectRatioFraction(a, b)])
-                          _ => None
-                        }
+                    match parse_aspect_fraction(clean) {
+                      Some(d) => Some(d)
                       None =>
                         match parse_double_opt(clean) {
                           Some(r) if r > 0.0 => Some([SetAspectRatio(Some(r))])
@@ -166,65 +233,49 @@ fn parse_sizing_flex_grid_typo(
                 }
             }
         }
-      } else if u.has_prefix("align-") {
-        let vs = slice_after(u, "align-")
-        match vs {
-          "baseline"
-          | "top"
-          | "middle"
-          | "bottom"
-          | "text-top"
-          | "text-bottom"
-          | "sub"
-          | "super" => Some([SetVerticalAlign(vs)])
-          _ => unwrap_bracket(vs).map(fn(raw) { [SetVerticalAlign(raw)] })
+      } else if strip_prefix_str(u, "align-") is Some(vs) {
+        if bsearch_sv_set(align_keyword_table, vs) {
+          Some([SetVerticalAlign(vs)])
+        } else {
+          match unwrap_bracket(vs) {
+            Some(raw) => Some([SetVerticalAlign(raw)])
+            None => None
+          }
         }
-      } else if u.has_prefix("auto-cols-") {
-        parse_grid_auto_track(slice_after(u, "auto-cols-")).map(fn(v) {
-          [SetGridAutoCols(v)]
-        })
-      } else if u.has_prefix("auto-rows-") {
-        parse_grid_auto_track(slice_after(u, "auto-rows-")).map(fn(v) {
-          [SetGridAutoRows(v)]
-        })
-      } else {
-        None
-      }
-    // 'b' -> basis-*
-    98 =>
-      if u.has_prefix("basis-") {
-        parse_size_val(design, slice_after(u, "basis-")).map(fn(l) {
-          [SetFlexBasis(l)]
-        })
+      } else if strip_prefix_str(u, "auto-cols-") is Some(vs) {
+        match parse_grid_auto_track(vs) {
+          Some(v) => Some([SetGridAutoCols(v)])
+          None => None
+        }
+      } else if strip_prefix_str(u, "auto-rows-") is Some(vs) {
+        match parse_grid_auto_track(vs) {
+          Some(v) => Some([SetGridAutoRows(v)])
+          None => None
+        }
       } else {
         None
       }
     // 'f' -> flex-*, font-*
     102 =>
-      if u.has_prefix("flex-") {
-        let vs = slice_after(u, "flex-")
-        match parse_bare_nonneg_num(vs) {
+      if strip_prefix_str(u, "flex-") is Some(vs) {
+        let num_opt = match parse_bare_nonneg_num(vs) {
+          Some(n) => Some(n)
+          None =>
+            match unwrap_bracket(vs) {
+              Some(raw) => parse_double_opt(raw.trim().to_owned())
+              None => None
+            }
+        }
+        match num_opt {
           Some(n) =>
             Some([
               SetFlexGrow(n),
               SetFlexShrink(1.0),
               SetFlexBasis(CssLength::Points(0.0)),
             ])
-          None =>
-            match unwrap_bracket(vs) {
-              Some(raw) =>
-                parse_double_opt(raw.trim().to_owned()).map(fn(n) {
-                  [
-                    SetFlexGrow(n),
-                    SetFlexShrink(1.0),
-                    SetFlexBasis(CssLength::Points(0.0)),
-                  ]
-                })
-              None => None
-            }
+          None => None
         }
-      } else if u.has_prefix("font-") {
-        let vs = slice_after(u, "font-")
+      } else if strip_prefix_str(u, "font-") is Some(vs) {
         match @tokens.font_weight_value(vs) {
           Some(w) => return Some([SetFontWeight(w)])
           None => ()
@@ -245,7 +296,7 @@ fn parse_sizing_flex_grid_typo(
         }
         match unwrap_bracket(vs) {
           Some(raw) =>
-            if raw.has_prefix("family-name:") {
+            if starts_with(raw, "family-name:") {
               Some([SetFontFamily(Some(strip_hint(raw, "family-name")))])
             } else {
               match parse_bare_nonneg_int(raw) {
@@ -260,170 +311,64 @@ fn parse_sizing_flex_grid_typo(
       }
     // 'g' -> grow-*, grid-cols-*, grid-rows-*
     103 =>
-      if u.has_prefix("grow-") {
-        parse_bare_nonneg_num(slice_after(u, "grow-")).map(fn(n) {
-          [SetFlexGrow(n)]
-        })
-      } else if u.has_prefix("grid-cols-") {
-        let vs = slice_after(u, "grid-cols-")
-        match parse_bare_nonneg_int(vs) {
-          Some(n) if n > 0 => Some([SetGridCols(Some(n))])
-          _ =>
-            match unwrap_bracket(vs) {
-              Some(raw) =>
-                parse_grid_track_list(raw).map(fn(ts) { [SetGridColTracks(ts)] })
-              None => None
-            }
+      if strip_prefix_str(u, "grow-") is Some(vs) {
+        match parse_bare_nonneg_num(vs) {
+          Some(n) => Some([SetFlexGrow(n)])
+          None => None
         }
-      } else if u.has_prefix("grid-rows-") {
-        let vs = slice_after(u, "grid-rows-")
-        match parse_bare_nonneg_int(vs) {
-          Some(n) if n > 0 => Some([SetGridRows(Some(n))])
-          _ =>
-            match unwrap_bracket(vs) {
-              Some(raw) =>
-                parse_grid_track_list(raw).map(fn(ts) { [SetGridRowTracks(ts)] })
-              None => None
-            }
-        }
-      } else {
-        None
-      }
-    // 'c' -> col-span-*, col-start-*, col-end-*
-    99 =>
-      if u.has_prefix("col-span-") {
-        match parse_bare_nonneg_int(slice_after(u, "col-span-")) {
-          Some(n) if n > 0 => Some([SetColSpan(Some(n))])
-          _ => None
-        }
-      } else if u.has_prefix("col-start-") {
-        match parse_bare_nonneg_int(slice_after(u, "col-start-")) {
-          Some(n) if n > 0 => Some([SetGridColStart(Some(n))])
-          _ => None
-        }
-      } else if u.has_prefix("col-end-") {
-        match parse_bare_nonneg_int(slice_after(u, "col-end-")) {
-          Some(n) if n > 0 => Some([SetGridColEnd(Some(n))])
-          _ => None
-        }
-      } else {
-        None
-      }
-    // 'r' -> row-span-*, row-start-*, row-end-*
-    114 =>
-      if u.has_prefix("row-span-") {
-        match parse_bare_nonneg_int(slice_after(u, "row-span-")) {
-          Some(n) if n > 0 => Some([SetRowSpan(Some(n))])
-          _ => None
-        }
-      } else if u.has_prefix("row-start-") {
-        match parse_bare_nonneg_int(slice_after(u, "row-start-")) {
-          Some(n) if n > 0 => Some([SetGridRowStart(Some(n))])
-          _ => None
-        }
-      } else if u.has_prefix("row-end-") {
-        match parse_bare_nonneg_int(slice_after(u, "row-end-")) {
-          Some(n) if n > 0 => Some([SetGridRowEnd(Some(n))])
-          _ => None
-        }
-      } else {
-        None
-      }
-    // 'p' -> place-content-*, place-items-*, place-self-*
-    112 =>
-      if u.has_prefix("place-content-") {
-        match slice_after(u, "place-content-") {
-          "center" => Some([SetPlaceContent("center")])
-          "start" => Some([SetPlaceContent("start")])
-          "end" => Some([SetPlaceContent("end")])
-          "between" => Some([SetPlaceContent("space-between")])
-          "around" => Some([SetPlaceContent("space-around")])
-          "evenly" => Some([SetPlaceContent("space-evenly")])
-          "baseline" => Some([SetPlaceContent("baseline")])
-          "stretch" => Some([SetPlaceContent("stretch")])
-          _ => None
-        }
-      } else if u.has_prefix("place-items-") {
-        match slice_after(u, "place-items-") {
-          "start" | "end" | "center" | "baseline" | "stretch" as v =>
-            Some([SetPlaceItems(v)])
-          _ => None
-        }
-      } else if u.has_prefix("place-self-") {
-        match slice_after(u, "place-self-") {
-          "auto" | "start" | "end" | "center" | "stretch" as v =>
-            Some([SetPlaceSelf(v)])
-          _ => None
-        }
-      } else {
-        None
-      }
-    // 'j' -> justify-items-*, justify-self-*
-    106 =>
-      if u.has_prefix("justify-items-") {
-        match slice_after(u, "justify-items-") {
-          "start" | "end" | "center" | "stretch" | "normal" as v =>
-            Some([SetJustifyItems(v)])
-          _ => None
-        }
-      } else if u.has_prefix("justify-self-") {
-        match slice_after(u, "justify-self-") {
-          "auto" => Some([SetJustifySelf("auto")])
-          "start" => Some([SetJustifySelf("flex-start")])
-          "end" => Some([SetJustifySelf("flex-end")])
-          "center" => Some([SetJustifySelf("center")])
-          "stretch" => Some([SetJustifySelf("stretch")])
-          _ => None
-        }
+      } else if strip_prefix_str(u, "grid-cols-") is Some(vs) {
+        parse_grid_template(vs, true)
+      } else if strip_prefix_str(u, "grid-rows-") is Some(vs) {
+        parse_grid_template(vs, false)
       } else {
         None
       }
     // 'd' -> divide-*, decoration-*
     100 =>
-      if u.has_prefix("divide-x-") {
-        parse_bare_nonneg_int(slice_after(u, "divide-x-")).map(fn(w) {
-          [SetDivideX(w.to_double())]
-        })
-      } else if u.has_prefix("divide-y-") {
-        parse_bare_nonneg_int(slice_after(u, "divide-y-")).map(fn(w) {
-          [SetDivideY(w.to_double())]
-        })
-      } else if u.has_prefix("divide-") {
-        match parse_color_token(design, slice_after(u, "divide-")) {
+      if strip_prefix_str(u, "divide-x-") is Some(vs) {
+        match parse_bare_nonneg_int(vs) {
+          Some(w) => Some([SetDivideX(w.to_double())])
+          None => None
+        }
+      } else if strip_prefix_str(u, "divide-y-") is Some(vs) {
+        match parse_bare_nonneg_int(vs) {
+          Some(w) => Some([SetDivideY(w.to_double())])
+          None => None
+        }
+      } else if strip_prefix_str(u, "divide-") is Some(vs) {
+        match parse_color_token(design, vs) {
           Some(Static(c)) => Some([SetDivideColor(c)])
           Some(Theme(name, a)) =>
             Some([
               SetDivideColor(
-                @tokens.rgba_u32_with_alpha(
-                  design.resolve_color(name).unwrap_or(0x000000FFU),
-                  a,
-                ),
+                resolve_theme_color_u32(design, name, a, 0x000000FFU),
               ),
             ])
           _ => None
         }
-      } else if u.has_prefix("decoration-") {
-        parse_decoration_utility(design, slice_after(u, "decoration-"))
+      } else if strip_prefix_str(u, "decoration-") is Some(vs) {
+        parse_decoration_utility(design, vs)
       } else {
         None
       }
     // 't' -> text-*
     116 =>
-      if u.has_prefix("text-") {
-        parse_text_utility(design, slice_after(u, "text-"))
-      } else {
-        None
+      match strip_prefix_str(u, "text-") {
+        Some(vs) => parse_text_utility(design, vs)
+        None => None
       }
     // 'l' -> leading-*, line-clamp-*
     108 =>
-      if u.has_prefix("leading-") {
-        parse_line_height_decl(design, slice_after(u, "leading-")).map(fn(d) {
-          [d]
-        })
-      } else if u.has_prefix("line-clamp-") {
-        parse_bare_nonneg_int(slice_after(u, "line-clamp-")).map(fn(n) {
-          [SetNumberOfLines(n)]
-        })
+      if strip_prefix_str(u, "leading-") is Some(vs) {
+        match parse_line_height_decl(design, vs) {
+          Some(d) => Some([d])
+          None => None
+        }
+      } else if strip_prefix_str(u, "line-clamp-") is Some(vs) {
+        match parse_bare_nonneg_int(vs) {
+          Some(n) => Some([SetNumberOfLines(n)])
+          None => None
+        }
       } else {
         None
       }

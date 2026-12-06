@@ -2,7 +2,7 @@
 
 ///|
 fn parse_gradient_interp(mod_s : StringView) -> String? {
-  match mod_s {
+  match mod_s.to_owned() {
     "srgb" => Some("in srgb")
     "hsl" => Some("in hsl")
     "oklab" => Some("in oklab")
@@ -39,11 +39,11 @@ fn parse_gradient_v4(u : String, neg : Bool) -> Array[TwDecl]? {
   } else {
     (u, None)
   }
-  if base.has_prefix("bg-linear-to-") || base.has_prefix("bg-gradient-to-") {
+  if starts_with(base, "bg-linear-to-") || starts_with(base, "bg-gradient-to-") {
     if neg {
       return None
     }
-    let dir = if base.has_prefix("bg-linear-to-") {
+    let dir = if starts_with(base, "bg-linear-to-") {
       slice_after(base, "bg-linear-to-")
     } else {
       slice_after(base, "bg-gradient-to-")
@@ -65,7 +65,7 @@ fn parse_gradient_v4(u : String, neg : Bool) -> Array[TwDecl]? {
     }
     return Some([SetGradientKind(Some(kind))])
   }
-  if base.has_prefix("bg-linear-") {
+  if starts_with(base, "bg-linear-") {
     return parse_angle_deg(slice_after(base, "bg-linear-"), neg).map(fn(d) {
       let kind = match interp_opt {
         Some(interp) => GradientKindSpec::LinearIn(d, interp)
@@ -81,7 +81,7 @@ fn parse_gradient_v4(u : String, neg : Bool) -> Array[TwDecl]? {
     }
     return Some([SetGradientKind(Some(kind))])
   }
-  if base.has_prefix("bg-radial-") && !neg {
+  if starts_with(base, "bg-radial-") && !neg {
     let vs = slice_after(base, "bg-radial-")
     match unwrap_bracket(vs) {
       Some(raw) => {
@@ -103,7 +103,7 @@ fn parse_gradient_v4(u : String, neg : Bool) -> Array[TwDecl]? {
     }
     return Some([SetGradientKind(Some(kind))])
   }
-  if base.has_prefix("bg-conic-") {
+  if starts_with(base, "bg-conic-") {
     return parse_angle_deg(slice_after(base, "bg-conic-"), neg).map(fn(d) {
       let interp = interp_opt.unwrap_or("")
       [SetGradientKind(Some(GradientKindSpec::ConicFrom(d, interp)))]
@@ -153,7 +153,7 @@ fn parse_text_shadow_utility(
   }
   match unwrap_bracket(vs) {
     Some(raw) =>
-      if raw.has_prefix("color:") {
+      if starts_with(raw, "color:") {
         return Some([SetTextShadowColor(slice_after(raw, "color:"))])
       } else if @tokens.parse_css_color(raw) is Some(c) {
         return Some([SetTextShadowColor(@tokens.rgba_u32_to_css(c))])
@@ -210,7 +210,7 @@ fn parse_drop_shadow_utility(
   }
   match unwrap_bracket(vs) {
     Some(raw) =>
-      if raw.has_prefix("color:") {
+      if starts_with(raw, "color:") {
         return Some([SetDropShadowColor(slice_after(raw, "color:"))])
       } else if @tokens.parse_css_color(raw) is Some(c) {
         return Some([SetDropShadowColor(@tokens.rgba_u32_to_css(c))])
@@ -223,7 +223,7 @@ fn parse_drop_shadow_utility(
 }
 
 ///|
-let scroll_spacing_prefixes : FixedArray[(String, String)] = [
+let scroll_spacing_prefixes : ReadOnlyArray[(String, String)] = [
   ("scroll-mx-", "scroll-margin-inline"),
   ("scroll-my-", "scroll-margin-block"),
   ("scroll-mt-", "scroll-margin-top"),
@@ -253,7 +253,7 @@ fn parse_scroll_spacing(
   for pair in scroll_spacing_prefixes {
     let (pre, prop) = pair
     if u.has_prefix(pre) {
-      if neg && pre.has_prefix("scroll-p") {
+      if neg && starts_with(pre, "scroll-p") {
         return None
       }
       return parse_length_val(design, slice_after(u, pre), neg, false, false).map(fn(
@@ -268,60 +268,188 @@ fn parse_scroll_spacing(
 }
 
 ///|
+let v4_css_prop_table : ReadOnlyArray[(String, String, String)] = [
+  ("backface-hidden", "backface-visibility", "hidden"),
+  ("backface-visible", "backface-visibility", "visible"),
+  ("border-collapse", "border-collapse", "collapse"),
+  ("border-separate", "border-collapse", "separate"),
+  ("break-after-all", "break-after", "all"),
+  ("break-after-auto", "break-after", "auto"),
+  ("break-after-avoid", "break-after", "avoid"),
+  ("break-after-avoid-page", "break-after", "avoid-page"),
+  ("break-after-column", "break-after", "column"),
+  ("break-after-left", "break-after", "left"),
+  ("break-after-page", "break-after", "page"),
+  ("break-after-right", "break-after", "right"),
+  ("break-before-all", "break-before", "all"),
+  ("break-before-auto", "break-before", "auto"),
+  ("break-before-avoid", "break-before", "avoid"),
+  ("break-before-avoid-page", "break-before", "avoid-page"),
+  ("break-before-column", "break-before", "column"),
+  ("break-before-left", "break-before", "left"),
+  ("break-before-page", "break-before", "page"),
+  ("break-before-right", "break-before", "right"),
+  ("break-inside-auto", "break-inside", "auto"),
+  ("break-inside-avoid", "break-inside", "avoid"),
+  ("break-inside-avoid-column", "break-inside", "avoid-column"),
+  ("break-inside-avoid-page", "break-inside", "avoid-page"),
+  ("caption-bottom", "caption-side", "bottom"),
+  ("caption-top", "caption-side", "top"),
+  ("clear-both", "clear", "both"),
+  ("clear-end", "clear", "inline-end"),
+  ("clear-left", "clear", "left"),
+  ("clear-none", "clear", "none"),
+  ("clear-right", "clear", "right"),
+  ("clear-start", "clear", "inline-start"),
+  ("field-sizing-content", "field-sizing", "content"),
+  ("field-sizing-fixed", "field-sizing", "fixed"),
+  ("float-end", "float", "inline-end"),
+  ("float-left", "float", "left"),
+  ("float-none", "float", "none"),
+  ("float-right", "float", "right"),
+  ("float-start", "float", "inline-start"),
+  ("forced-color-adjust-auto", "forced-color-adjust", "auto"),
+  ("forced-color-adjust-none", "forced-color-adjust", "none"),
+  ("hyphens-auto", "hyphens", "auto"),
+  ("hyphens-manual", "hyphens", "manual"),
+  ("hyphens-none", "hyphens", "none"),
+  ("list-decimal", "list-style-type", "decimal"),
+  ("list-disc", "list-style-type", "disc"),
+  ("list-inside", "list-style-position", "inside"),
+  ("list-none", "list-style-type", "none"),
+  ("list-outside", "list-style-position", "outside"),
+  ("overscroll-auto", "overscroll-behavior", "auto"),
+  ("overscroll-contain", "overscroll-behavior", "contain"),
+  ("overscroll-none", "overscroll-behavior", "none"),
+  ("overscroll-x-auto", "overscroll-behavior-x", "auto"),
+  ("overscroll-x-contain", "overscroll-behavior-x", "contain"),
+  ("overscroll-x-none", "overscroll-behavior-x", "none"),
+  ("overscroll-y-auto", "overscroll-behavior-y", "auto"),
+  ("overscroll-y-contain", "overscroll-behavior-y", "contain"),
+  ("overscroll-y-none", "overscroll-behavior-y", "none"),
+  ("scheme-dark", "color-scheme", "dark"),
+  ("scheme-light", "color-scheme", "light"),
+  ("scheme-light-dark", "color-scheme", "light dark"),
+  ("scheme-normal", "color-scheme", "normal"),
+  ("scheme-only-dark", "color-scheme", "only dark"),
+  ("scheme-only-light", "color-scheme", "only light"),
+  ("scroll-auto", "scroll-behavior", "auto"),
+  ("scroll-smooth", "scroll-behavior", "smooth"),
+  ("snap-align-none", "scroll-snap-align", "none"),
+  ("snap-always", "scroll-snap-stop", "always"),
+  (
+    "snap-both", "scroll-snap-type", "both var(--tw-scroll-snap-strictness, proximity)",
+  ),
+  ("snap-center", "scroll-snap-align", "center"),
+  ("snap-end", "scroll-snap-align", "end"),
+  ("snap-mandatory", "--tw-scroll-snap-strictness", "mandatory"),
+  ("snap-none", "scroll-snap-type", "none"),
+  ("snap-normal", "scroll-snap-stop", "normal"),
+  ("snap-proximity", "--tw-scroll-snap-strictness", "proximity"),
+  ("snap-start", "scroll-snap-align", "start"),
+  (
+    "snap-x", "scroll-snap-type", "x var(--tw-scroll-snap-strictness, proximity)",
+  ),
+  (
+    "snap-y", "scroll-snap-type", "y var(--tw-scroll-snap-strictness, proximity)",
+  ),
+  ("table-auto", "table-layout", "auto"),
+  ("table-fixed", "table-layout", "fixed"),
+  ("touch-auto", "touch-action", "auto"),
+  ("touch-manipulation", "touch-action", "manipulation"),
+  ("touch-none", "touch-action", "none"),
+  ("touch-pan-down", "touch-action", "pan-down"),
+  ("touch-pan-left", "touch-action", "pan-left"),
+  ("touch-pan-right", "touch-action", "pan-right"),
+  ("touch-pan-up", "touch-action", "pan-up"),
+  ("touch-pan-x", "touch-action", "pan-x"),
+  ("touch-pan-y", "touch-action", "pan-y"),
+  ("touch-pinch-zoom", "touch-action", "pinch-zoom"),
+  ("transform-3d", "transform-style", "preserve-3d"),
+  ("transform-flat", "transform-style", "flat"),
+]
+
+///|
+let font_stretch_table : ReadOnlyArray[String] = [
+  "condensed", "expanded", "extra-condensed", "extra-expanded", "normal", "semi-condensed",
+  "semi-expanded", "ultra-condensed", "ultra-expanded",
+]
+
+///|
+let columns_keyword_table : ReadOnlyArray[(String, String)] = [
+  ("2xl", "42rem"),
+  ("2xs", "18rem"),
+  ("3xl", "48rem"),
+  ("3xs", "16rem"),
+  ("4xl", "56rem"),
+  ("5xl", "64rem"),
+  ("6xl", "72rem"),
+  ("7xl", "80rem"),
+  ("auto", "auto"),
+  ("lg", "32rem"),
+  ("md", "28rem"),
+  ("sm", "24rem"),
+  ("xl", "36rem"),
+  ("xs", "20rem"),
+]
+
+///|
 fn parse_v4_utilities(
   design : DesignSystemSpec,
   u : String,
   neg : Bool,
 ) -> Array[TwDecl]? {
   // Gradients with interpolation modifiers, radial arbitrary, conic angles
-  if u.has_prefix("bg-linear") ||
-    u.has_prefix("bg-gradient-") ||
-    u.has_prefix("bg-radial") ||
-    u.has_prefix("bg-conic") {
+  if starts_with(u, "bg-linear") ||
+    starts_with(u, "bg-gradient-") ||
+    starts_with(u, "bg-radial") ||
+    starts_with(u, "bg-conic") {
     match parse_gradient_v4(u, neg) {
       Some(d) => return Some(d)
       None => ()
     }
   }
   // 3D transforms (support negative)
-  if u.has_prefix("rotate-x-") {
-    return parse_angle_deg(slice_after(u, "rotate-x-"), neg).map(fn(d) {
-      [SetTransformOp(TransformOp::RotateX(d))]
-    })
+  if strip_prefix_str(u, "rotate-x-") is Some(vs) {
+    return match parse_angle_deg(vs, neg) {
+      Some(d) => Some([SetTransformOp(TransformOp::RotateX(d))])
+      None => None
+    }
   }
-  if u.has_prefix("rotate-y-") {
-    return parse_angle_deg(slice_after(u, "rotate-y-"), neg).map(fn(d) {
-      [SetTransformOp(TransformOp::RotateY(d))]
-    })
+  if strip_prefix_str(u, "rotate-y-") is Some(vs) {
+    return match parse_angle_deg(vs, neg) {
+      Some(d) => Some([SetTransformOp(TransformOp::RotateY(d))])
+      None => None
+    }
   }
-  if u.has_prefix("rotate-z-") {
-    return parse_angle_deg(slice_after(u, "rotate-z-"), neg).map(fn(d) {
-      [SetTransformOp(TransformOp::RotateZ(d))]
-    })
+  if strip_prefix_str(u, "rotate-z-") is Some(vs) {
+    return match parse_angle_deg(vs, neg) {
+      Some(d) => Some([SetTransformOp(TransformOp::RotateZ(d))])
+      None => None
+    }
   }
-  if u.has_prefix("scale-z-") {
-    return parse_scale_factor(design, slice_after(u, "scale-z-"), neg).map(fn(
-      s,
-    ) {
-      [SetTransformOp(TransformOp::ScaleZ(s))]
-    })
+  if strip_prefix_str(u, "scale-z-") is Some(vs) {
+    return match parse_scale_factor(design, vs, neg) {
+      Some(s) => Some([SetTransformOp(TransformOp::ScaleZ(s))])
+      None => None
+    }
   }
   // Scroll margin/padding (scroll-m* supports negative)
-  if u.has_prefix("scroll-m") || u.has_prefix("scroll-p") {
+  if starts_with(u, "scroll-m") || starts_with(u, "scroll-p") {
     match parse_scroll_spacing(design, u, neg) {
       Some(d) => return Some(d)
       None => ()
     }
   }
   // Mask (mask-linear supports negative angles)
-  if u.has_prefix("mask-") {
+  if starts_with(u, "mask-") {
     match parse_mask_utility(u, neg) {
       Some(d) => return Some(d)
       None => ()
     }
   }
   // Backdrop composable filter chain (backdrop-hue-rotate supports negative)
-  if u.has_prefix("backdrop-") {
+  if starts_with(u, "backdrop-") {
     match parse_backdrop_v4(u, neg) {
       Some(d) => return Some(d)
       None => ()
@@ -330,271 +458,112 @@ fn parse_v4_utilities(
   if neg {
     return None
   }
-  // Text shadow & drop shadow
-  if u.has_prefix("text-shadow-") {
-    return parse_text_shadow_utility(design, slice_after(u, "text-shadow-"))
+  // Keywords: field-sizing, scheme, 3d, snap, scroll, touch, overscroll, float, clear, table, caption, break-*, list-*, hyphens, forced-color-adjust
+  match bsearch_sv_kv2(v4_css_prop_table, u) {
+    Some((prop, val)) => return Some([SetCssProp(prop, val)])
+    None => ()
   }
-  if u.has_prefix("drop-shadow-") {
-    return parse_drop_shadow_utility(design, slice_after(u, "drop-shadow-"))
+  // Text shadow & drop shadow
+  if strip_prefix_str(u, "text-shadow-") is Some(vs) {
+    return parse_text_shadow_utility(design, vs)
+  }
+  if strip_prefix_str(u, "drop-shadow-") is Some(vs) {
+    return parse_drop_shadow_utility(design, vs)
   }
   // Background extras
-  if u.has_prefix("bg-") {
+  if starts_with(u, "bg-") {
     match parse_bg_extras(u) {
       Some(d) => return Some(d)
       None => ()
     }
   }
   // Perspective origin
-  if u.has_prefix("perspective-origin-") {
-    let vs = slice_after(u, "perspective-origin-")
-    let val = match vs {
-      "center" => Some("center")
-      "top" => Some("top")
-      "top-right" => Some("top right")
-      "right" => Some("right")
-      "bottom-right" => Some("bottom right")
-      "bottom" => Some("bottom")
-      "bottom-left" => Some("bottom left")
-      "left" => Some("left")
-      "top-left" => Some("top left")
-      _ => unwrap_bracket(vs)
+  if strip_prefix_str(u, "perspective-origin-") is Some(vs) {
+    let val = match bsearch_sv_kv(origin_keyword_table, vs) {
+      Some(v) => Some(v)
+      None => unwrap_bracket(vs)
     }
-    return val.map(fn(v) { [SetCssProp("perspective-origin", v)] })
+    return match val {
+      Some(v) => Some([SetCssProp("perspective-origin", v)])
+      None => None
+    }
   }
   // Font stretch
-  if u.has_prefix("font-stretch-") {
-    let vs = slice_after(u, "font-stretch-")
-    let val = match vs {
-      "ultra-condensed"
-      | "extra-condensed"
-      | "condensed"
-      | "semi-condensed"
-      | "normal"
-      | "semi-expanded"
-      | "expanded"
-      | "extra-expanded"
-      | "ultra-expanded" => Some(vs)
-      _ => if vs.has_suffix("%") { Some(vs) } else { unwrap_bracket(vs) }
+  if strip_prefix_str(u, "font-stretch-") is Some(vs) {
+    let val = if bsearch_sv_set(font_stretch_table, vs) || ends_with(vs, "%") {
+      Some(vs)
+    } else {
+      unwrap_bracket(vs)
     }
-    return val.map(fn(v) { [SetCssProp("font-stretch", v)] })
+    return match val {
+      Some(v) => Some([SetCssProp("font-stretch", v)])
+      None => None
+    }
   }
   // Columns
-  if u.has_prefix("columns-") {
-    let vs = slice_after(u, "columns-")
-    let val = match vs {
-      "auto" => Some("auto")
-      "3xs" => Some("16rem")
-      "2xs" => Some("18rem")
-      "xs" => Some("20rem")
-      "sm" => Some("24rem")
-      "md" => Some("28rem")
-      "lg" => Some("32rem")
-      "xl" => Some("36rem")
-      "2xl" => Some("42rem")
-      "3xl" => Some("48rem")
-      "4xl" => Some("56rem")
-      "5xl" => Some("64rem")
-      "6xl" => Some("72rem")
-      "7xl" => Some("80rem")
-      _ =>
+  if strip_prefix_str(u, "columns-") is Some(vs) {
+    let val = match bsearch_sv_kv(columns_keyword_table, vs) {
+      Some(v) => Some(v)
+      None =>
         match parse_bare_nonneg_int(vs) {
           Some(n) if n > 0 => Some(n.to_string())
           _ => unwrap_bracket(vs)
         }
     }
-    return val.map(fn(v) { [SetCssProp("columns", v)] })
-  }
-  // Break before / after / inside
-  if u.has_prefix("break-before-") {
-    let vs = slice_after(u, "break-before-")
-    match vs {
-      "auto"
-      | "avoid"
-      | "all"
-      | "avoid-page"
-      | "page"
-      | "left"
-      | "right"
-      | "column" => return Some([SetCssProp("break-before", vs)])
-      _ => return None
-    }
-  }
-  if u.has_prefix("break-after-") {
-    let vs = slice_after(u, "break-after-")
-    match vs {
-      "auto"
-      | "avoid"
-      | "all"
-      | "avoid-page"
-      | "page"
-      | "left"
-      | "right"
-      | "column" => return Some([SetCssProp("break-after", vs)])
-      _ => return None
-    }
-  }
-  if u.has_prefix("break-inside-") {
-    let vs = slice_after(u, "break-inside-")
-    match vs {
-      "auto" | "avoid" | "avoid-page" | "avoid-column" =>
-        return Some([SetCssProp("break-inside", vs)])
-      _ => return None
+    return match val {
+      Some(v) => Some([SetCssProp("columns", v)])
+      None => None
     }
   }
   // Border spacing
-  if u.has_prefix("border-spacing-x-") {
-    return parse_length_val(
-      design,
-      slice_after(u, "border-spacing-x-"),
-      false,
-      false,
-      false,
-    ).map(fn(l) {
-      let lv = l.to_css()
-      [
-        SetCssProp("--tw-border-spacing-x", lv),
-        SetCssProp(
-          "border-spacing", "var(--tw-border-spacing-x, 0) var(--tw-border-spacing-y, 0)",
-        ),
-      ]
-    })
-  }
-  if u.has_prefix("border-spacing-y-") {
-    return parse_length_val(
-      design,
-      slice_after(u, "border-spacing-y-"),
-      false,
-      false,
-      false,
-    ).map(fn(l) {
-      let lv = l.to_css()
-      [
-        SetCssProp("--tw-border-spacing-y", lv),
-        SetCssProp(
-          "border-spacing", "var(--tw-border-spacing-x, 0) var(--tw-border-spacing-y, 0)",
-        ),
-      ]
-    })
-  }
-  if u.has_prefix("border-spacing-") {
-    return parse_length_val(
-      design,
-      slice_after(u, "border-spacing-"),
-      false,
-      false,
-      false,
-    ).map(fn(l) {
-      let lv = l.to_css()
-      [SetCssProp("border-spacing", "\{lv} \{lv}")]
-    })
+  if starts_with(u, "border-spacing-") {
+    let (axis, vs) = if strip_prefix_str(u, "border-spacing-x-") is Some(r) {
+      (1, r)
+    } else if strip_prefix_str(u, "border-spacing-y-") is Some(r) {
+      (2, r)
+    } else {
+      (0, slice_after(u, "border-spacing-"))
+    }
+    return match parse_length_val(design, vs, false, false, false) {
+      Some(l) => {
+        let lv = l.to_css()
+        if axis == 0 {
+          Some([SetCssProp("border-spacing", "\{lv} \{lv}")])
+        } else {
+          let var_name = if axis == 1 {
+            "--tw-border-spacing-x"
+          } else {
+            "--tw-border-spacing-y"
+          }
+          Some([
+            SetCssProp(var_name, lv),
+            SetCssProp(
+              "border-spacing", "var(--tw-border-spacing-x, 0) var(--tw-border-spacing-y, 0)",
+            ),
+          ])
+        }
+      }
+      None => None
+    }
   }
   // Content
-  if u.has_prefix("content-") {
-    let vs = slice_after(u, "content-")
+  if strip_prefix_str(u, "content-") is Some(vs) {
     if vs == "none" {
       return Some([SetCssProp("content", "none")])
     }
-    return unwrap_bracket(vs).map(fn(raw) { [SetCssProp("content", raw)] })
-  }
-  // List arbitrary
-  if u.has_prefix("list-") {
-    match u {
-      "list-none" => return Some([SetCssProp("list-style-type", "none")])
-      "list-disc" => return Some([SetCssProp("list-style-type", "disc")])
-      "list-decimal" => return Some([SetCssProp("list-style-type", "decimal")])
-      "list-inside" =>
-        return Some([SetCssProp("list-style-position", "inside")])
-      "list-outside" =>
-        return Some([SetCssProp("list-style-position", "outside")])
-      _ =>
-        return unwrap_bracket(slice_after(u, "list-")).map(fn(raw) {
-          [SetCssProp("list-style-type", raw)]
-        })
+    return match unwrap_bracket(vs) {
+      Some(raw) => Some([SetCssProp("content", raw)])
+      None => None
     }
   }
-  // Keywords: field-sizing, scheme, 3d, snap, scroll, touch, overscroll, float, clear, table, caption, sr-only, hyphens, forced-color-adjust
+  // List arbitrary (exact list-* keywords are already handled by v4_css_prop_table)
+  if strip_prefix_str(u, "list-") is Some(vs) {
+    return match unwrap_bracket(vs) {
+      Some(raw) => Some([SetCssProp("list-style-type", raw)])
+      None => None
+    }
+  }
   match u {
-    "field-sizing-content" => Some([SetCssProp("field-sizing", "content")])
-    "field-sizing-fixed" => Some([SetCssProp("field-sizing", "fixed")])
-    "scheme-normal" => Some([SetCssProp("color-scheme", "normal")])
-    "scheme-light" => Some([SetCssProp("color-scheme", "light")])
-    "scheme-dark" => Some([SetCssProp("color-scheme", "dark")])
-    "scheme-light-dark" => Some([SetCssProp("color-scheme", "light dark")])
-    "scheme-only-light" => Some([SetCssProp("color-scheme", "only light")])
-    "scheme-only-dark" => Some([SetCssProp("color-scheme", "only dark")])
-    "backface-visible" => Some([SetCssProp("backface-visibility", "visible")])
-    "backface-hidden" => Some([SetCssProp("backface-visibility", "hidden")])
-    "transform-3d" => Some([SetCssProp("transform-style", "preserve-3d")])
-    "transform-flat" => Some([SetCssProp("transform-style", "flat")])
-    "snap-none" => Some([SetCssProp("scroll-snap-type", "none")])
-    "snap-x" =>
-      Some([
-        SetCssProp(
-          "scroll-snap-type", "x var(--tw-scroll-snap-strictness, proximity)",
-        ),
-      ])
-    "snap-y" =>
-      Some([
-        SetCssProp(
-          "scroll-snap-type", "y var(--tw-scroll-snap-strictness, proximity)",
-        ),
-      ])
-    "snap-both" =>
-      Some([
-        SetCssProp(
-          "scroll-snap-type", "both var(--tw-scroll-snap-strictness, proximity)",
-        ),
-      ])
-    "snap-mandatory" =>
-      Some([SetCssProp("--tw-scroll-snap-strictness", "mandatory")])
-    "snap-proximity" =>
-      Some([SetCssProp("--tw-scroll-snap-strictness", "proximity")])
-    "snap-start" => Some([SetCssProp("scroll-snap-align", "start")])
-    "snap-end" => Some([SetCssProp("scroll-snap-align", "end")])
-    "snap-center" => Some([SetCssProp("scroll-snap-align", "center")])
-    "snap-align-none" => Some([SetCssProp("scroll-snap-align", "none")])
-    "snap-normal" => Some([SetCssProp("scroll-snap-stop", "normal")])
-    "snap-always" => Some([SetCssProp("scroll-snap-stop", "always")])
-    "scroll-auto" => Some([SetCssProp("scroll-behavior", "auto")])
-    "scroll-smooth" => Some([SetCssProp("scroll-behavior", "smooth")])
-    "touch-auto" => Some([SetCssProp("touch-action", "auto")])
-    "touch-none" => Some([SetCssProp("touch-action", "none")])
-    "touch-pan-x" => Some([SetCssProp("touch-action", "pan-x")])
-    "touch-pan-left" => Some([SetCssProp("touch-action", "pan-left")])
-    "touch-pan-right" => Some([SetCssProp("touch-action", "pan-right")])
-    "touch-pan-y" => Some([SetCssProp("touch-action", "pan-y")])
-    "touch-pan-up" => Some([SetCssProp("touch-action", "pan-up")])
-    "touch-pan-down" => Some([SetCssProp("touch-action", "pan-down")])
-    "touch-pinch-zoom" => Some([SetCssProp("touch-action", "pinch-zoom")])
-    "touch-manipulation" => Some([SetCssProp("touch-action", "manipulation")])
-    "overscroll-auto" => Some([SetCssProp("overscroll-behavior", "auto")])
-    "overscroll-contain" => Some([SetCssProp("overscroll-behavior", "contain")])
-    "overscroll-none" => Some([SetCssProp("overscroll-behavior", "none")])
-    "overscroll-x-auto" => Some([SetCssProp("overscroll-behavior-x", "auto")])
-    "overscroll-x-contain" =>
-      Some([SetCssProp("overscroll-behavior-x", "contain")])
-    "overscroll-x-none" => Some([SetCssProp("overscroll-behavior-x", "none")])
-    "overscroll-y-auto" => Some([SetCssProp("overscroll-behavior-y", "auto")])
-    "overscroll-y-contain" =>
-      Some([SetCssProp("overscroll-behavior-y", "contain")])
-    "overscroll-y-none" => Some([SetCssProp("overscroll-behavior-y", "none")])
-    "float-start" => Some([SetCssProp("float", "inline-start")])
-    "float-end" => Some([SetCssProp("float", "inline-end")])
-    "float-right" => Some([SetCssProp("float", "right")])
-    "float-left" => Some([SetCssProp("float", "left")])
-    "float-none" => Some([SetCssProp("float", "none")])
-    "clear-start" => Some([SetCssProp("clear", "inline-start")])
-    "clear-end" => Some([SetCssProp("clear", "inline-end")])
-    "clear-left" => Some([SetCssProp("clear", "left")])
-    "clear-right" => Some([SetCssProp("clear", "right")])
-    "clear-both" => Some([SetCssProp("clear", "both")])
-    "clear-none" => Some([SetCssProp("clear", "none")])
-    "border-collapse" => Some([SetCssProp("border-collapse", "collapse")])
-    "border-separate" => Some([SetCssProp("border-collapse", "separate")])
-    "table-auto" => Some([SetCssProp("table-layout", "auto")])
-    "table-fixed" => Some([SetCssProp("table-layout", "fixed")])
-    "caption-top" => Some([SetCssProp("caption-side", "top")])
-    "caption-bottom" => Some([SetCssProp("caption-side", "bottom")])
     "sr-only" =>
       Some([
         SetPosition(Position::Absolute),
@@ -630,13 +599,6 @@ fn parse_v4_utilities(
         SetCssProp("clip-path", "none"),
         SetWhiteSpace(WhiteSpace::Normal),
       ])
-    "hyphens-none" => Some([SetCssProp("hyphens", "none")])
-    "hyphens-manual" => Some([SetCssProp("hyphens", "manual")])
-    "hyphens-auto" => Some([SetCssProp("hyphens", "auto")])
-    "forced-color-adjust-auto" =>
-      Some([SetCssProp("forced-color-adjust", "auto")])
-    "forced-color-adjust-none" =>
-      Some([SetCssProp("forced-color-adjust", "none")])
     _ => None
   }
 }

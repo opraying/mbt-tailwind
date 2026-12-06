@@ -155,6 +155,7 @@ pub(all) struct CompiledClassList {
 }
 pub fn CompiledClassList::apply(Self, TwContext, ResolvedStyle, design? : @TailwindTokens.DesignSystemSpec) -> Unit
 pub fn CompiledClassList::apply_with_props(Self, TwContext, @TailwindTokens.DesignSystemSpec, ResolvedStyle, ClassProps) -> Unit
+pub fn CompiledClassList::apply_with_props_typed(Self, TwContext, @TailwindTokens.DesignSystemSpec, ResolvedStyle, ClassProps) -> Unit
 pub fn CompiledClassList::empty() -> Self
 pub fn CompiledClassList::resolve(Self, TwContext, design? : @TailwindTokens.DesignSystemSpec) -> ResolvedStyle
 pub fn CompiledClassList::to_css_for_selector(Self, StringView, design? : @TailwindTokens.DesignSystemSpec) -> String
