@@ -372,9 +372,14 @@ pub fn default_design_tokens() -> DesignTokens {
     ("slow", 300.0),
   ])
   let springs : Map[String, (Double, Double, Double)] = Map([
-    ("snappy", (300.0, 24.0, 1.0)),
-    ("bouncy", (260.0, 16.0, 1.0)),
-    ("gentle", (180.0, 22.0, 1.0)),
+    // (stiffness, damping, mass), from response r and bounce b:
+    // stiffness = (2pi / r)^2, damping = 2 (1 - b) sqrt(stiffness).
+    // Restrained on purpose: only `bouncy` visibly overshoots.
+    ("snappy", (438.6, 35.6, 1.0)), // r 0.30, b 0.15, damping ratio 0.85
+    ("bouncy", (157.9, 17.6, 1.0)), // r 0.50, b 0.30, damping ratio 0.70
+    ("gentle", (109.7, 20.9, 1.0)), // r 0.60, b 0, critically damped
+    ("smooth", (157.9, 25.1, 1.0)), // r 0.50, b 0, critically damped
+    ("interactive", (1754.6, 83.8, 1.0)), // r 0.15, b 0, gesture hand-off
   ])
   {
     light,

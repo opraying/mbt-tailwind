@@ -343,7 +343,7 @@ test "filters, outlines, transforms, transitions, grid tracks, dividers, and sha
   assert_eq(s.pointer_events, Some(@Tailwind.PointerEvents::None_))
   assert_eq(s.hidden, true)
   match s.transition {
-    Some(tr) => assert_eq(tr.spring, Some((300.0, 24.0, 1.0)))
+    Some(tr) => assert_eq(tr.spring, Some((438.6, 35.6, 1.0)))
     None => fail("expected spring transition")
   }
 
