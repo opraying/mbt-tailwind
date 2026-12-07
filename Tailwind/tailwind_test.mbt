@@ -647,3 +647,65 @@ test "safe-area padding utilities (p-safe/px-safe/py-safe/pt-safe/pr-safe/pb-saf
     css_px.contains("padding-right: env(safe-area-inset-right, 0px);"),
   )
 }
+
+///|
+test "TwDecl::is_literal_color, is_theme_color, and CompiledClassList::is_fully_static" {
+  let compiler = @Tailwind.TailwindCompiler::new()
+
+  // Literal color utilities: arbitrary hex and static palette colors
+  let lit = compiler.compile(
+    "bg-[#123456] text-[#abcdef] border-red-500 ring-white",
+  )
+  assert_true(lit.is_fully_static())
+  assert_false(lit.uses_theme_color())
+  assert_eq(lit.rules.length(), 4)
+  for r in lit.rules {
+    for d in r.decls {
+      assert_true(d.is_literal_color())
+      assert_false(d.is_theme_color())
+    }
+  }
+
+  // Theme-token color utilities: depend on theme palette, not literal colors
+  let themed = compiler.compile("bg-surface text-label border-line ring-accent")
+  assert_false(themed.is_fully_static())
+  assert_true(themed.uses_theme_color())
+  assert_eq(themed.rules.length(), 4)
+  for r in themed.rules {
+    for d in r.decls {
+      assert_false(d.is_literal_color())
+      assert_true(d.is_theme_color())
+    }
+  }
+
+  // currentColor utilities are neither literal nor theme tokens, and not static
+  let curr = compiler.compile("bg-current text-current border-current")
+  assert_false(curr.is_fully_static())
+  assert_false(curr.uses_theme_color())
+  for r in curr.rules {
+    for d in r.decls {
+      assert_false(d.is_literal_color())
+      assert_false(d.is_theme_color())
+    }
+  }
+
+  // Non-color static layout utilities are fully static and not literal colors
+  let layout_static = compiler.compile("flex flex-row gap-2 p-4 rounded-md")
+  assert_true(layout_static.is_fully_static())
+  assert_false(layout_static.uses_theme_color())
+  for r in layout_static.rules {
+    for d in r.decls {
+      assert_false(d.is_literal_color())
+      assert_false(d.is_theme_color())
+    }
+  }
+
+  // Interactive variant with literal color is NOT fully static (depends on state)
+  let hover_lit = compiler.compile("bg-[#112233] hover:bg-[#445566]")
+  assert_false(hover_lit.is_fully_static())
+  assert_false(hover_lit.uses_theme_color())
+
+  // Empty class list is fully static
+  assert_true(@Tailwind.CompiledClassList::empty().is_fully_static())
+  assert_false(@Tailwind.CompiledClassList::empty().uses_theme_color())
+}

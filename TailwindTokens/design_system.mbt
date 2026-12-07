@@ -81,6 +81,8 @@ pub struct DesignSystemSpec {
   tokens : DesignTokens
   parts : Map[String, String]
   priv mut cached_key : String?
+  priv mut cached_palette_fp : String?
+  priv mut cached_fonts_fp : String?
 }
 
 ///|
@@ -97,7 +99,14 @@ pub fn DesignSystemSpec::new(
   tokens~ : DesignTokens,
   parts~ : Map[String, String],
 ) -> DesignSystemSpec {
-  { name: name.to_owned(), tokens, parts, cached_key: None, }
+  {
+    name: name.to_owned(),
+    tokens,
+    parts,
+    cached_key: None,
+    cached_palette_fp: None,
+    cached_fonts_fp: None,
+  }
 }
 
 ///|
@@ -390,8 +399,12 @@ fn make_default_design_singleton() -> DesignSystemSpec {
     tokens: default_design_tokens(),
     parts: default_design_parts(),
     cached_key: None,
+    cached_palette_fp: None,
+    cached_fonts_fp: None,
   }
   ignore(spec.cache_key())
+  ignore(spec.palette_fingerprint())
+  ignore(spec.fonts_fingerprint())
   spec
 }
 
@@ -461,6 +474,8 @@ pub fn DesignSystemSpec::extend_spec(
     tokens: next_tokens,
     parts: next_parts,
     cached_key: None,
+    cached_palette_fp: None,
+    cached_fonts_fp: None,
   }
 }
 
@@ -805,6 +820,68 @@ pub fn DesignSystemSpec::cache_key(self : DesignSystemSpec) -> String {
       let k = compute_design_cache_key(self)
       self.cached_key = Some(k)
       k
+    }
+  }
+}
+
+///|
+fn compute_palette_fingerprint(spec : DesignSystemSpec) -> String {
+  let feed_u32 = fn(h : UInt64, v : UInt32) { fnv1a_feed_u64(h, v.to_uint64()) }
+  let (a1, a2) = hash_map_entries(
+    0xCBF29CE484222325UL,
+    0x84222325CBF29CE4UL,
+    1UL,
+    spec.tokens.light,
+    feed_u32,
+  )
+  let (b1, b2) = hash_map_entries(a1, a2, 2UL, spec.tokens.dark, feed_u32)
+  u64_to_hex(b1) + u64_to_hex(b2)
+}
+
+///|
+/// Return a deterministic, memoized 128-bit hex fingerprint over the theme color
+/// palettes (`tokens.light` and `tokens.dark`), independent of font/spacing/motion tokens.
+pub fn DesignSystemSpec::palette_fingerprint(self : DesignSystemSpec) -> String {
+  match self.cached_palette_fp {
+    Some(fp) => fp
+    None => {
+      let fp = compute_palette_fingerprint(self)
+      self.cached_palette_fp = Some(fp)
+      fp
+    }
+  }
+}
+
+///|
+fn compute_fonts_fingerprint(spec : DesignSystemSpec) -> String {
+  let feed_str = fn(h : UInt64, v : String) { fnv1a_feed_str(h, v) }
+  let (f1, f2) = hash_map_entries(
+    0xCBF29CE484222325UL,
+    0x84222325CBF29CE4UL,
+    6UL,
+    spec.tokens.fonts,
+    feed_str,
+  )
+  let (g1, g2) = hash_map_entries(f1, f2, 7UL, spec.tokens.text_scale, fn(
+    h,
+    e,
+  ) {
+    fnv1a_feed_f64(fnv1a_feed_f64(h, e.font_size), e.line_height)
+  })
+  u64_to_hex(g1) + u64_to_hex(g2)
+}
+
+///|
+/// Return a deterministic, memoized 128-bit hex fingerprint over typography tokens
+/// (`tokens.fonts` and `tokens.text_scale`) so callers can detect color-only theme switches
+/// that preserve text metrics and require zero relayout or text reshaping.
+pub fn DesignSystemSpec::fonts_fingerprint(self : DesignSystemSpec) -> String {
+  match self.cached_fonts_fp {
+    Some(fp) => fp
+    None => {
+      let fp = compute_fonts_fingerprint(self)
+      self.cached_fonts_fp = Some(fp)
+      fp
     }
   }
 }

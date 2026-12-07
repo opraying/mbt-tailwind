@@ -250,9 +250,11 @@ pub struct DesignSystemSpec {
 }
 pub fn DesignSystemSpec::cache_key(Self) -> String
 pub fn DesignSystemSpec::extend_spec(Self, name? : StringView, tokens_patch? : DesignTokensPatch, parts_patch? : Map[String, String]) -> Self
+pub fn DesignSystemSpec::fonts_fingerprint(Self) -> String
 pub fn DesignSystemSpec::from_json(@json.Json, base? : Self) -> Self
 pub fn DesignSystemSpec::from_json_str(StringView, base? : Self) -> Self?
 pub fn DesignSystemSpec::new(name~ : StringView, tokens~ : DesignTokens, parts~ : Map[String, String]) -> Self
+pub fn DesignSystemSpec::palette_fingerprint(Self) -> String
 pub fn DesignSystemSpec::part(Self, StringView) -> String?
 pub fn DesignSystemSpec::part_class(Self, StringView, extra? : StringView) -> String
 pub fn DesignSystemSpec::resolve_color(Self, StringView, dark? : Bool) -> UInt32?

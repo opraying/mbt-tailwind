@@ -315,3 +315,57 @@ test "TailwindTokens 0.3.1 flat palette tables and memoized preset singletons" {
   assert_not_eq(d1.cache_key(), e1.cache_key())
   assert_not_eq(s1.cache_key(), e1.cache_key())
 }
+
+///|
+test "DesignSystemSpec palette_fingerprint and fonts_fingerprint isolate color-only theme switches" {
+  let base = @TailwindTokens.default_design_system()
+  let p0 = base.palette_fingerprint()
+  let f0 = base.fonts_fingerprint()
+  assert_eq(p0.length(), 32)
+  assert_eq(f0.length(), 32)
+  // Memoized O(1) repeatability
+  assert_eq(base.palette_fingerprint(), p0)
+  assert_eq(base.fonts_fingerprint(), f0)
+
+  // Color-only light/dark palette switch: palette changes, fonts stay identical
+  let recolored = base.extend_spec(tokens_patch={
+    ..@TailwindTokens.DesignTokensPatch::empty(),
+    light: Some(Map([("accent", 0xFF3366FFU)])),
+  })
+  assert_not_eq(recolored.palette_fingerprint(), p0)
+  assert_eq(recolored.fonts_fingerprint(), f0)
+
+  let dark_recolored = base.extend_spec(tokens_patch={
+    ..@TailwindTokens.DesignTokensPatch::empty(),
+    dark: Some(Map([("surface", 0x101218FFU)])),
+  })
+  assert_not_eq(dark_recolored.palette_fingerprint(), p0)
+  assert_eq(dark_recolored.fonts_fingerprint(), f0)
+
+  // Font family change: fonts change, palette stays identical
+  let custom_font = base.extend_spec(tokens_patch={
+    ..@TailwindTokens.DesignTokensPatch::empty(),
+    fonts: Some(Map([("sans", "Inter, system-ui, sans-serif")])),
+  })
+  assert_eq(custom_font.palette_fingerprint(), p0)
+  assert_not_eq(custom_font.fonts_fingerprint(), f0)
+
+  // Text scale change: fonts change, palette stays identical
+  let custom_scale = base.extend_spec(tokens_patch={
+    ..@TailwindTokens.DesignTokensPatch::empty(),
+    text_scale: Some(
+      Map([("base", @TailwindTokens.TextScaleEntry::new(17.0, 25.0))]),
+    ),
+  })
+  assert_eq(custom_scale.palette_fingerprint(), p0)
+  assert_not_eq(custom_scale.fonts_fingerprint(), f0)
+
+  // Unrelated spacing/duration patch: neither palette nor fonts change
+  let spacing_only = base.extend_spec(tokens_patch={
+    ..@TailwindTokens.DesignTokensPatch::empty(),
+    spacing_unit: Some(5.0),
+    durations: Some(Map([("fast", 90.0)])),
+  })
+  assert_eq(spacing_only.palette_fingerprint(), p0)
+  assert_eq(spacing_only.fonts_fingerprint(), f0)
+}

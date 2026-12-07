@@ -302,6 +302,45 @@ pub(all) struct CompiledClassList {
 }
 
 ///|
+/// Return `true` when this declaration sets a compile-time literal RGBA color
+/// (e.g. `bg-[#123456]`, `text-red-500`, `border-white`) rather than a dynamic
+/// theme token or `currentColor`.
+pub fn TwDecl::is_literal_color(self : TwDecl) -> Bool {
+  match self {
+    SetBgColor(_)
+    | SetTextColor(Some(_))
+    | SetTextDecorationColor(_)
+    | SetBorderColor(_, _)
+    | SetOutlineColor(_)
+    | SetShadowColor(_)
+    | SetInsetShadowColor(_)
+    | SetRingColor(_)
+    | SetRingOffsetColor(_)
+    | SetInsetRingColor(_)
+    | SetGradientFrom(_, _)
+    | SetGradientVia(_, _)
+    | SetGradientTo(_, _)
+    | SetDivideColor(_) => true
+    _ => false
+  }
+}
+
+///|
+/// Return `true` when this declaration references a semantic theme color token
+/// resolved against `DesignSystemSpec` (`light`/`dark` palette).
+pub fn TwDecl::is_theme_color(self : TwDecl) -> Bool {
+  match self {
+    SetBgTheme(_, _)
+    | SetTextTheme(_, _)
+    | SetTextDecorationColorTheme(_, _)
+    | SetBorderTheme(_, _, _)
+    | SetRingTheme(_, _)
+    | SetInsetRingTheme(_, _) => true
+    _ => false
+  }
+}
+
+///|
 /// Return an empty `CompiledClassList`.
 pub fn CompiledClassList::empty() -> CompiledClassList {
   {
@@ -317,4 +356,18 @@ pub fn CompiledClassList::empty() -> CompiledClassList {
     has_default_leading: false,
     has_parts: false,
   }
+}
+
+///|
+/// Return `true` when this compiled class list has zero dynamic context dependencies
+/// (`deps == 0U`), allowing callers to cache and share resolved styles across nodes.
+pub fn CompiledClassList::is_fully_static(self : CompiledClassList) -> Bool {
+  self.deps == 0U
+}
+
+///|
+/// Return `true` when any rule in this compiled class list depends on semantic theme
+/// color tokens (`(deps & TW_DEP_THEME) != 0U`).
+pub fn CompiledClassList::uses_theme_color(self : CompiledClassList) -> Bool {
+  (self.deps & TW_DEP_THEME) != 0U
 }

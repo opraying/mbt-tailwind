@@ -159,9 +159,11 @@ pub fn CompiledClassList::apply(Self, TwContext, ResolvedStyle, design? : @Tailw
 pub fn CompiledClassList::apply_with_props(Self, TwContext, @TailwindTokens.DesignSystemSpec, ResolvedStyle, ClassProps) -> Unit
 pub fn CompiledClassList::apply_with_props_typed(Self, TwContext, @TailwindTokens.DesignSystemSpec, ResolvedStyle, ClassProps) -> Unit
 pub fn CompiledClassList::empty() -> Self
+pub fn CompiledClassList::is_fully_static(Self) -> Bool
 pub fn CompiledClassList::resolve(Self, TwContext, design? : @TailwindTokens.DesignSystemSpec) -> ResolvedStyle
 pub fn CompiledClassList::to_css_for_selector(Self, StringView, design? : @TailwindTokens.DesignSystemSpec) -> String
 pub fn CompiledClassList::to_css_rules(Self, design? : @TailwindTokens.DesignSystemSpec) -> Array[String]
+pub fn CompiledClassList::uses_theme_color(Self) -> Bool
 pub impl Show for CompiledClassList
 
 #derive(Eq, @debug.Debug)
@@ -626,6 +628,8 @@ pub(all) enum TwDecl {
   SetDivideReverse(Bool, Bool)
   SetContainer(String)
 }
+pub fn TwDecl::is_literal_color(Self) -> Bool
+pub fn TwDecl::is_theme_color(Self) -> Bool
 pub impl Show for TwDecl
 
 #derive(Eq, @debug.Debug)
