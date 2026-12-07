@@ -141,7 +141,8 @@ fn rule_property_layer(rule : CompiledRule) -> Int32 {
       SetBorderWidth(side, _)
       | SetBorderColor(side, _)
       | SetBorderCurrent(side, _)
-      | SetBorderTheme(side, _, _) => {
+      | SetBorderTheme(side, _, _)
+      | SetSafeAreaPadding(side, _) => {
         let l = match side {
           All => 0
           Horizontal | Vertical => 1

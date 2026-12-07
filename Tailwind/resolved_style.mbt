@@ -29,6 +29,10 @@ pub(all) struct ResolvedStyle {
   mut padding_left : CssLength?
   mut padding_start : CssLength?
   mut padding_end : CssLength?
+  mut safe_area_top : Bool
+  mut safe_area_right : Bool
+  mut safe_area_bottom : Bool
+  mut safe_area_left : Bool
   mut row_gap : CssLength?
   mut column_gap : CssLength?
   mut top : CssLength?
@@ -181,6 +185,10 @@ pub fn ResolvedStyle::default() -> ResolvedStyle {
     padding_left: None,
     padding_start: None,
     padding_end: None,
+    safe_area_top: false,
+    safe_area_right: false,
+    safe_area_bottom: false,
+    safe_area_left: false,
     row_gap: None,
     column_gap: None,
     top: None,
@@ -296,6 +304,15 @@ pub fn ResolvedStyle::default() -> ResolvedStyle {
     container_name: None,
     custom_props: Map([]),
   }
+}
+
+///|
+/// Return `true` when any edge requests additive safe-area padding (`p-safe`, `px-safe`, `py-safe`, `pt-safe`, `pr-safe`, `pb-safe`, `pl-safe`, `ps-safe`, `pe-safe`).
+pub fn ResolvedStyle::has_safe_area_padding(self : ResolvedStyle) -> Bool {
+  self.safe_area_top ||
+  self.safe_area_right ||
+  self.safe_area_bottom ||
+  self.safe_area_left
 }
 
 ///|

@@ -178,6 +178,31 @@ fn css_decl_lines(
     SetPaddingLeft(l) => ["padding-left: \{l.to_css()}\{imp};"]
     SetPaddingStart(l) => ["padding-inline-start: \{l.to_css()}\{imp};"]
     SetPaddingEnd(l) => ["padding-inline-end: \{l.to_css()}\{imp};"]
+    SetSafeAreaPadding(side, on) => {
+      let top_v = if on { "env(safe-area-inset-top, 0px)" } else { "0px" }
+      let right_v = if on { "env(safe-area-inset-right, 0px)" } else { "0px" }
+      let bottom_v = if on { "env(safe-area-inset-bottom, 0px)" } else { "0px" }
+      let left_v = if on { "env(safe-area-inset-left, 0px)" } else { "0px" }
+      match side {
+        All =>
+          [
+            "padding-top: \{top_v}\{imp};",
+            "padding-right: \{right_v}\{imp};",
+            "padding-bottom: \{bottom_v}\{imp};",
+            "padding-left: \{left_v}\{imp};",
+          ]
+        Horizontal =>
+          ["padding-left: \{left_v}\{imp};", "padding-right: \{right_v}\{imp};"]
+        Vertical =>
+          ["padding-top: \{top_v}\{imp};", "padding-bottom: \{bottom_v}\{imp};"]
+        Top => ["padding-top: \{top_v}\{imp};"]
+        Right => ["padding-right: \{right_v}\{imp};"]
+        Bottom => ["padding-bottom: \{bottom_v}\{imp};"]
+        Left => ["padding-left: \{left_v}\{imp};"]
+        Start => ["padding-inline-start: \{left_v}\{imp};"]
+        End => ["padding-inline-end: \{right_v}\{imp};"]
+      }
+    }
     SetRowGap(l) => ["row-gap: \{l.to_css()}\{imp};"]
     SetColumnGap(l) => ["column-gap: \{l.to_css()}\{imp};"]
     SetTop(l) => ["top: \{l.to_css()}\{imp};"]

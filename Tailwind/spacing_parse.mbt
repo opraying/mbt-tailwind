@@ -237,6 +237,22 @@ fn parse_translate_utility(
 }
 
 ///|
+fn safe_area_side_for_length_prop(prop : LengthProp) -> BorderSideMask? {
+  match prop {
+    PadAll => Some(All)
+    PadX => Some(Horizontal)
+    PadY => Some(Vertical)
+    PadTop => Some(Top)
+    PadRight => Some(Right)
+    PadBottom => Some(Bottom)
+    PadLeft => Some(Left)
+    PadStart => Some(Start)
+    PadEnd => Some(End)
+    _ => None
+  }
+}
+
+///|
 fn parse_spacing_inset_transform(
   design : DesignSystemSpec,
   u : String,
@@ -257,6 +273,17 @@ fn parse_spacing_inset_transform(
         return None
       }
       let vs = u.clamped_view(start=pre.length()).to_owned()
+      if !neg {
+        match safe_area_side_for_length_prop(prop) {
+          Some(side) =>
+            if vs == "safe" {
+              return Some([SetSafeAreaPadding(side, true)])
+            } else if vs == "safe-0" {
+              return Some([SetSafeAreaPadding(side, false)])
+            }
+          None => ()
+        }
+      }
       return match parse_length_val(design, vs, neg, allow_auto, allow_pct) {
         Some(l) => Some(emit_length_prop(prop, l))
         None => None

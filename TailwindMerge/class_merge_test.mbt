@@ -375,3 +375,27 @@ test "TailwindMerge 0.3.2 size shorthand is not superseded by single-axis w or h
   assert_eq(@TailwindMerge.cn_merge("size-4 h-8"), "size-4 h-8")
   assert_eq(@TailwindMerge.cn_merge("w-8 h-6 size-4"), "size-4")
 }
+
+///|
+test "TailwindMerge safe-area padding composes with p-* and supersedes narrower *-safe" {
+  // Additive preservation with regular padding in either order
+  assert_eq(@TailwindMerge.cn_merge("p-4 pt-safe"), "p-4 pt-safe")
+  assert_eq(@TailwindMerge.cn_merge("pt-safe p-4"), "pt-safe p-4")
+  assert_eq(@TailwindMerge.cn_merge("pt-4 pt-safe pt-6"), "pt-safe pt-6")
+  assert_eq(
+    @TailwindMerge.cn_merge("px-4 py-3 pb-safe py-2"),
+    "px-4 pb-safe py-2",
+  )
+
+  // Deduplication and shorthand-supersedes-longhand within safe-area group
+  assert_eq(@TailwindMerge.cn_merge("pt-safe pt-safe"), "pt-safe")
+  assert_eq(@TailwindMerge.cn_merge("pt-safe pb-safe py-safe"), "py-safe")
+  assert_eq(@TailwindMerge.cn_merge("pl-safe pr-safe px-safe"), "px-safe")
+  assert_eq(
+    @TailwindMerge.cn_merge("pt-safe pb-safe pl-safe pr-safe p-safe"),
+    "p-safe",
+  )
+  assert_eq(@TailwindMerge.cn_merge("p-safe pt-safe-0"), "p-safe pt-safe-0")
+  assert_eq(@TailwindMerge.cn_merge("pt-safe pt-safe-0"), "pt-safe-0")
+  assert_eq(@TailwindMerge.cn_merge("md:pt-safe md:py-safe"), "md:py-safe")
+}

@@ -530,3 +530,120 @@ test "4-state user-select utilities (select-none/text/auto/all) and variant gati
   assert_eq(c_all.unknown.length(), 0)
   assert_true(c_all.to_css_rules().join("\n").contains("user-select: all;"))
 }
+
+///|
+test "safe-area padding utilities (p-safe/px-safe/py-safe/pt-safe/pr-safe/pb-safe/pl-safe), deps mask, and additive padding" {
+  let compiler = @Tailwind.TailwindCompiler::new()
+  let portrait : @Tailwind.TwContext = {
+    ..@Tailwind.TwContext::default(),
+    safe_area: (59.0, 0.0, 34.0, 0.0),
+  }
+  let landscape_left : @Tailwind.TwContext = {
+    ..@Tailwind.TwContext::default(),
+    safe_area: (0.0, 0.0, 21.0, 59.0),
+  }
+  let landscape_right : @Tailwind.TwContext = {
+    ..@Tailwind.TwContext::default(),
+    safe_area: (0.0, 59.0, 21.0, 0.0),
+  }
+
+  // All 7 physical safe-area classes parse with zero unknown tokens and set TW_DEP_SAFE_AREA
+  let all_safe = compiler.compile(
+    "p-safe px-safe py-safe pt-safe pr-safe pb-safe pl-safe",
+  )
+  assert_eq(all_safe.unknown.length(), 0)
+  assert_true((all_safe.deps & @Tailwind.TW_DEP_SAFE_AREA) != 0U)
+
+  // Negative safe-area padding is rejected
+  let neg_safe = compiler.compile("-p-safe -pt-safe")
+  assert_eq(neg_safe.unknown, ["-p-safe", "-pt-safe"])
+
+  // Plain padding does NOT carry TW_DEP_SAFE_AREA
+  let plain_pad = compiler.compile("p-4 px-2 pt-3")
+  assert_eq(plain_pad.deps & @Tailwind.TW_DEP_SAFE_AREA, 0U)
+
+  // TwContext::diff_deps reports ONLY TW_DEP_SAFE_AREA when only safe_area changes
+  assert_eq(portrait.diff_deps(landscape_left), @Tailwind.TW_DEP_SAFE_AREA)
+  assert_eq(
+    landscape_left.diff_deps(landscape_right),
+    @Tailwind.TW_DEP_SAFE_AREA,
+  )
+  assert_eq(portrait.diff_deps(portrait), 0U)
+
+  // Standalone p-safe / px-safe / py-safe / pt-safe / pr-safe / pb-safe / pl-safe
+  let s_all = compiler.resolve("p-safe", portrait)
+  assert_true(s_all.has_safe_area_padding())
+  assert_eq(s_all.padding_top, Some(@Tailwind.CssLength::Points(59.0)))
+  assert_eq(s_all.padding_right, None)
+  assert_eq(s_all.padding_bottom, Some(@Tailwind.CssLength::Points(34.0)))
+  assert_eq(s_all.padding_left, None)
+
+  let s_px = compiler.resolve("px-safe", landscape_left)
+  assert_eq(s_px.padding_left, Some(@Tailwind.CssLength::Points(59.0)))
+  assert_eq(s_px.padding_top, None)
+  assert_eq(s_px.padding_bottom, None)
+
+  let s_pr = compiler.resolve("pr-safe", landscape_right)
+  assert_eq(s_pr.padding_right, Some(@Tailwind.CssLength::Points(59.0)))
+  assert_eq(s_pr.padding_left, None)
+
+  let s_py = compiler.resolve("py-safe", portrait)
+  assert_eq(s_py.padding_top, Some(@Tailwind.CssLength::Points(59.0)))
+  assert_eq(s_py.padding_bottom, Some(@Tailwind.CssLength::Points(34.0)))
+
+  let s_pl = compiler.resolve("pl-safe", landscape_left)
+  assert_eq(s_pl.padding_left, Some(@Tailwind.CssLength::Points(59.0)))
+
+  // Additive composition with regular p-*/px-*/py-*/pt-* is order-independent
+  let s_add_a = compiler.resolve("px-4 py-3 pt-safe", portrait)
+  let s_add_b = compiler.resolve("pt-safe px-4 py-3", portrait)
+  assert_eq(s_add_a.padding_top, Some(@Tailwind.CssLength::Points(71.0)))
+  assert_eq(s_add_a.padding_bottom, Some(@Tailwind.CssLength::Points(12.0)))
+  assert_eq(s_add_a.padding_left, Some(@Tailwind.CssLength::Points(16.0)))
+  assert_eq(s_add_a.padding_right, Some(@Tailwind.CssLength::Points(16.0)))
+  assert_eq(s_add_b.padding_top, s_add_a.padding_top)
+  assert_eq(s_add_b.padding_bottom, s_add_a.padding_bottom)
+  assert_eq(s_add_b.padding_left, s_add_a.padding_left)
+  assert_eq(s_add_b.padding_right, s_add_a.padding_right)
+
+  // p-safe + p-4 adds safe-area on all 4 sides
+  let s_both = compiler.resolve("p-4 p-safe", portrait)
+  assert_eq(s_both.padding_top, Some(@Tailwind.CssLength::Points(75.0)))
+  assert_eq(s_both.padding_right, Some(@Tailwind.CssLength::Points(16.0)))
+  assert_eq(s_both.padding_bottom, Some(@Tailwind.CssLength::Points(50.0)))
+  assert_eq(s_both.padding_left, Some(@Tailwind.CssLength::Points(16.0)))
+
+  // Logical ps-safe / pe-safe respect RTL and carry TW_DEP_SAFE_AREA | TW_DEP_RTL
+  let c_ps = compiler.compile("ps-safe")
+  assert_eq(c_ps.deps, @Tailwind.TW_DEP_SAFE_AREA | @Tailwind.TW_DEP_RTL)
+  let ltr_ctx : @Tailwind.TwContext = {
+    ..@Tailwind.TwContext::default(),
+    safe_area: (0.0, 20.0, 0.0, 44.0),
+    rtl: false,
+  }
+  let rtl_ctx : @Tailwind.TwContext = { ..ltr_ctx, rtl: true, }
+  assert_eq(
+    c_ps.resolve(ltr_ctx).padding_left,
+    Some(@Tailwind.CssLength::Points(44.0)),
+  )
+  assert_eq(
+    c_ps.resolve(rtl_ctx).padding_right,
+    Some(@Tailwind.CssLength::Points(20.0)),
+  )
+
+  // Reset via *-safe-0 (e.g. p-safe pt-safe-0)
+  let s_reset = compiler.resolve("p-safe pt-safe-0", portrait)
+  assert_eq(s_reset.safe_area_top, false)
+  assert_eq(s_reset.safe_area_bottom, true)
+  assert_eq(s_reset.padding_top, None)
+  assert_eq(s_reset.padding_bottom, Some(@Tailwind.CssLength::Points(34.0)))
+
+  // CSS emission uses env(safe-area-inset-*, 0px)
+  let css_pt = compiler.compile("pt-safe").to_css_rules().join("\n")
+  assert_true(css_pt.contains("padding-top: env(safe-area-inset-top, 0px);"))
+  let css_px = compiler.compile("px-safe").to_css_rules().join("\n")
+  assert_true(css_px.contains("padding-left: env(safe-area-inset-left, 0px);"))
+  assert_true(
+    css_px.contains("padding-right: env(safe-area-inset-right, 0px);"),
+  )
+}

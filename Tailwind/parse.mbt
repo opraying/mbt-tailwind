@@ -1016,6 +1016,8 @@ fn decl_deps(d : TwDecl) -> UInt32 {
     | SetRingCurrent(_)
     | SetInsetRingCurrent(_)
     | SetTextDecorationColorCurrent(_) => TW_DEP_CURRENT_COLOR
+    SetSafeAreaPadding(Start | End, _) => TW_DEP_SAFE_AREA | TW_DEP_RTL
+    SetSafeAreaPadding(_, _) => TW_DEP_SAFE_AREA
     _ => 0U
   }
 }

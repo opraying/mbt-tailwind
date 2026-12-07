@@ -110,6 +110,39 @@ fn apply_one_decl(
     SetPaddingLeft(l) => style.padding_left = Some(l)
     SetPaddingStart(l) => style.padding_start = Some(l)
     SetPaddingEnd(l) => style.padding_end = Some(l)
+    SetSafeAreaPadding(side, on) =>
+      match side {
+        All => {
+          style.safe_area_top = on
+          style.safe_area_right = on
+          style.safe_area_bottom = on
+          style.safe_area_left = on
+        }
+        Horizontal => {
+          style.safe_area_left = on
+          style.safe_area_right = on
+        }
+        Vertical => {
+          style.safe_area_top = on
+          style.safe_area_bottom = on
+        }
+        Top => style.safe_area_top = on
+        Right => style.safe_area_right = on
+        Bottom => style.safe_area_bottom = on
+        Left => style.safe_area_left = on
+        Start =>
+          if ctx.rtl {
+            style.safe_area_right = on
+          } else {
+            style.safe_area_left = on
+          }
+        End =>
+          if ctx.rtl {
+            style.safe_area_left = on
+          } else {
+            style.safe_area_right = on
+          }
+      }
     SetRowGap(l) => style.row_gap = Some(l)
     SetColumnGap(l) => style.column_gap = Some(l)
     SetTop(l) => style.top = Some(l)
@@ -632,7 +665,60 @@ fn CompiledClassList::apply_with_props_core(
       }
     _ => ()
   }
+  apply_safe_area_padding(style, ctx.safe_area, ctx.rtl)
   (has_shadows, has_gradient, has_filter, has_backdrop)
+}
+
+///|
+fn add_safe_area_to_length(cur : CssLength?, inset : Double) -> CssLength? {
+  if inset <= 0.0 {
+    return cur
+  }
+  match cur {
+    None => Some(CssLength::Points(inset))
+    Some(CssLength::Points(px)) => Some(CssLength::Points(px + inset))
+    Some(other) => Some(other)
+  }
+}
+
+///|
+fn apply_safe_area_padding(
+  style : ResolvedStyle,
+  safe_area : (Double, Double, Double, Double),
+  rtl : Bool,
+) -> Unit {
+  if !style.has_safe_area_padding() || safe_area == (0.0, 0.0, 0.0, 0.0) {
+    return
+  }
+  let (raw_t, raw_r, raw_b, raw_l) = safe_area
+  let sa_t = if raw_t > 0.0 { raw_t } else { 0.0 }
+  let sa_r = if raw_r > 0.0 { raw_r } else { 0.0 }
+  let sa_b = if raw_b > 0.0 { raw_b } else { 0.0 }
+  let sa_l = if raw_l > 0.0 { raw_l } else { 0.0 }
+  if style.safe_area_top && sa_t > 0.0 {
+    style.padding_top = add_safe_area_to_length(style.padding_top, sa_t)
+  }
+  if style.safe_area_bottom && sa_b > 0.0 {
+    style.padding_bottom = add_safe_area_to_length(style.padding_bottom, sa_b)
+  }
+  if style.safe_area_left && sa_l > 0.0 {
+    if !rtl && style.padding_start is Some(_) {
+      style.padding_start = add_safe_area_to_length(style.padding_start, sa_l)
+    } else if rtl && style.padding_end is Some(_) {
+      style.padding_end = add_safe_area_to_length(style.padding_end, sa_l)
+    } else {
+      style.padding_left = add_safe_area_to_length(style.padding_left, sa_l)
+    }
+  }
+  if style.safe_area_right && sa_r > 0.0 {
+    if rtl && style.padding_start is Some(_) {
+      style.padding_start = add_safe_area_to_length(style.padding_start, sa_r)
+    } else if !rtl && style.padding_end is Some(_) {
+      style.padding_end = add_safe_area_to_length(style.padding_end, sa_r)
+    } else {
+      style.padding_right = add_safe_area_to_length(style.padding_right, sa_r)
+    }
+  }
 }
 
 ///|

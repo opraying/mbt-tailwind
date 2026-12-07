@@ -463,38 +463,50 @@ fn body_family_view(body : StringView) -> (String, Bool) {
       }
     // 'p'
     112 =>
-      if len >= 2 && bare.unsafe_get(1) == 45 {
-        ("p", false)
-      } else if bare.has_prefix("px-") {
-        ("px", false)
-      } else if bare.has_prefix("py-") {
-        ("py", false)
-      } else if bare.has_prefix("pt-") {
-        ("pt", false)
-      } else if bare.has_prefix("pr-") {
-        ("pr", false)
-      } else if bare.has_prefix("pb-") {
-        ("pb", false)
-      } else if bare.has_prefix("pl-") {
-        ("pl", false)
-      } else if bare.has_prefix("ps-") {
-        ("ps", false)
-      } else if bare.has_prefix("pe-") {
-        ("pe", false)
-      } else if bare.has_prefix("place-content-") {
-        ("place-content", false)
-      } else if bare.has_prefix("place-items-") {
-        ("place-items", false)
-      } else if bare.has_prefix("place-self-") {
-        ("place-self", false)
-      } else if bare.has_prefix("pointer-events-") {
-        ("pointer-events", false)
-      } else if bare.has_prefix("perspective-") {
-        ("perspective", false)
-      } else if bare == "proportional-nums" {
-        ("fvn-spacing", false)
-      } else {
-        (bare.to_owned(), false)
+      match bare {
+        "p-safe" | "p-safe-0" => ("p-safe", false)
+        "px-safe" | "px-safe-0" => ("px-safe", false)
+        "py-safe" | "py-safe-0" => ("py-safe", false)
+        "pt-safe" | "pt-safe-0" => ("pt-safe", false)
+        "pr-safe" | "pr-safe-0" => ("pr-safe", false)
+        "pb-safe" | "pb-safe-0" => ("pb-safe", false)
+        "pl-safe" | "pl-safe-0" => ("pl-safe", false)
+        "ps-safe" | "ps-safe-0" => ("ps-safe", false)
+        "pe-safe" | "pe-safe-0" => ("pe-safe", false)
+        _ =>
+          if len >= 2 && bare.unsafe_get(1) == 45 {
+            ("p", false)
+          } else if bare.has_prefix("px-") {
+            ("px", false)
+          } else if bare.has_prefix("py-") {
+            ("py", false)
+          } else if bare.has_prefix("pt-") {
+            ("pt", false)
+          } else if bare.has_prefix("pr-") {
+            ("pr", false)
+          } else if bare.has_prefix("pb-") {
+            ("pb", false)
+          } else if bare.has_prefix("pl-") {
+            ("pl", false)
+          } else if bare.has_prefix("ps-") {
+            ("ps", false)
+          } else if bare.has_prefix("pe-") {
+            ("pe", false)
+          } else if bare.has_prefix("place-content-") {
+            ("place-content", false)
+          } else if bare.has_prefix("place-items-") {
+            ("place-items", false)
+          } else if bare.has_prefix("place-self-") {
+            ("place-self", false)
+          } else if bare.has_prefix("pointer-events-") {
+            ("pointer-events", false)
+          } else if bare.has_prefix("perspective-") {
+            ("perspective", false)
+          } else if bare == "proportional-nums" {
+            ("fvn-spacing", false)
+          } else {
+            (bare.to_owned(), false)
+          }
       }
     // 'r'
     114 =>

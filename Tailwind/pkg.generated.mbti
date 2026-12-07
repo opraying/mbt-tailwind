@@ -29,6 +29,8 @@ pub const TW_DEP_POSITION : UInt32 = 64
 
 pub const TW_DEP_RTL : UInt32 = 8
 
+pub const TW_DEP_SAFE_AREA : UInt32 = 8192
+
 pub const TW_DEP_STATE : UInt32 = 16
 
 pub const TW_DEP_THEME : UInt32 = 256
@@ -241,6 +243,10 @@ pub(all) struct ResolvedStyle {
   mut padding_left : @TailwindTokens.CssLength?
   mut padding_start : @TailwindTokens.CssLength?
   mut padding_end : @TailwindTokens.CssLength?
+  mut safe_area_top : Bool
+  mut safe_area_right : Bool
+  mut safe_area_bottom : Bool
+  mut safe_area_left : Bool
   mut row_gap : @TailwindTokens.CssLength?
   mut column_gap : @TailwindTokens.CssLength?
   mut top : @TailwindTokens.CssLength?
@@ -357,6 +363,7 @@ pub(all) struct ResolvedStyle {
   custom_props : Map[String, String]
 }
 pub fn ResolvedStyle::default() -> Self
+pub fn ResolvedStyle::has_safe_area_padding(Self) -> Bool
 pub fn ResolvedStyle::resolved_line_height_points(Self, fallback_font_size? : Double) -> Double?
 pub impl Show for ResolvedStyle
 
@@ -418,6 +425,7 @@ pub(all) struct TwContext {
   data_attrs : Map[String, String]
   aria_attrs : Map[String, String]
   current_color : UInt32
+  safe_area : (Double, Double, Double, Double)
 }
 pub fn TwContext::default() -> Self
 pub fn TwContext::diff_deps(Self, Self) -> UInt32
@@ -483,6 +491,7 @@ pub(all) enum TwDecl {
   SetPaddingLeft(@TailwindTokens.CssLength)
   SetPaddingStart(@TailwindTokens.CssLength)
   SetPaddingEnd(@TailwindTokens.CssLength)
+  SetSafeAreaPadding(BorderSideMask, Bool)
   SetRowGap(@TailwindTokens.CssLength)
   SetColumnGap(@TailwindTokens.CssLength)
   SetTop(@TailwindTokens.CssLength)

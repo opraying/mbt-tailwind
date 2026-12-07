@@ -216,6 +216,13 @@ fn supersede(family : String, has_text_lh : Bool) -> Array[String] {
     "p" => ["px", "py", "pt", "pr", "pb", "pl", "ps", "pe"]
     "px" => ["pr", "pl"]
     "py" => ["pt", "pb"]
+    "p-safe" =>
+      [
+        "px-safe", "py-safe", "pt-safe", "pr-safe", "pb-safe", "pl-safe", "ps-safe",
+        "pe-safe",
+      ]
+    "px-safe" => ["pr-safe", "pl-safe"]
+    "py-safe" => ["pt-safe", "pb-safe"]
     "m" => ["mx", "my", "mt", "mr", "mb", "ml", "ms", "me"]
     "mx" => ["mr", "ml"]
     "my" => ["mt", "mb"]

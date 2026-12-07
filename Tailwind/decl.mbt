@@ -98,6 +98,7 @@ pub(all) enum TwDecl {
   SetPaddingLeft(CssLength)
   SetPaddingStart(CssLength)
   SetPaddingEnd(CssLength)
+  SetSafeAreaPadding(BorderSideMask, Bool)
   SetRowGap(CssLength)
   SetColumnGap(CssLength)
   SetTop(CssLength)

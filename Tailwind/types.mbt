@@ -157,6 +157,10 @@ pub const TW_DEP_CONTAINER : UInt32 = 2048U
 pub const TW_DEP_PEER : UInt32 = 4096U
 
 ///|
+/// Dependency bit: safe-area padding insets (`p-safe`, `px-safe`, `py-safe`, `pt-safe`, `pr-safe`, `pb-safe`, `pl-safe`, `ps-safe`, `pe-safe`).
+pub const TW_DEP_SAFE_AREA : UInt32 = 8192U
+
+///|
 /// Combined environment dependency mask (`TW_DEP_DARK | TW_DEP_MOTION`).
 pub const TW_DEP_ENV : UInt32 = TW_DEP_DARK | TW_DEP_MOTION
 
@@ -180,6 +184,7 @@ pub(all) struct TwContext {
   data_attrs : Map[String, String]
   aria_attrs : Map[String, String]
   current_color : UInt32
+  safe_area : (Double, Double, Double, Double)
 }
 
 ///|
@@ -202,6 +207,7 @@ pub fn TwContext::default() -> TwContext {
     data_attrs: Map([]),
     aria_attrs: Map([]),
     current_color: 0x000000FFU,
+    safe_area: (0.0, 0.0, 0.0, 0.0),
   }
 }
 
@@ -248,6 +254,9 @@ pub fn TwContext::diff_deps(before : TwContext, after : TwContext) -> UInt32 {
   }
   if before.current_color != after.current_color {
     dirty = dirty | TW_DEP_CURRENT_COLOR
+  }
+  if before.safe_area != after.safe_area {
+    dirty = dirty | TW_DEP_SAFE_AREA
   }
   dirty
 }
