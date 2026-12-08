@@ -1,10 +1,10 @@
 // Tailwind v3/v4 static token tables, neutral value IR types, and multi-dimensional DesignSystemSpec (`native + js`).
 
 import {
+  "opraying/colors/Colors",
   "opraying/tailwind/TailwindMerge" @merge,
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
-  "moonbitlang/core/math",
   "moonbitlang/core/string",
 }
 

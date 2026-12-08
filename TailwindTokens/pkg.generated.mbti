@@ -4,6 +4,7 @@ package "opraying/tailwind/TailwindTokens"
 import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
+  "opraying/colors/Colors",
 }
 
 // Values
@@ -494,12 +495,14 @@ pub struct RgbaColor(UInt32)
 pub fn RgbaColor::a(Self) -> Int32
 pub fn RgbaColor::b(Self) -> Int32
 pub fn RgbaColor::black() -> Self
+pub fn RgbaColor::from_color(@Colors.Color) -> Self
 pub fn RgbaColor::from_rgb(UInt32, a? : Int32) -> Self
 pub fn RgbaColor::from_u32(UInt32) -> Self
 pub fn RgbaColor::g(Self) -> Int32
 pub fn RgbaColor::parse(StringView) -> Self?
 pub fn RgbaColor::r(Self) -> Int32
 pub fn RgbaColor::rgba(Int32, Int32, Int32, a? : Int32) -> Self
+pub fn RgbaColor::to_color(Self) -> @Colors.Color
 pub fn RgbaColor::to_css(Self) -> String
 pub fn RgbaColor::to_hex(Self) -> String
 pub fn RgbaColor::to_u32(Self) -> UInt32
