@@ -779,7 +779,23 @@ fn css_decl_lines(
       }
     SetTransformOrigin(orig) => ["transform-origin: \{orig}\{imp};"]
     SetTransformNone => ["transform: none\{imp};"]
-    SetTransition(dur, del, _) =>
+    SetTransition(_, del, Some((stiffness, damping, mass))) => {
+      // `ease-spring-*`: the token's physics become a sampled `linear()`
+      // easing that runs for the spring's own settle time.
+      let tf = @tokens.spring_linear_easing_css(stiffness, damping, mass)
+      let dur = @tokens.spring_settle_ms(stiffness, damping, mass).round()
+      let out = [
+        "--tw-ease: \{tf};",
+        "--tw-duration: \{dur}ms;",
+        "transition-timing-function: \{tf}\{imp};",
+        "transition-duration: \{dur}ms\{imp};",
+      ]
+      if del > 0.0 {
+        out.push("transition-delay: \{del}ms\{imp};")
+      }
+      out
+    }
+    SetTransition(dur, del, None) =>
       if dur == 0.0 && del == 0.0 {
         []
       } else if del > 0.0 {

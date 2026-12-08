@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+### Features (`TailwindTokens`)
+- `ContrastTarget` (`Soft` / `Standard` AA / `High` AAA) with `ContrastThresholds`, `apply_contrast_target`, and `audit_for_target`; enforced schemes now pass every audited pair (the floor check runs after 8-bit quantization, fixing pairs that landed at e.g. 6.98:1 or 2.98:1).
+- `ThemeShape` + `RadiusStyle`: spacing unit, radius style/scale, corner curve, border width, sans/mono font stacks (sanitized), and shadow strength, applied via `ThemeShape::to_patch`.
+- `generate_tailwind_theme` gains `target~` (default `Standard`) and optional `shape?`; `DesignSystemSpec::to_tailwind_v4_theme_css` emits a paste-ready `@import "tailwindcss"` + `@theme` file.
+
+### Fixes
+- **Readable on-colors for saturated fills** (requires `opraying/colors@0.4.1`): `apply_contrast_target` now solves every solid fill (`accent` / `button_primary`, `success`, `warning`, `danger`, `info`) with `@ColorsDesign.solve_fill_pair` — APCA + OKLCH lightness pick white vs. dark ink, and a fill that misses the target is darkened in OKLCH instead of flipping to black text. `ContrastThresholds` gains `on_fill_apca` (Soft 45 / Standard 60 / High 75). Green / teal / orange accents now ship white text; genuinely light fills (yellow, lime) keep dark ink.
+
+### Features (`Tailwind`)
+- `ease-spring-<name>` is real physics: spring tokens compile to a CSS `linear()` easing plus the spring's settle time (`spring_position`, `spring_settle_ms`, `spring_linear_easing_css`, `spring_damping_ratio`).
+- `duration-<token>` / `delay-<token>` resolve `design.tokens.durations` (`duration-fast` / `normal` / `slow`).
+
+### Features (`TailwindTokens` · HOLT alignment)
+- `semantic_palette.mbt`: `SemanticFamily` (Apple / Neutral / Synth / Terminal), `SemanticPalette` (the 12 app-shell slots HOLT uses), `semantic_family_palette`, `semantic_token_map`, `semantic_design_system`, and `DesignSystemSpec::to_tokens_json_str` — a complete light + dark spec under HOLT token names.
+- `DesignSystemSpec::to_moonbit_source`: paste-ready, moonfmt-clean MoonBit that rebuilds the whole spec.
+- `DesignSystemSpec` JSON round-trips `springs` (`{stiffness, damping, mass}` or `[k, c, m]`). Consumers pinned to `opraying/tailwind@0.3.9` ignore the key; use the MoonBit export for springs there.
+- `generate_tailwind_theme` gains `tokens_patch?`; new `scaled_text_scale(scale~, leading~)`; the token map adds `raised`, `inactive-accent`, `field`.
+
+### Demo (`examples/color-system-studio`)
+- Studio v3 — a HOLT Design System Program: the rail exposes every `DesignSystemSpec` dimension live (seeds, 12 pinnable HOLT slots per appearance, spacing, radii + per-token overrides, corner curve, border widths, fonts, type scale / leading, shadows, durations, spring stiffness / damping / mass), HOLT family presets, and a HOLT one-click export (DesignSystemSpec JSON + MoonBit source).
+- Components Gallery rebuilt with interactive controls (switch, checkbox, radio, tabs with sliding indicators, accordion, popover, menu, dialog, toasts, sortable / filterable / selectable data table), Typography Scale, Elevation & Radius specimens, and a Motion & Spring Lab (step-response curve, drag-and-release integrator, compiled `ease-spring-*` transitions). App Showcase adds a HOLT / Codex-style agent workbench with active / inactive window states.
+- Studio v2: every `ThemeSeed` / contrast-target / CVD-severity / shape parameter recomputed in MoonBit; saved-theme library (localStorage), autosave, `#theme=` share links, import, and copy/download of Tailwind v4 CSS, shadcn vars, Codex vars, DesignSystem JSON, MoonBit `studio_theme()` snippet, and studio config.
+- Preview regions are compiled by a second `TailwindSheet` with the user's `DesignSystemSpec`; the studio chrome uses a WCAG-guarded scheme so it stays readable under any palette.
+- `verify-classes.mjs` proves 0 missed utilities for the chrome spec and extreme preview specs.
+
 ## 0.4.0 (2026-12-08)
 
 ### Features (`TailwindTokens` & `examples/color-system-studio`)

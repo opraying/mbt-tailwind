@@ -161,6 +161,53 @@ fn parse_text_scale_json(j : Json) -> Map[String, TextScaleEntry]? {
 }
 
 ///|
+fn parse_springs_json(j : Json) -> Map[String, (Double, Double, Double)]? {
+  let num = fn(o : Map[String, Json], k : String, d : Double) -> Double {
+    match o.get(k) {
+      Some(Number(n, ..)) => n
+      _ => d
+    }
+  }
+  match j {
+    Object(obj) => {
+      let out : Map[String, (Double, Double, Double)] = Map([])
+      obj.each(fn(k, v) {
+        match v {
+          Object(so) => {
+            let stiffness = num(so, "stiffness", 0.0)
+            if stiffness > 0.0 {
+              out[k] = (
+                stiffness,
+                num(so, "damping", 0.0).max(0.0),
+                num(so, "mass", 1.0).max(1.0e-6),
+              )
+            }
+          }
+          Array(arr) if arr.length() >= 2 =>
+            match (arr[0], arr[1]) {
+              (Number(stiffness, ..), Number(damping, ..)) if stiffness > 0.0 => {
+                let mass = if arr.length() >= 3 {
+                  match arr[2] {
+                    Number(m, ..) => m
+                    _ => 1.0
+                  }
+                } else {
+                  1.0
+                }
+                out[k] = (stiffness, damping.max(0.0), mass.max(1.0e-6))
+              }
+              _ => ()
+            }
+          _ => ()
+        }
+      })
+      Some(out)
+    }
+    _ => None
+  }
+}
+
+///|
 /// Parse a `DesignSystemSpec` from a JSON object, merging overrides on top of `base`.
 pub fn DesignSystemSpec::from_json(
   json : Json,
@@ -223,8 +270,12 @@ pub fn DesignSystemSpec::from_json(
             None => None
           }
       }
+      let springs = match toks.get("springs") {
+        Some(sj) => parse_springs_json(sj)
+        None => None
+      }
       patch = {
-        ..patch,
+        springs,
         light,
         dark,
         spacing_unit,
@@ -314,6 +365,15 @@ pub fn DesignSystemSpec::to_json(self : DesignSystemSpec) -> Json {
     }
     sh_obj[k] = Json::array(arr)
   }
+  let spring_obj : Map[String, Json] = Map([])
+  for k in sorted_map_keys(self.tokens.springs) {
+    let (stiffness, damping, mass) = self.tokens.springs[k]
+    spring_obj[k] = Json::object({
+      "stiffness": Json::number(stiffness),
+      "damping": Json::number(damping),
+      "mass": Json::number(mass),
+    })
+  }
   let parts_obj : Map[String, Json] = Map([])
   for k in sorted_map_keys(self.parts) {
     parts_obj[k] = Json::string(self.parts[k])
@@ -328,6 +388,7 @@ pub fn DesignSystemSpec::to_json(self : DesignSystemSpec) -> Json {
     "numbers": Json::object(num_obj),
     "fonts": Json::object(fonts_obj),
     "durations": Json::object(dur_obj),
+    "springs": Json::object(spring_obj),
     "textScale": Json::object(text_obj),
     "shadows": Json::object(sh_obj),
   }

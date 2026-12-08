@@ -13,7 +13,11 @@ pub const DEFAULT_FONT_SLOT : Int32 = 2
 
 pub fn animate_css(StringView) -> String?
 
+pub fn apply_contrast_target(@ColorsDesign.SurfaceScheme, ContrastTarget) -> @ColorsDesign.SurfaceScheme
+
 pub fn aspect_ratio_value(StringView) -> Double?
+
+pub fn audit_for_target(@ColorsDesign.SurfaceScheme, ContrastTarget) -> Array[@ColorsDesign.ContrastAuditEntry]
 
 pub fn blur_px(StringView) -> Double?
 
@@ -28,6 +32,10 @@ pub fn default_design_parts() -> Map[String, String]
 pub fn default_design_system() -> DesignSystemSpec
 
 pub fn default_design_tokens() -> DesignTokens
+
+pub let default_font_mono : String
+
+pub let default_font_sans : String
 
 pub fn default_shadows() -> Map[String, Array[BoxShadowSpec]]
 
@@ -45,7 +53,7 @@ pub fn font_slot_info(Int32) -> FontFace?
 
 pub fn font_weight_value(StringView) -> Int32?
 
-pub fn generate_tailwind_theme(light_seed~ : @ColorsDesign.ThemeSeed, dark_seed~ : @ColorsDesign.ThemeSeed, name? : String) -> DesignSystemSpec
+pub fn generate_tailwind_theme(light_seed~ : @ColorsDesign.ThemeSeed, dark_seed~ : @ColorsDesign.ThemeSeed, name? : String, target? : ContrastTarget, shape? : ThemeShape, tokens_patch? : DesignTokensPatch) -> DesignSystemSpec
 
 pub fn inset_shadow_spec(StringView) -> Array[BoxShadowSpec]?
 
@@ -77,13 +85,31 @@ pub fn rgba_u32_to_hex(UInt32) -> String
 
 pub fn rgba_u32_with_alpha(UInt32, Double) -> UInt32
 
+pub fn scaled_text_scale(scale? : Double, leading? : Double) -> Map[String, TextScaleEntry]
+
 pub fn scheme_to_codex_css_vars(@ColorsDesign.SurfaceScheme) -> Map[String, String]
+
+pub fn semantic_design_system(light_scheme~ : @ColorsDesign.SurfaceScheme, dark_scheme~ : @ColorsDesign.SurfaceScheme, light? : SemanticPalette, dark? : SemanticPalette, name? : String, tokens_patch? : DesignTokensPatch) -> DesignSystemSpec
+
+pub fn semantic_family_palette(SemanticFamily, dark~ : Bool) -> SemanticPalette
+
+pub fn semantic_slot_names() -> Array[String]
+
+pub fn semantic_token_map(@ColorsDesign.SurfaceScheme, SemanticPalette) -> Map[String, UInt32]
 
 pub fn shadcn_design_system() -> DesignSystemSpec
 
 pub fn spacing_defaults() -> Array[(String, Double)]
 
 pub fn spacing_px(StringView) -> Double?
+
+pub fn spring_damping_ratio(Double, Double, Double) -> Double
+
+pub fn spring_linear_easing_css(Double, Double, Double, samples? : Int32) -> String
+
+pub fn spring_position(Double, Double, Double, Double) -> Double
+
+pub fn spring_settle_ms(Double, Double, Double, epsilon? : Double) -> Double
 
 pub fn strip_css_var_prefix(StringView) -> String
 
@@ -186,6 +212,26 @@ pub(all) enum BoxSizing {
 pub fn BoxSizing::name(Self) -> String
 
 #derive(Eq, @debug.Debug)
+pub(all) enum ContrastTarget {
+  Soft
+  Standard
+  High
+}
+pub fn ContrastTarget::name(Self) -> String
+pub fn ContrastTarget::parse(StringView) -> Self
+pub fn ContrastTarget::thresholds(Self) -> ContrastThresholds
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ContrastThresholds {
+  body : Double
+  secondary : Double
+  tertiary : Double
+  on_fill : Double
+  on_fill_apca : Double
+  ui : Double
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum CornerCurve {
   Circular
   Continuous
@@ -276,7 +322,10 @@ pub fn DesignSystemSpec::resolve_shadow(Self, StringView) -> Array[BoxShadowSpec
 pub fn DesignSystemSpec::to_css_variables_stylesheet(Self) -> String
 pub fn DesignSystemSpec::to_json(Self) -> @json.Json
 pub fn DesignSystemSpec::to_json_str(Self) -> String
+pub fn DesignSystemSpec::to_moonbit_source(Self, fn_name? : String, style_pkg? : String) -> String
 pub fn DesignSystemSpec::to_oklch_css_variables_stylesheet(Self) -> String
+pub fn DesignSystemSpec::to_tailwind_v4_theme_css(Self) -> String
+pub fn DesignSystemSpec::to_tokens_json_str(Self) -> String
 pub impl Eq for DesignSystemSpec
 pub impl Show for DesignSystemSpec
 
@@ -499,6 +548,16 @@ pub fn RadialGradientSpec::new(ArrayView[GradientStop]) -> Self
 pub fn RadialGradientSpec::to_css(Self) -> String
 
 #derive(Eq, @debug.Debug)
+pub(all) enum RadiusStyle {
+  Sharp
+  Default
+  Rounded
+  Pill
+}
+pub fn RadiusStyle::name(Self) -> String
+pub fn RadiusStyle::parse(StringView) -> Self
+
+#derive(Eq, @debug.Debug)
 pub struct RgbaColor(UInt32)
 pub fn RgbaColor::a(Self) -> Int32
 pub fn RgbaColor::b(Self) -> Int32
@@ -518,6 +577,37 @@ pub fn RgbaColor::transparent() -> Self
 pub fn RgbaColor::white() -> Self
 pub fn RgbaColor::with_alpha(Self, Double) -> Self
 pub impl Show for RgbaColor
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SemanticFamily {
+  Apple
+  Neutral
+  Synth
+  Terminal
+}
+pub fn SemanticFamily::corner_curve(Self) -> CornerCurve
+pub fn SemanticFamily::name(Self) -> String
+pub fn SemanticFamily::parse(StringView) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SemanticPalette {
+  canvas : UInt32
+  surface : UInt32
+  panel : UInt32
+  raised : UInt32
+  label : UInt32
+  muted : UInt32
+  accent : UInt32
+  inactive_accent : UInt32
+  on_accent : UInt32
+  border : UInt32
+  danger : UInt32
+  success : UInt32
+}
+pub fn SemanticPalette::from_scheme(@ColorsDesign.SurfaceScheme) -> Self
+pub fn SemanticPalette::slots(Self) -> Array[(String, UInt32)]
+pub fn SemanticPalette::to_token_map(Self) -> Map[String, UInt32]
+pub fn SemanticPalette::with_slot(Self, StringView, UInt32) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum TextAlign {
@@ -560,6 +650,22 @@ pub(all) enum TextTransform {
   Capitalize
 }
 pub fn TextTransform::name(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ThemeShape {
+  spacing_unit : Double
+  radius_style : RadiusStyle
+  radius_scale : Double
+  corner_curve : CornerCurve
+  border_width : Double
+  font_sans : String
+  font_mono : String
+  shadow_strength : Double
+}
+pub fn ThemeShape::new(spacing_unit? : Double, radius_style? : RadiusStyle, radius_scale? : Double, corner_curve? : CornerCurve, border_width? : Double, font_sans? : String, font_mono? : String, shadow_strength? : Double) -> Self
+pub fn ThemeShape::radii(Self) -> Map[String, Double]
+pub fn ThemeShape::shadows(Self) -> Map[String, Array[BoxShadowSpec]]
+pub fn ThemeShape::to_patch(Self) -> DesignTokensPatch
 
 #derive(Eq, @debug.Debug)
 pub(all) enum TransformOp {

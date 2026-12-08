@@ -651,15 +651,25 @@ fn parse_visual_effects_utility(
       }
     // 'd' -> duration-*, delay-*
     100 =>
+      // Numeric / arbitrary values first, then the design system's named
+      // duration tokens (`duration-fast`, `duration-normal`, `duration-slow`).
       if strip_prefix_str(u, "duration-") is Some(vs) {
         match parse_duration_ms(vs) {
           Some(ms) => Some([SetTransitionDuration(ms)])
-          None => None
+          None =>
+            match design.tokens.durations.get(vs) {
+              Some(ms) => Some([SetTransitionDuration(ms)])
+              None => None
+            }
         }
       } else if strip_prefix_str(u, "delay-") is Some(vs) {
         match parse_duration_ms(vs) {
           Some(ms) => Some([SetTransitionDelay(ms)])
-          None => None
+          None =>
+            match design.tokens.durations.get(vs) {
+              Some(ms) => Some([SetTransitionDelay(ms)])
+              None => None
+            }
         }
       } else {
         None

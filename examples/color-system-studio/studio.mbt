@@ -1,4 +1,39 @@
-/// - **Overlay**: builder-values — JS-target MoonBit bridge powering the Stripe + Codex Color System Studio HTML demo.
+/// - **Overlay**: builder-values — JS-target MoonBit bridge powering the Color System Studio (v3) HTML demo.
+///
+/// Every number the page shows (scales, contrast, audits, design tokens, the
+/// Tailwind CSS of the page itself, and every export format) is computed here.
+
+///|
+priv struct StudioConfig {
+  name : String
+  accent : @Colors.Color
+  light_surface : @Colors.Color
+  light_ink : @Colors.Color
+  dark_surface : @Colors.Color
+  dark_ink : @Colors.Color
+  contrast : Double
+  is_dark : Bool
+  enforce_wcag : Bool
+  success : @Colors.Color
+  warning : @Colors.Color
+  danger : @Colors.Color
+  info : @Colors.Color
+  target : @TailwindTokens.ContrastTarget
+  cvd : @ColorsDesign.ColorVisionDeficiency?
+  cvd_severity : Double
+  shape : @TailwindTokens.ThemeShape
+  /// Explicit `control` / `card` / `panel` radii (px) layered over the shape ladder.
+  radius_overrides : Map[String, Double]
+  border_card : Double?
+  border_control : Double?
+  type_scale : Double
+  type_leading : Double
+  durations : Map[String, Double]
+  springs : Map[String, (Double, Double, Double)]
+  /// Pinned app-shell palette slots per appearance (slot name -> color).
+  pins_light : Map[String, @Colors.Color]
+  pins_dark : Map[String, @Colors.Color]
+}
 
 ///|
 fn parse_hex_or(s : String, fallback : @Colors.Color) -> @Colors.Color {
@@ -6,6 +41,11 @@ fn parse_hex_or(s : String, fallback : @Colors.Color) -> @Colors.Color {
     Some(c) => c
     None => fallback
   }
+}
+
+///|
+fn round1(x : Double) -> Double {
+  (x * 10.0).round() / 10.0
 }
 
 ///|
@@ -19,6 +59,493 @@ fn round3(x : Double) -> Double {
 }
 
 ///|
+fn obj_get_str(m : Map[String, Json], k : String, d : String) -> String {
+  match m.get(k) {
+    Some(String(s)) => s
+    _ => d
+  }
+}
+
+///|
+fn obj_get_num(m : Map[String, Json], k : String, d : Double) -> Double {
+  match m.get(k) {
+    Some(Number(n, ..)) => if n == n { n } else { d }
+    _ => d
+  }
+}
+
+///|
+fn obj_get_bool(m : Map[String, Json], k : String, d : Bool) -> Bool {
+  match m.get(k) {
+    Some(True) => true
+    Some(False) => false
+    _ => d
+  }
+}
+
+///|
+fn obj_get_obj(m : Map[String, Json], k : String) -> Map[String, Json] {
+  match m.get(k) {
+    Some(Object(o)) => o
+    _ => Map([])
+  }
+}
+
+///|
+fn obj_get_opt_num(
+  m : Map[String, Json],
+  k : String,
+  lo : Double,
+  hi : Double,
+) -> Double? {
+  match m.get(k) {
+    Some(Number(n, ..)) => if n == n { Some(n.max(lo).min(hi)) } else { None }
+    _ => None
+  }
+}
+
+///|
+let spring_names : Array[String] = [
+  "snappy", "bouncy", "gentle", "smooth", "interactive",
+]
+
+///|
+let duration_names : Array[String] = ["fast", "normal", "slow"]
+
+///|
+fn parse_durations(m : Map[String, Json]) -> Map[String, Double] {
+  let defaults = @TailwindTokens.default_design_tokens().durations
+  let out : Map[String, Double] = Map([])
+  for k in duration_names {
+    out[k] = obj_get_num(m, k, defaults.get(k).unwrap_or(150.0))
+      .max(0.0)
+      .min(2000.0)
+  }
+  out
+}
+
+///|
+fn parse_springs(
+  m : Map[String, Json],
+) -> Map[String, (Double, Double, Double)] {
+  let defaults = @TailwindTokens.default_design_tokens().springs
+  let out : Map[String, (Double, Double, Double)] = Map([])
+  for k in spring_names {
+    let d = defaults.get(k).unwrap_or((170.0, 26.0, 1.0))
+    out[k] = match m.get(k) {
+      Some(
+        Array(
+          [Number(stiffness, ..), Number(damping, ..), Number(mass, ..), ..],
+        ),
+      ) =>
+        if stiffness == stiffness && damping == damping && mass == mass {
+          (
+            stiffness.max(10.0).min(3000.0),
+            damping.max(1.0).min(200.0),
+            mass.max(0.1).min(10.0),
+          )
+        } else {
+          d
+        }
+      _ => d
+    }
+  }
+  out
+}
+
+///|
+fn parse_pins(m : Map[String, Json]) -> Map[String, @Colors.Color] {
+  let out : Map[String, @Colors.Color] = Map([])
+  for slot in @TailwindTokens.semantic_slot_names() {
+    match m.get(slot) {
+      Some(String(s)) =>
+        match @Colors.Color::parse(s) {
+          Some(c) => out[slot] = c
+          None => ()
+        }
+      _ => ()
+    }
+  }
+  out
+}
+
+///|
+fn parse_cvd(s : String) -> @ColorsDesign.ColorVisionDeficiency? {
+  match s {
+    "protanopia" => Some(@ColorsDesign.ColorVisionDeficiency::Protanopia)
+    "deuteranopia" => Some(@ColorsDesign.ColorVisionDeficiency::Deuteranopia)
+    "tritanopia" => Some(@ColorsDesign.ColorVisionDeficiency::Tritanopia)
+    "achromatopsia" => Some(@ColorsDesign.ColorVisionDeficiency::Achromatopsia)
+    _ => None
+  }
+}
+
+///|
+fn slugify(s : String) -> String {
+  let out = StringBuilder()
+  let mut dash = false
+  let mut len = 0
+  for ch in s.to_lower() {
+    if (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') {
+      out.write_char(ch)
+      dash = false
+      len = len + 1
+    } else if !dash && len > 0 {
+      out.write_char('-')
+      dash = true
+      len = len + 1
+    }
+  }
+  let r = out.to_string()
+  let trimmed = if r.has_suffix("-") {
+    r.clamped_view(start=0, end=r.length() - 1).to_owned()
+  } else {
+    r
+  }
+  if trimmed.length() == 0 {
+    "studio-theme"
+  } else {
+    trimmed
+  }
+}
+
+///|
+fn parse_config(config_json : String) -> StudioConfig {
+  let parsed : Json? = Some(@json.parse(config_json)) catch { _ => None }
+  let root : Map[String, Json] = match parsed {
+    Some(Object(m)) => m
+    _ => Map([])
+  }
+  let light = obj_get_obj(root, "light")
+  let dark = obj_get_obj(root, "dark")
+  let shape = obj_get_obj(root, "shape")
+  let type_ = obj_get_obj(root, "type")
+  let motion = obj_get_obj(root, "motion")
+  let semantic = obj_get_obj(root, "semantic")
+  let radii_in = obj_get_obj(shape, "radii")
+  let radius_overrides : Map[String, Double] = Map([])
+  for k in ["control", "card", "panel"] {
+    match obj_get_opt_num(radii_in, k, 0.0, 64.0) {
+      Some(v) => radius_overrides[k] = v
+      None => ()
+    }
+  }
+  let corner = match
+    @TailwindTokens.CornerCurve::parse(
+      obj_get_str(shape, "cornerCurve", "circular"),
+    ) {
+    Some(c) => c
+    None => @TailwindTokens.CornerCurve::Circular
+  }
+  {
+    name: obj_get_str(root, "name", "Studio Theme"),
+    accent: parse_hex_or(
+      obj_get_str(root, "accent", ""),
+      @Colors.Color::rgb(r=99, g=91, b=255),
+    ),
+    light_surface: parse_hex_or(
+      obj_get_str(light, "surface", ""),
+      @Colors.Color::rgb(r=255, g=255, b=255),
+    ),
+    light_ink: parse_hex_or(
+      obj_get_str(light, "ink", ""),
+      @Colors.Color::rgb(r=10, g=37, b=64),
+    ),
+    dark_surface: parse_hex_or(
+      obj_get_str(dark, "surface", ""),
+      @Colors.Color::rgb(r=17, g=19, b=24),
+    ),
+    dark_ink: parse_hex_or(
+      obj_get_str(dark, "ink", ""),
+      @Colors.Color::rgb(r=241, g=245, b=249),
+    ),
+    contrast: obj_get_num(root, "contrast", 55.0).max(0.0).min(100.0),
+    is_dark: obj_get_bool(root, "isDark", false),
+    enforce_wcag: obj_get_bool(root, "enforceWcag", true),
+    success: parse_hex_or(
+      obj_get_str(root, "success", ""),
+      @Colors.Color::rgb(r=22, g=163, b=74),
+    ),
+    warning: parse_hex_or(
+      obj_get_str(root, "warning", ""),
+      @Colors.Color::rgb(r=217, g=119, b=6),
+    ),
+    danger: parse_hex_or(
+      obj_get_str(root, "danger", ""),
+      @Colors.Color::rgb(r=225, g=29, b=72),
+    ),
+    info: parse_hex_or(
+      obj_get_str(root, "info", ""),
+      @Colors.Color::rgb(r=124, g=58, b=237),
+    ),
+    target: @TailwindTokens.ContrastTarget::parse(
+      obj_get_str(root, "target", "aa"),
+    ),
+    cvd: parse_cvd(obj_get_str(root, "cvd", "none")),
+    cvd_severity: (obj_get_num(root, "cvdSeverity", 100.0) / 100.0)
+    .max(0.0)
+    .min(1.0),
+    shape: @TailwindTokens.ThemeShape::new(
+      spacing_unit=obj_get_num(shape, "spacingUnit", 4.0),
+      radius_style=@TailwindTokens.RadiusStyle::parse(
+        obj_get_str(shape, "radiusStyle", "default"),
+      ),
+      radius_scale=obj_get_num(shape, "radiusScale", 1.0),
+      corner_curve=corner,
+      border_width=obj_get_num(shape, "borderWidth", 1.0),
+      font_sans=obj_get_str(
+        shape, "fontSans", @TailwindTokens.default_font_sans,
+      ),
+      font_mono=obj_get_str(
+        shape, "fontMono", @TailwindTokens.default_font_mono,
+      ),
+      shadow_strength=obj_get_num(shape, "shadowStrength", 1.0),
+    ),
+    radius_overrides,
+    border_card: obj_get_opt_num(shape, "borderCard", 0.0, 8.0),
+    border_control: obj_get_opt_num(shape, "borderControl", 0.0, 8.0),
+    type_scale: obj_get_num(type_, "scale", 1.0).max(0.75).min(1.5),
+    type_leading: obj_get_num(type_, "leading", 1.0).max(0.8).min(1.4),
+    durations: parse_durations(obj_get_obj(motion, "durations")),
+    springs: parse_springs(obj_get_obj(motion, "springs")),
+    pins_light: parse_pins(obj_get_obj(semantic, "light")),
+    pins_dark: parse_pins(obj_get_obj(semantic, "dark")),
+  }
+}
+
+///|
+fn StudioConfig::seed(
+  self : StudioConfig,
+  dark : Bool,
+  enforce_wcag : Bool,
+) -> @ColorsDesign.ThemeSeed {
+  {
+    accent: self.accent,
+    surface: if dark {
+      self.dark_surface
+    } else {
+      self.light_surface
+    },
+    ink: if dark {
+      self.dark_ink
+    } else {
+      self.light_ink
+    },
+    contrast: self.contrast,
+    is_dark: dark,
+    success: self.success,
+    warning: self.warning,
+    danger: self.danger,
+    info: self.info,
+    enforce_wcag,
+  }
+}
+
+///|
+fn StudioConfig::pins(
+  self : StudioConfig,
+  dark : Bool,
+) -> Map[String, @Colors.Color] {
+  if dark {
+    self.pins_dark
+  } else {
+    self.pins_light
+  }
+}
+
+///|
+/// The solved scheme for one appearance, with pinned app-shell slots that have a
+/// direct scheme counterpart written back so the audit measures what ships.
+fn StudioConfig::scheme(
+  self : StudioConfig,
+  dark : Bool,
+  enforce_wcag : Bool,
+) -> @ColorsDesign.SurfaceScheme {
+  let s = @TailwindTokens.apply_contrast_target(
+    @ColorsDesign.generate_surface_scheme(self.seed(dark, enforce_wcag)),
+    self.target,
+  )
+  let pins = self.pins(dark)
+  if pins.length() == 0 {
+    return s
+  }
+  let pick = fn(slot : String, d : @Colors.Color) -> @Colors.Color {
+    pins.get(slot).unwrap_or(d)
+  }
+  let accent = pick("accent", s.accent)
+  let on_accent = pick("on_accent", s.on_accent)
+  let label = pick("label", s.text_primary)
+  let muted = pick("muted", s.text_secondary)
+  {
+    ..s,
+    accent,
+    button_primary: accent,
+    on_accent,
+    on_button_primary: on_accent,
+    text_primary: label,
+    icon_primary: label,
+    text_secondary: muted,
+    icon_secondary: muted,
+    border: pick("border", s.border),
+    danger: pick("danger", s.danger),
+    success: pick("success", s.success),
+  }
+}
+
+///|
+/// app-shell palette for one appearance: derived from the scheme, then pinned slots.
+fn StudioConfig::semantic_palette(
+  self : StudioConfig,
+  scheme : @ColorsDesign.SurfaceScheme,
+  dark : Bool,
+) -> @TailwindTokens.SemanticPalette {
+  let mut pal = @TailwindTokens.SemanticPalette::from_scheme(scheme)
+  for slot, c in self.pins(dark) {
+    pal = pal.with_slot(slot, color_u32(c))
+  }
+  pal
+}
+
+///|
+fn color_u32(c : @Colors.Color) -> UInt32 {
+  @Colors.rgba_u32(c.r(), c.g(), c.b(), a=c.a())
+}
+
+///|
+/// shadcn-flavored preview tokens with the app-shell surface ladder overlaid, so
+/// `bg-canvas` / `bg-surface` / `bg-panel` / `bg-raised` and
+/// `inactive-accent` mean the same thing here as in an app shell.
+fn StudioConfig::preview_tokens(
+  self : StudioConfig,
+  scheme : @ColorsDesign.SurfaceScheme,
+  dark : Bool,
+) -> Map[String, UInt32] {
+  let m = @TailwindTokens.surface_scheme_to_token_map(scheme)
+  let pal = self.semantic_palette(scheme, dark)
+  let pins = self.pins(dark)
+  m["surface"] = pal.surface
+  m["panel"] = pal.panel
+  m["raised"] = pal.raised
+  m["inactive-accent"] = pal.inactive_accent
+  if pins.contains("canvas") {
+    m["canvas"] = pal.canvas
+    m["background"] = pal.canvas
+  }
+  if pins.contains("surface") {
+    m["card"] = pal.surface
+    m["field"] = pal.surface
+  }
+  if pins.contains("panel") {
+    m["secondary"] = pal.panel
+    m["sidebar"] = pal.panel
+    m["surface-under"] = pal.panel
+    m["control"] = pal.panel
+  }
+  if pins.contains("raised") {
+    m["elevated"] = pal.raised
+    m["popover"] = pal.raised
+    m["muted"] = pal.raised
+    m["hover"] = pal.raised
+  }
+  if pins.contains("border") {
+    m["line"] = pal.border
+    m["input"] = pal.border
+  }
+  m
+}
+
+///|
+/// Non-color dimensions `ThemeShape` does not model: explicit radii, per-role
+/// border widths, the scaled type ramp, durations, and springs.
+fn StudioConfig::extra_patch(
+  self : StudioConfig,
+) -> @TailwindTokens.DesignTokensPatch {
+  let bw = self.shape.border_width
+  {
+    ..@TailwindTokens.DesignTokensPatch::empty(),
+    radii: Some(self.radius_overrides),
+    border_widths: Some(
+      Map([
+        ("default", bw),
+        ("card", self.border_card.unwrap_or(bw)),
+        ("control", self.border_control.unwrap_or(bw)),
+      ]),
+    ),
+    text_scale: Some(
+      @TailwindTokens.scaled_text_scale(
+        scale=self.type_scale,
+        leading=self.type_leading,
+      ),
+    ),
+    durations: Some(self.durations),
+    springs: Some(self.springs),
+  }
+}
+
+///|
+/// The preview / Tailwind-export spec (shadcn token names).
+fn StudioConfig::spec(self : StudioConfig) -> @TailwindTokens.DesignSystemSpec {
+  let name = slugify(self.name)
+  let light = self.scheme(false, self.enforce_wcag)
+  let dark = self.scheme(true, self.enforce_wcag)
+  @TailwindTokens.shadcn_design_system()
+  .extend_spec(name~, tokens_patch={
+    ..@TailwindTokens.DesignTokensPatch::empty(),
+    light: Some(self.preview_tokens(light, false)),
+    dark: Some(self.preview_tokens(dark, true)),
+  })
+  .extend_spec(name~, tokens_patch=self.shape.to_patch())
+  .extend_spec(name~, tokens_patch=self.extra_patch())
+}
+
+///|
+/// The app-shell export spec (app-shell token names: `accent` is the fill, `muted` is text).
+fn StudioConfig::semantic_spec(
+  self : StudioConfig,
+) -> @TailwindTokens.DesignSystemSpec {
+  let name = slugify(self.name)
+  let light = self.scheme(false, self.enforce_wcag)
+  let dark = self.scheme(true, self.enforce_wcag)
+  @TailwindTokens.semantic_design_system(
+    light_scheme=light,
+    dark_scheme=dark,
+    light=self.semantic_palette(light, false),
+    dark=self.semantic_palette(dark, true),
+    name~,
+    tokens_patch=self.shape.to_patch(),
+  ).extend_spec(name~, tokens_patch=self.extra_patch())
+}
+
+///|
+fn mbt_ident(slug : String) -> String {
+  let out = StringBuilder()
+  for ch in slug {
+    if (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') {
+      out.write_char(ch)
+    } else {
+      out.write_char('_')
+    }
+  }
+  let s = out.to_string()
+  match s.get_char(0) {
+    Some(c) if c >= 'a' && c <= 'z' => s + "_design_system"
+    _ => "theme_" + s + "_design_system"
+  }
+}
+
+///|
+fn StudioConfig::display(
+  self : StudioConfig,
+  c : @Colors.Color,
+) -> @Colors.Color {
+  match self.cvd {
+    Some(kind) =>
+      @ColorsDesign.simulate_cvd(c.to_rgba(), kind, severity=self.cvd_severity).to_color()
+    None => c
+  }
+}
+
+///|
 fn level_str(l : @ColorsDesign.WcagLevel) -> String {
   match l {
     @ColorsDesign.WcagLevel::Aaa => "AAA"
@@ -29,32 +556,53 @@ fn level_str(l : @ColorsDesign.WcagLevel) -> String {
 }
 
 ///|
-fn maybe_cvd(c : @Colors.Color, cvd_mode : String) -> @Colors.Color {
-  let rgba = c.to_rgba()
-  let sim = match cvd_mode {
-    "protanopia" =>
-      @ColorsDesign.simulate_cvd(
-        rgba,
-        @ColorsDesign.ColorVisionDeficiency::Protanopia,
-      )
-    "deuteranopia" =>
-      @ColorsDesign.simulate_cvd(
-        rgba,
-        @ColorsDesign.ColorVisionDeficiency::Deuteranopia,
-      )
-    "tritanopia" =>
-      @ColorsDesign.simulate_cvd(
-        rgba,
-        @ColorsDesign.ColorVisionDeficiency::Tritanopia,
-      )
-    "achromatopsia" =>
-      @ColorsDesign.simulate_cvd(
-        rgba,
-        @ColorsDesign.ColorVisionDeficiency::Achromatopsia,
-      )
-    _ => rgba
+fn on_color(bg : @Colors.Color) -> @Colors.Color {
+  let white = @Colors.Color::rgb(r=255, g=255, b=255)
+  let ink = @Colors.Color::rgb(r=16, g=16, b=20)
+  // Swatch labels cannot move their background, so pick whichever of white
+  // or ink APCA rates more legible (perceptual, unlike a WCAG 2.1 ratio race).
+  let b = bg.to_rgba()
+  if @ColorsDesign.contrast_apca(text=white.to_rgba(), bg=b).abs() >=
+    @ColorsDesign.contrast_apca(text=ink.to_rgba(), bg=b).abs() {
+    white
+  } else {
+    ink
   }
-  sim.to_color()
+}
+
+///|
+/// Full colorimetric description of `c` measured against `bg`.
+fn color_info(
+  c : @Colors.Color,
+  bg : @Colors.Color,
+  cfg : StudioConfig,
+) -> Map[String, Json] {
+  let rgba = c.to_rgba()
+  let bg_rgba = bg.to_rgba()
+  let ok = rgba.to_oklch()
+  let lab = rgba.to_lab()
+  let display = cfg.display(c)
+  Map([
+    ("hex", Json::string(c.to_hex())),
+    ("displayHex", Json::string(display.to_hex())),
+    ("onHex", Json::string(on_color(display).to_hex())),
+    ("oklchCss", Json::string(rgba.to_css_oklch())),
+    ("rgbCss", Json::string(rgba.to_css())),
+    ("hslCss", Json::string(rgba.to_css_hsl())),
+    ("labCss", Json::string(rgba.to_css_lab())),
+    ("oklchL", Json::number(round2(ok.l))),
+    ("oklchC", Json::number(round3(ok.c))),
+    ("oklchH", Json::number(round1(ok.h))),
+    ("labL", Json::number(round2(lab.l))),
+    ("labA", Json::number(round2(lab.a))),
+    ("labB", Json::number(round2(lab.b))),
+    ("wcag", Json::number(round2(@ColorsDesign.wcag_contrast(rgba, bg_rgba)))),
+    (
+      "apca",
+      Json::number(round1(@ColorsDesign.contrast_apca(text=rgba, bg=bg_rgba))),
+    ),
+    ("level", Json::string(level_str(@ColorsDesign.wcag_level(rgba, bg_rgba)))),
+  ])
 }
 
 ///|
@@ -62,262 +610,769 @@ fn hue_row_json(
   name : String,
   seed : @Colors.Color,
   bg : @Colors.Color,
-  cvd_mode : String,
+  cfg : StudioConfig,
 ) -> Json {
-  let seed_rgba = seed.to_rgba()
-  let bg_rgba = bg.to_rgba()
   let acc_scale = @ColorsDesign.generate_accessible_scale(
-    seed_rgba,
-    bg_rgba,
+    seed.to_rgba(),
+    bg.to_rgba(),
     name~,
   )
   let acc_steps : Array[Json] = []
   for step in acc_scale.steps {
-    let display = maybe_cvd(step.color, cvd_mode)
-    let m : Map[String, Json] = Map([
-      ("name", Json::string(step.name)),
-      ("targetContrast", Json::number(round2(step.target_contrast))),
-      ("hex", Json::string(step.color.to_hex())),
-      ("displayHex", Json::string(display.to_hex())),
-      ("oklchCss", Json::string(step.color.to_rgba().to_css_oklch())),
-      ("oklchL", Json::number(round2(step.oklch_l))),
-      ("oklchC", Json::number(round3(step.oklch_c))),
-      ("oklchH", Json::number(round2(step.oklch_h))),
-      ("labL", Json::number(round2(step.lab_l))),
-      ("wcag", Json::number(round2(step.wcag_vs_bg))),
-      ("apca", Json::number(round2(step.apca_vs_bg))),
-      ("level", Json::string(level_str(step.level))),
-    ])
+    let m = color_info(step.color, bg, cfg)
+    m["name"] = Json::string(step.name)
+    m["targetContrast"] = Json::number(round2(step.target_contrast))
     acc_steps.push(Json::object(m))
   }
-
-  let naive = @ColorsDesign.hsl_naive_scale(seed_rgba, steps=10)
+  let naive = @ColorsDesign.hsl_naive_scale(seed.to_rgba(), steps=10)
   let naive_steps : Array[Json] = []
   let step_names = [
     "50", "100", "200", "300", "400", "500", "600", "700", "800", "900",
   ]
-  for i in 0..<naive.length() {
-    let col = naive[i]
-    let rgba = col.to_rgba()
-    let display = maybe_cvd(col, cvd_mode)
-    let m : Map[String, Json] = Map([
-      ("name", Json::string(step_names[i])),
-      ("hex", Json::string(col.to_hex())),
-      ("displayHex", Json::string(display.to_hex())),
-      ("labL", Json::number(round2(rgba.to_lab().l))),
-      ("oklchL", Json::number(round2(rgba.to_oklch().l))),
-      ("wcag", Json::number(round2(@ColorsDesign.wcag_contrast(rgba, bg_rgba)))),
-    ])
+  for i, col in naive {
+    let m = color_info(col, bg, cfg)
+    m["name"] = Json::string(step_names[i])
     naive_steps.push(Json::object(m))
   }
-
-  let row : Map[String, Json] = Map([
-    ("name", Json::string(name)),
-    ("seedHex", Json::string(seed.to_hex())),
-    ("accessible", Json::array(acc_steps)),
-    ("naiveHsl", Json::array(naive_steps)),
-  ])
-  Json::object(row)
+  Json::object(
+    Map([
+      ("name", Json::string(name)),
+      ("seedHex", Json::string(seed.to_hex())),
+      ("displaySeedHex", Json::string(cfg.display(seed).to_hex())),
+      ("accessible", Json::array(acc_steps)),
+      ("naiveHsl", Json::array(naive_steps)),
+    ]),
+  )
 }
 
 ///|
-/// Compute the entire Stripe + Codex Color System Studio state as a JSON string.
-/// Exported directly to ES Modules under `--target js`.
-pub fn compute_studio_json(
-  accent_hex : String,
-  surface_hex : String,
-  ink_hex : String,
-  contrast : Double,
+fn token_vars_css(
+  selector : String,
+  tokens : Map[String, UInt32],
   is_dark : Bool,
-  enforce_wcag : Bool,
-  success_hex : String,
-  warning_hex : String,
-  danger_hex : String,
-  info_hex : String,
-  cvd_mode : String,
+  map_color : (@Colors.Color) -> @Colors.Color,
 ) -> String {
-  let accent = parse_hex_or(accent_hex, @Colors.Color::rgb(r=99, g=91, b=255))
-  let surface = parse_hex_or(
-    surface_hex,
-    if is_dark {
-      @Colors.Color::rgb(r=17, g=19, b=24)
-    } else {
-      @Colors.Color::rgb(r=255, g=255, b=255)
-    },
-  )
-  let ink = parse_hex_or(
-    ink_hex,
-    if is_dark {
-      @Colors.Color::rgb(r=241, g=245, b=249)
-    } else {
-      @Colors.Color::rgb(r=15, g=23, b=42)
-    },
-  )
-  let success = parse_hex_or(success_hex, @Colors.Color::rgb(r=22, g=163, b=74))
-  let warning = parse_hex_or(warning_hex, @Colors.Color::rgb(r=217, g=119, b=6))
-  let danger = parse_hex_or(danger_hex, @Colors.Color::rgb(r=225, g=29, b=72))
-  let info = parse_hex_or(info_hex, @Colors.Color::rgb(r=124, g=58, b=237))
-
-  let active_seed : @ColorsDesign.ThemeSeed = {
-    accent,
-    surface,
-    ink,
-    contrast: contrast.max(0.0).min(100.0),
-    is_dark,
-    success,
-    warning,
-    danger,
-    info,
-    enforce_wcag,
+  let out = StringBuilder(capacity=4096)
+  out.write_string(selector)
+  out.write_string(" {\n  color-scheme: ")
+  out.write_string(if is_dark { "dark" } else { "light" })
+  out.write_string(";\n")
+  let keys = tokens.keys().collect()
+  keys.sort()
+  for k in keys {
+    let css = map_color(@Colors.Color::from_packed(tokens[k]))
+      .to_rgba()
+      .to_css_oklch()
+    out.write_string("  --color-")
+    out.write_string(k)
+    out.write_string(": ")
+    out.write_string(css)
+    out.write_string(";\n  --")
+    out.write_string(k)
+    out.write_string(": ")
+    out.write_string(css)
+    out.write_string(";\n")
   }
-  let light_seed = if is_dark {
-    @ColorsDesign.ThemeSeed::light(
-      accent~,
-      contrast~,
-      success~,
-      warning~,
-      danger~,
-      info~,
-      enforce_wcag~,
-    )
+  out.write_string("}\n")
+  out.to_string()
+}
+
+///|
+fn corner_shape_css(curve : @TailwindTokens.CornerCurve) -> String {
+  match curve {
+    @TailwindTokens.CornerCurve::Circular => "round"
+    @TailwindTokens.CornerCurve::Continuous => "squircle"
+    @TailwindTokens.CornerCurve::Bevel => "bevel"
+    @TailwindTokens.CornerCurve::Square => "square"
+  }
+}
+
+///|
+fn mbt_double(x : Double) -> String {
+  let s = round2(x).to_string()
+  if s.contains(".") || s.contains("e") {
+    s
   } else {
-    active_seed
+    s + ".0"
   }
-  let dark_seed = if is_dark {
-    active_seed
-  } else {
-    @ColorsDesign.ThemeSeed::dark(
-      accent~,
-      contrast~,
-      success~,
-      warning~,
-      danger~,
-      info~,
-      enforce_wcag~,
-    )
-  }
+}
 
-  let scheme = @ColorsDesign.generate_surface_scheme(active_seed)
-  let spec = @TailwindTokens.generate_tailwind_theme(
-    light_seed~,
-    dark_seed~,
-    name="stripe-codex-studio",
+///|
+fn mbt_string(s : String) -> String {
+  let out = StringBuilder()
+  out.write_char('"')
+  for ch in s {
+    match ch {
+      '"' => out.write_string("\\\"")
+      '\\' => out.write_string("\\\\")
+      '\n' | '\r' | '\t' => out.write_char(' ')
+      _ => out.write_char(ch)
+    }
+  }
+  out.write_char('"')
+  out.to_string()
+}
+
+///|
+fn mbt_color(c : @Colors.Color) -> String {
+  "@Colors.Color::rgb(r=\{c.r()}, g=\{c.g()}, b=\{c.b()})"
+}
+
+///|
+fn mbt_seed(cfg : StudioConfig, dark : Bool) -> String {
+  let ctor = if dark { "dark" } else { "light" }
+  let s = cfg.seed(dark, cfg.enforce_wcag)
+  "  let \{ctor}_seed = @ColorsDesign.ThemeSeed::\{ctor}(\n" +
+  "    accent=\{mbt_color(s.accent)},\n" +
+  "    surface=\{mbt_color(s.surface)},\n" +
+  "    ink=\{mbt_color(s.ink)},\n" +
+  "    contrast=\{mbt_double(s.contrast)},\n" +
+  "    success=\{mbt_color(s.success)},\n" +
+  "    warning=\{mbt_color(s.warning)},\n" +
+  "    danger=\{mbt_color(s.danger)},\n" +
+  "    info=\{mbt_color(s.info)},\n" +
+  "    enforce_wcag=\{s.enforce_wcag},\n" +
+  "  )\n"
+}
+
+///|
+fn moonbit_snippet(cfg : StudioConfig) -> String {
+  let sh = cfg.shape
+  let radius_ctor = match sh.radius_style {
+    @TailwindTokens.RadiusStyle::Sharp => "Sharp"
+    @TailwindTokens.RadiusStyle::Default => "Default"
+    @TailwindTokens.RadiusStyle::Rounded => "Rounded"
+    @TailwindTokens.RadiusStyle::Pill => "Pill"
+  }
+  let curve_ctor = match sh.corner_curve {
+    @TailwindTokens.CornerCurve::Circular => "Circular"
+    @TailwindTokens.CornerCurve::Continuous => "Continuous"
+    @TailwindTokens.CornerCurve::Bevel => "Bevel"
+    @TailwindTokens.CornerCurve::Square => "Square"
+  }
+  let target_ctor = match cfg.target {
+    @TailwindTokens.ContrastTarget::Soft => "Soft"
+    @TailwindTokens.ContrastTarget::Standard => "Standard"
+    @TailwindTokens.ContrastTarget::High => "High"
+  }
+  let title = mbt_string(cfg.name)
+  "// Generated by Color System Studio (opraying/colors + opraying/tailwind).\n" +
+  "// moon.pkg imports: \"opraying/colors/Colors\", \"opraying/colors/ColorsDesign\",\n" +
+  "//                   \"opraying/tailwind/TailwindTokens\"\n\n" +
+  "///|\n" +
+  "/// Studio theme \{title}: light + dark seeds, contrast target, and shape tokens.\n" +
+  "pub fn studio_theme() -> @TailwindTokens.DesignSystemSpec {\n" +
+  mbt_seed(cfg, false) +
+  mbt_seed(cfg, true) +
+  "  let shape = @TailwindTokens.ThemeShape::new(\n" +
+  "    spacing_unit=\{mbt_double(sh.spacing_unit)},\n" +
+  "    radius_style=@TailwindTokens.RadiusStyle::\{radius_ctor},\n" +
+  "    radius_scale=\{mbt_double(sh.radius_scale)},\n" +
+  "    corner_curve=@TailwindTokens.CornerCurve::\{curve_ctor},\n" +
+  "    border_width=\{mbt_double(sh.border_width)},\n" +
+  "    font_sans=\{mbt_string(sh.font_sans)},\n" +
+  "    font_mono=\{mbt_string(sh.font_mono)},\n" +
+  "    shadow_strength=\{mbt_double(sh.shadow_strength)},\n" +
+  "  )\n" +
+  "  @TailwindTokens.generate_tailwind_theme(\n" +
+  "    light_seed~,\n" +
+  "    dark_seed~,\n" +
+  "    name=\{mbt_string(slugify(cfg.name))},\n" +
+  "    target=@TailwindTokens.ContrastTarget::\{target_ctor},\n" +
+  "    shape~,\n" +
+  "  )\n" +
+  "}\n"
+}
+
+///|
+fn codex_css(vars : Map[String, String]) -> String {
+  let keys = vars.keys().collect()
+  keys.sort()
+  let out = StringBuilder(capacity=2048)
+  out.write_string(
+    "/* Codex Desktop theme variables (generated by opraying/tailwind) */\n:root {\n",
   )
+  for k in keys {
+    out.write_string("  ")
+    out.write_string(k)
+    out.write_string(": ")
+    out.write_string(vars[k])
+    out.write_string(";\n")
+  }
+  out.write_string("}\n")
+  out.to_string()
+}
 
-  // Multi-hue Stripe matrix (6 hues)
+///|
+fn shadow_css_or_none(layers : Array[@TailwindTokens.BoxShadowSpec]) -> String {
+  let parts : Array[String] = []
+  for l in layers {
+    parts.push(l.to_css())
+  }
+  if parts.length() == 0 {
+    "none"
+  } else {
+    parts.join(", ")
+  }
+}
+
+///|
+/// Compute the entire Color System Studio state from a JSON config string
+/// (`accent`, `light` / `dark` surfaces, `contrast`, `target`, semantic seeds,
+/// `cvd` + `cvdSeverity`, and `shape` tokens) and return it as JSON.
+pub fn compute_studio_json(config_json : String) -> String {
+  let cfg = parse_config(config_json)
+  let active_seed = cfg.seed(cfg.is_dark, cfg.enforce_wcag)
+  let surface = active_seed.surface
+  let ink = active_seed.ink
+  let scheme = cfg.scheme(cfg.is_dark, cfg.enforce_wcag)
+  let spec = cfg.spec()
+  let semantic_spec = cfg.semantic_spec()
+
+  // Studio chrome always uses a WCAG-guarded scheme so the tool stays readable.
+  let chrome_target = match cfg.target {
+    @TailwindTokens.ContrastTarget::High => cfg.target
+    _ => @TailwindTokens.ContrastTarget::Standard
+  }
+  let chrome_scheme = @TailwindTokens.apply_contrast_target(
+    @ColorsDesign.generate_surface_scheme(cfg.seed(cfg.is_dark, true)),
+    chrome_target,
+  )
+  let chrome_tokens = @TailwindTokens.surface_scheme_to_token_map(chrome_scheme)
+  let active_tokens = cfg.preview_tokens(scheme, cfg.is_dark)
+  let chrome_css = token_vars_css(":root", chrome_tokens, cfg.is_dark, fn(c) {
+    c
+  })
+  let preview_css = token_vars_css(
+      "[data-ds-preview]",
+      active_tokens,
+      cfg.is_dark,
+      fn(c) { cfg.display(c) },
+    ) +
+    "[data-ds-preview] * { corner-shape: " +
+    corner_shape_css(cfg.shape.corner_curve) +
+    "; }\n"
+
+  // Six-hue Stripe matrix
   let hues : Array[Json] = [
-    hue_row_json("Accent", accent, surface, cvd_mode),
-    hue_row_json(
-      "Blue",
-      @Colors.Color::rgb(r=37, g=99, b=235),
-      surface,
-      cvd_mode,
-    ),
-    hue_row_json("Emerald", success, surface, cvd_mode),
-    hue_row_json("Amber", warning, surface, cvd_mode),
-    hue_row_json("Rose", danger, surface, cvd_mode),
-    hue_row_json("Violet", info, surface, cvd_mode),
+    hue_row_json("Accent", cfg.accent, surface, cfg),
+    hue_row_json("Success", cfg.success, surface, cfg),
+    hue_row_json("Warning", cfg.warning, surface, cfg),
+    hue_row_json("Danger", cfg.danger, surface, cfg),
+    hue_row_json("Info", cfg.info, surface, cfg),
+    hue_row_json("Neutral", ink, surface, cfg),
   ]
 
-  // 10x10 Stripe contrast pairing matrix for Accent scale
+  // 10x10 accent-scale pairing matrices (WCAG symmetric, APCA row = text)
   let acc_colors : Array[@Colors.Color] = []
   for s in scheme.accent_scale.steps {
     acc_colors.push(s.color)
   }
   let mat = @ColorsDesign.contrast_matrix(acc_colors)
   let mat_json : Array[Json] = []
-  for row in mat {
+  let apca_json : Array[Json] = []
+  for i, row in mat {
     let rj : Array[Json] = []
-    for v in row {
+    let aj : Array[Json] = []
+    for j, v in row {
       rj.push(Json::number(round2(v)))
+      aj.push(
+        Json::number(
+          round1(
+            @ColorsDesign.contrast_apca(
+              text=acc_colors[i].to_rgba(),
+              bg=acc_colors[j].to_rgba(),
+            ),
+          ),
+        ),
+      )
     }
     mat_json.push(Json::array(rj))
+    apca_json.push(Json::array(aj))
   }
 
-  // Active Tailwind/shadcn token map (both exact CSS & CVD display hex)
-  let active_tokens = @TailwindTokens.surface_scheme_to_token_map(scheme)
-  let shadcn_vars : Map[String, Json] = Map([])
-  let shadcn_display : Map[String, Json] = Map([])
-  active_tokens.each(fn(k, u) {
-    let col = @Colors.Color::from_packed(u)
-    let ok = col.to_rgba().to_css_oklch()
-    let disp = maybe_cvd(col, cvd_mode).to_rgba().to_css_oklch()
-    shadcn_vars["--color-" + k] = Json::string(ok)
-    shadcn_vars["--" + k] = Json::string(ok)
-    shadcn_display["--color-" + k] = Json::string(disp)
-    shadcn_display["--" + k] = Json::string(disp)
-  })
+  // Semantic tokens with full info (vs surface)
+  let token_keys = active_tokens.keys().collect()
+  token_keys.sort()
+  let tokens_json : Array[Json] = []
+  for k in token_keys {
+    let col = @Colors.Color::from_packed(active_tokens[k])
+    let m = color_info(col, surface, cfg)
+    m["name"] = Json::string(k)
+    m["wcagInk"] = Json::number(
+      round2(
+        @ColorsDesign.wcag_contrast(
+          col.to_rgba(),
+          scheme.text_primary.to_rgba(),
+        ),
+      ),
+    )
+    tokens_json.push(Json::object(m))
+  }
 
   // Codex desktop CSS vars
   let codex_map = @TailwindTokens.scheme_to_codex_css_vars(scheme)
   let codex_vars : Map[String, Json] = Map([])
   codex_map.each(fn(k, v) { codex_vars[k] = Json::string(v) })
 
-  // Accessibility audit
+  // Target-aware accessibility audit
   let audits : Array[Json] = []
   let mut passed_count = 0
-  let audit_list = scheme.audit()
+  let audit_list = @TailwindTokens.audit_for_target(scheme, cfg.target)
   for e in audit_list {
     if e.passed {
       passed_count = passed_count + 1
     }
-    let m : Map[String, Json] = Map([
-      ("pair", Json::string(e.pair)),
-      ("fgHex", Json::string(e.fg.to_hex())),
-      ("bgHex", Json::string(e.bg.to_hex())),
-      ("fgDisplay", Json::string(maybe_cvd(e.fg, cvd_mode).to_hex())),
-      ("bgDisplay", Json::string(maybe_cvd(e.bg, cvd_mode).to_hex())),
-      ("wcag", Json::number(round2(e.wcag))),
-      ("apca", Json::number(round2(e.apca))),
-      ("level", Json::string(level_str(e.level))),
-      ("required", Json::number(round2(e.required))),
-      ("passed", Json::boolean(e.passed)),
-    ])
-    audits.push(Json::object(m))
+    audits.push(
+      Json::object(
+        Map([
+          ("pair", Json::string(e.pair)),
+          ("fgHex", Json::string(e.fg.to_hex())),
+          ("bgHex", Json::string(e.bg.to_hex())),
+          ("fgDisplay", Json::string(cfg.display(e.fg).to_hex())),
+          ("bgDisplay", Json::string(cfg.display(e.bg).to_hex())),
+          ("wcag", Json::number(round2(e.wcag))),
+          ("apca", Json::number(round1(e.apca))),
+          ("level", Json::string(level_str(e.level))),
+          ("required", Json::number(round2(e.required))),
+          ("passed", Json::boolean(e.passed)),
+        ]),
+      ),
+    )
   }
 
+  // Shape token readout (as compiled into the preview DesignSystemSpec)
+  let t = spec.tokens
+  let radii : Map[String, Json] = Map([])
+  t.radii.each(fn(k, v) { radii[k] = Json::number(v) })
+  let shadows : Map[String, Json] = Map([])
+  for k in ["2xs", "xs", "sm", "md", "lg", "xl", "2xl", "card", "control"] {
+    shadows[k] = Json::string(
+      shadow_css_or_none(t.shadows.get(k).unwrap_or([])),
+    )
+  }
+  let th = cfg.target.thresholds()
+  let shape_json : Map[String, Json] = Map([
+    ("spacingUnit", Json::number(t.spacing_unit)),
+    ("radiusStyle", Json::string(cfg.shape.radius_style.name())),
+    ("radiusScale", Json::number(cfg.shape.radius_scale)),
+    ("cornerCurve", Json::string(t.corner_curve.name())),
+    ("borderWidth", Json::number(t.border_widths.get("default").unwrap_or(1.0))),
+    ("fontSans", Json::string(t.fonts.get("sans").unwrap_or(""))),
+    ("fontMono", Json::string(t.fonts.get("mono").unwrap_or(""))),
+    ("shadowStrength", Json::number(cfg.shape.shadow_strength)),
+    ("radii", Json::object(radii)),
+    ("shadows", Json::object(shadows)),
+    ("borderCard", Json::number(t.border_widths.get("card").unwrap_or(1.0))),
+    (
+      "borderControl",
+      Json::number(t.border_widths.get("control").unwrap_or(1.0)),
+    ),
+  ])
+
+  // app-shell palette: derived vs pinned slots for the active appearance
+  let auto_pal = @TailwindTokens.SemanticPalette::from_scheme(
+    @TailwindTokens.apply_contrast_target(
+      @ColorsDesign.generate_surface_scheme(active_seed),
+      cfg.target,
+    ),
+  )
+  let pal = cfg.semantic_palette(scheme, cfg.is_dark)
+  let pins = cfg.pins(cfg.is_dark)
+  let auto_slots = auto_pal.slots()
+  let semantic_slots : Array[Json] = []
+  for i, slot in pal.slots() {
+    let (slot_name, rgba) = slot
+    let col = @Colors.Color::from_packed(rgba)
+    semantic_slots.push(
+      Json::object(
+        Map([
+          ("name", Json::string(slot_name)),
+          ("hex", Json::string(col.to_hex())),
+          ("displayHex", Json::string(cfg.display(col).to_hex())),
+          ("onHex", Json::string(on_color(cfg.display(col)).to_hex())),
+          (
+            "autoHex",
+            Json::string(@Colors.Color::from_packed(auto_slots[i].1).to_hex()),
+          ),
+          ("pinned", Json::boolean(pins.contains(slot_name))),
+        ]),
+      ),
+    )
+  }
+
+  // Solid fills: raw seed hue -> solved fill + on-color
+  let fills : Array[Json] = []
+  for
+    entry in [
+      ("accent", scheme.seed.accent, scheme.accent, scheme.on_accent),
+      ("success", scheme.seed.success, scheme.success, scheme.on_success),
+      ("warning", scheme.seed.warning, scheme.warning, scheme.on_warning),
+      ("danger", scheme.seed.danger, scheme.danger, scheme.on_danger),
+      ("info", scheme.seed.info, scheme.info, scheme.on_info),
+    ] {
+    let (fill_name, raw, fill, on) = entry
+    let naive_black = @ColorsDesign.wcag_contrast(
+        @Colors.Color::rgb(r=16, g=16, b=20).to_rgba(),
+        raw.to_rgba(),
+      ) >
+      @ColorsDesign.wcag_contrast(
+        @Colors.Color::rgb(r=255, g=255, b=255).to_rgba(),
+        raw.to_rgba(),
+      )
+    fills.push(
+      Json::object(
+        Map([
+          ("name", Json::string(fill_name)),
+          ("seedHex", Json::string(raw.to_hex())),
+          ("fillHex", Json::string(fill.to_hex())),
+          ("onHex", Json::string(on.to_hex())),
+          ("seedDisplay", Json::string(cfg.display(raw).to_hex())),
+          ("fillDisplay", Json::string(cfg.display(fill).to_hex())),
+          ("onDisplay", Json::string(cfg.display(on).to_hex())),
+          ("adjusted", Json::boolean(raw != fill)),
+          ("wcag21PicksBlack", Json::boolean(naive_black)),
+          ("seedL", Json::number(round1(raw.to_rgba().to_oklch().l))),
+          ("fillL", Json::number(round1(fill.to_rgba().to_oklch().l))),
+          (
+            "wcag",
+            Json::number(
+              round2(@ColorsDesign.wcag_contrast(on.to_rgba(), fill.to_rgba())),
+            ),
+          ),
+          (
+            "apca",
+            Json::number(
+              round1(
+                @ColorsDesign.contrast_apca(
+                  text=on.to_rgba(),
+                  bg=fill.to_rgba(),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    )
+  }
+
+  // Motion: durations + spring physics (closed-form, sampled for the lab)
+  let dur_json : Map[String, Json] = Map([])
+  for k in duration_names {
+    dur_json[k] = Json::number(t.durations.get(k).unwrap_or(150.0))
+  }
+  let springs_json : Array[Json] = []
+  for k in spring_names {
+    let (stiffness, damping, mass) = t.springs
+      .get(k)
+      .unwrap_or((170.0, 26.0, 1.0))
+    let settle = @TailwindTokens.spring_settle_ms(stiffness, damping, mass)
+    let samples : Array[Json] = []
+    for i in 0..<=60 {
+      samples.push(
+        Json::number(
+          round3(
+            @TailwindTokens.spring_position(
+              stiffness,
+              damping,
+              mass,
+              settle / 1000.0 * i.to_double() / 60.0,
+            ),
+          ),
+        ),
+      )
+    }
+    springs_json.push(
+      Json::object(
+        Map([
+          ("name", Json::string(k)),
+          ("stiffness", Json::number(stiffness)),
+          ("damping", Json::number(damping)),
+          ("mass", Json::number(mass)),
+          (
+            "ratio",
+            Json::number(
+              round2(
+                @TailwindTokens.spring_damping_ratio(stiffness, damping, mass),
+              ),
+            ),
+          ),
+          ("settleMs", Json::number(settle.round())),
+          (
+            "easing",
+            Json::string(
+              @TailwindTokens.spring_linear_easing_css(stiffness, damping, mass),
+            ),
+          ),
+          ("samples", Json::array(samples)),
+        ]),
+      ),
+    )
+  }
+
+  // Type ramp as compiled into `text-*`
+  let type_json : Array[Json] = []
+  for k in ["xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl"] {
+    match t.text_scale.get(k) {
+      Some(e) =>
+        type_json.push(
+          Json::object(
+            Map([
+              ("name", Json::string(k)),
+              ("fontSize", Json::number(e.font_size)),
+              ("lineHeight", Json::number(e.line_height)),
+            ]),
+          ),
+        )
+      None => ()
+    }
+  }
   let root : Map[String, Json] = Map([
-    ("isDark", Json::boolean(is_dark)),
-    ("enforceWcag", Json::boolean(enforce_wcag)),
-    ("contrast", Json::number(round2(contrast))),
+    ("name", Json::string(cfg.name)),
+    ("slug", Json::string(slugify(cfg.name))),
+    ("isDark", Json::boolean(cfg.is_dark)),
+    ("enforceWcag", Json::boolean(cfg.enforce_wcag)),
+    ("contrast", Json::number(round2(cfg.contrast))),
+    ("target", Json::string(cfg.target.name())),
+    (
+      "thresholds",
+      Json::object(
+        Map([
+          ("body", Json::number(th.body)),
+          ("secondary", Json::number(th.secondary)),
+          ("tertiary", Json::number(th.tertiary)),
+          ("onFill", Json::number(th.on_fill)),
+          ("ui", Json::number(th.ui)),
+        ]),
+      ),
+    ),
+    ("surfaceHex", Json::string(surface.to_hex())),
+    ("inkHex", Json::string(ink.to_hex())),
     ("hues", Json::array(hues)),
     ("contrastMatrix", Json::array(mat_json)),
-    ("shadcnVars", Json::object(shadcn_vars)),
-    ("shadcnDisplayVars", Json::object(shadcn_display)),
+    ("apcaMatrix", Json::array(apca_json)),
+    ("tokens", Json::array(tokens_json)),
+    ("chromeThemeCss", Json::string(chrome_css)),
+    ("previewThemeCss", Json::string(preview_css)),
     ("codexVars", Json::object(codex_vars)),
-    ("oklchStylesheet", Json::string(spec.to_oklch_css_variables_stylesheet())),
+    ("shape", Json::object(shape_json)),
+    (
+      "semantic",
+      Json::object(
+        Map([
+          ("slots", Json::array(semantic_slots)),
+          ("pinnedCount", Json::number(pins.length().to_double())),
+          ("fnName", Json::string(mbt_ident(slugify(cfg.name)))),
+        ]),
+      ),
+    ),
+    ("fills", Json::array(fills)),
+    (
+      "motion",
+      Json::object(
+        Map([
+          ("durations", Json::object(dur_json)),
+          ("springs", Json::array(springs_json)),
+        ]),
+      ),
+    ),
+    (
+      "type",
+      Json::object(
+        Map([
+          ("scale", Json::number(cfg.type_scale)),
+          ("leading", Json::number(cfg.type_leading)),
+          ("ramp", Json::array(type_json)),
+        ]),
+      ),
+    ),
     ("audit", Json::array(audits)),
     ("auditPassed", Json::number(passed_count.to_double())),
     ("auditTotal", Json::number(audit_list.length().to_double())),
+    (
+      "exports",
+      Json::object(
+        Map([
+          ("tailwindV4", Json::string(spec.to_tailwind_v4_theme_css())),
+          (
+            "shadcnOklch",
+            Json::string(spec.to_oklch_css_variables_stylesheet()),
+          ),
+          ("codex", Json::string(codex_css(codex_map))),
+          ("designSystemJson", Json::string(spec.to_json_str())),
+          ("semanticJson", Json::string(semantic_spec.to_tokens_json_str())),
+          (
+            "semanticMoonbit",
+            Json::string(
+              "// Generated by Color System Studio (opraying/colors + opraying/tailwind).\n" +
+              "// Paste into a package that imports the design-system bridge as @style, then:\n" +
+              "//   @theme.ThemeController::new(design=Some(" +
+              mbt_ident(slugify(cfg.name)) +
+              "()))\n\n" +
+              semantic_spec.to_moonbit_source(
+                fn_name=mbt_ident(slugify(cfg.name)),
+                style_pkg="@style",
+              ),
+            ),
+          ),
+          ("moonbit", Json::string(moonbit_snippet(cfg))),
+        ]),
+      ),
+    ),
   ])
   Json::object(root).stringify()
 }
 
 ///|
-/// Dogfood `opraying/tailwind/Tailwind` (`TailwindSheet`) directly in the browser
-/// to compile all utility classes used by the studio HTML page itself into a
-/// Tailwind v4 CSS stylesheet (returned as JSON `{ css, ruleCount, bytes }`).
-pub fn compile_tailwind_css_json(all_classes : String) -> String {
-  let base_spec = @TailwindTokens.generate_tailwind_theme(
-    light_seed=@ColorsDesign.ThemeSeed::light(
-      accent=@Colors.Color::rgb(r=99, g=91, b=255),
-    ),
-    dark_seed=@ColorsDesign.ThemeSeed::dark(
-      accent=@Colors.Color::rgb(r=122, g=115, b=255),
-    ),
-    name="stripe-codex-studio",
-  )
-  let sheet = @Tailwind.TailwindSheet::new(design=base_spec)
-  sheet.add_classes(all_classes)
-  let opts : @Tailwind.TailwindSheetOptions = {
-    ..@Tailwind.TailwindSheetOptions::tailwind_v4(),
-    include_theme_vars: false,
+/// Fixed design system for the studio chrome (independent of user shape tokens).
+let chrome_spec : @TailwindTokens.DesignSystemSpec = @TailwindTokens.generate_tailwind_theme(
+  light_seed=@ColorsDesign.ThemeSeed::light(
+    accent=@Colors.Color::rgb(r=99, g=91, b=255),
+  ),
+  dark_seed=@ColorsDesign.ThemeSeed::dark(
+    accent=@Colors.Color::rgb(r=122, g=115, b=255),
+  ),
+  name="color-system-studio",
+)
+
+///|
+/// Dogfood `opraying/tailwind` (`TailwindSheet`) in the browser: compile every
+/// newline-separated class list (one per DOM element, so conflict-merging stays
+/// per element) into Tailwind v4 CSS.
+///
+/// An empty `config_json` compiles with the fixed chrome spec; otherwise the
+/// user's `DesignSystemSpec` (spacing, radii, borders, fonts, shadows) is used.
+/// A non-empty `scope` selector nests every utility under it inside
+/// `@layer utilities`. Returns `{ css, ruleCount, bytes, missed }`.
+pub fn compile_tailwind_css_json(
+  class_lists : String,
+  config_json : String,
+  scope : String,
+) -> String {
+  let spec = if config_json.length() == 0 {
+    chrome_spec
+  } else {
+    parse_config(config_json).spec()
   }
-  let css = sheet.to_css_with_options(opts)
-  let out : Map[String, Json] = Map([
-    ("css", Json::string(css)),
-    ("ruleCount", Json::number(sheet.rule_count().to_double())),
-    ("bytes", Json::number(css.length().to_double())),
-  ])
-  Json::object(out).stringify()
+  let sheet = @Tailwind.TailwindSheet::new(design=spec)
+  let missed : Map[String, Bool] = Map([])
+  for line in class_lists.split("\n") {
+    let classes = line.trim()
+    if classes.length() == 0 {
+      continue
+    }
+    let compiled = @Tailwind.compile_tw_classes(classes, design=spec)
+    for u in compiled.unknown {
+      missed[u] = true
+    }
+    sheet.add_compiled(compiled)
+  }
+  let css = if scope.length() == 0 {
+    sheet.to_css_with_options({
+      ..@Tailwind.TailwindSheetOptions::tailwind_v4(),
+      include_theme_vars: false,
+    })
+  } else {
+    let body = sheet.to_css_with_options({
+      ..@Tailwind.TailwindSheetOptions::tailwind_v4(),
+      include_theme_vars: false,
+      use_layers: false,
+      include_properties: false,
+    })
+    "@layer utilities {\n" + scope + " {\n" + body + "}\n}\n"
+  }
+  let missed_json : Array[Json] = []
+  for k, _ in missed {
+    missed_json.push(Json::string(k))
+  }
+  Json::object(
+    Map([
+      ("css", Json::string(css)),
+      ("ruleCount", Json::number(sheet.rule_count().to_double())),
+      ("bytes", Json::number(css.length().to_double())),
+      ("missed", Json::array(missed_json)),
+    ]),
+  ).stringify()
+}
+
+///|
+/// Inspect one color against the active surface and ink: every notation
+/// (HEX / RGB / HSL / OKLCH / Lab), WCAG + APCA both ways, and how it looks
+/// under each color-vision deficiency at `severity` (0–100).
+pub fn inspect_color_json(
+  hex : String,
+  surface_hex : String,
+  ink_hex : String,
+  severity : Double,
+) -> String {
+  let cfg = parse_config("{}")
+  let c = parse_hex_or(hex, @Colors.Color::rgb(r=0, g=0, b=0))
+  let surface = parse_hex_or(
+    surface_hex,
+    @Colors.Color::rgb(r=255, g=255, b=255),
+  )
+  let ink = parse_hex_or(ink_hex, @Colors.Color::rgb(r=15, g=23, b=42))
+  let m = color_info(c, surface, cfg)
+  let rgba = c.to_rgba()
+  m["wcagInk"] = Json::number(
+    round2(@ColorsDesign.wcag_contrast(rgba, ink.to_rgba())),
+  )
+  m["levelInk"] = Json::string(
+    level_str(@ColorsDesign.wcag_level(rgba, ink.to_rgba())),
+  )
+  m["apcaInkOnColor"] = Json::number(
+    round1(@ColorsDesign.contrast_apca(text=ink.to_rgba(), bg=rgba)),
+  )
+  let sev = (severity / 100.0).max(0.0).min(1.0)
+  let sims : Map[String, Json] = Map([])
+  for name in ["protanopia", "deuteranopia", "tritanopia", "achromatopsia"] {
+    match parse_cvd(name) {
+      Some(kind) =>
+        sims[name] = Json::string(
+          @ColorsDesign.simulate_cvd(rgba, kind, severity=sev)
+          .to_color()
+          .to_hex(),
+        )
+      None => ()
+    }
+  }
+  m["cvd"] = Json::object(sims)
+  Json::object(m).stringify()
+}
+
+///|
+/// the app shell's stock theme families (`apple`, `neutral`, `synth`, `terminal`) with
+/// their light / dark `SemanticPalette` slots and corner curve, as JSON.
+pub fn family_presets_json() -> String {
+  let pal_json = fn(p : @TailwindTokens.SemanticPalette) -> Json {
+    let m : Map[String, Json] = Map([])
+    for slot in p.slots() {
+      let (k, rgba) = slot
+      m[k] = Json::string(@Colors.Color::from_packed(rgba).to_hex().to_lower())
+    }
+    Json::object(m)
+  }
+  let out : Array[Json] = []
+  for
+    family in [
+      @TailwindTokens.SemanticFamily::Apple,
+      @TailwindTokens.SemanticFamily::Neutral,
+      @TailwindTokens.SemanticFamily::Synth,
+      @TailwindTokens.SemanticFamily::Terminal,
+    ] {
+    let light = @TailwindTokens.semantic_family_palette(family, dark=false)
+    let dark = @TailwindTokens.semantic_family_palette(family, dark=true)
+    out.push(
+      Json::object(
+        Map([
+          ("id", Json::string(family.name())),
+          ("cornerCurve", Json::string(family.corner_curve().name())),
+          ("darkOnly", Json::boolean(light == dark)),
+          ("light", pal_json(light)),
+          ("dark", pal_json(dark)),
+        ]),
+      ),
+    )
+  }
+  Json::array(out).stringify()
 }
