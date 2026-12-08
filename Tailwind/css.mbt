@@ -136,6 +136,9 @@ fn write_state_pseudos(buf : StringBuilder, states : UInt32) -> Unit {
   if (states & TW_STATE_OPEN) != 0U {
     buf.write_string(":is([open], :popover-open, [data-open])")
   }
+  if (states & TW_STATE_WINDOW_INACTIVE) != 0U {
+    buf.write_string("[data-window-inactive]")
+  }
 }
 
 ///|

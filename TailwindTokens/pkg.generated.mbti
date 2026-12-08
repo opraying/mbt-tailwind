@@ -57,6 +57,10 @@ pub fn parse_box_shadows(StringView) -> Array[BoxShadowSpec]?
 
 pub fn parse_css_color(StringView) -> UInt32?
 
+pub fn parse_css_gradient_spec(StringView, design? : DesignSystemSpec, dark? : Bool, current_color? : UInt32) -> GradientSpec?
+
+pub fn parse_css_gradient_with_deps(StringView, design? : DesignSystemSpec, dark? : Bool, current_color? : UInt32) -> (GradientSpec, Bool, Bool)?
+
 pub fn radius_defaults() -> Array[(String, Double)]
 
 pub fn rgb_u32(UInt32, a? : Int32) -> UInt32

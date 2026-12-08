@@ -176,7 +176,10 @@ fn unwrap_var_fn(raw : StringView) -> String? {
     Some(rest) =>
       match rest.strip_suffix(")") {
         Some(inner) => {
-          let name = inner.trim()
+          let name = match inner.split_once(",") {
+            Some((lhs, _)) => lhs.trim()
+            None => inner.trim()
+          }
           if starts_with(name, "--") {
             Some(name.to_owned())
           } else {

@@ -81,6 +81,10 @@ pub const TW_STATE_AUTOFILL : UInt32 = 262144U
 pub const TW_STATE_INERT : UInt32 = 524288U
 
 ///|
+/// Window focus state bit: `window-inactive:` (`[data-window-inactive]`).
+pub const TW_STATE_WINDOW_INACTIVE : UInt32 = 1048576U
+
+///|
 /// Combined interaction mask gated off automatically when `TW_STATE_DISABLED` is set.
 pub const TW_STATE_INTERACTION : UInt32 = 1U | 2U | 4U | 16U | 256U
 
@@ -161,6 +165,50 @@ pub const TW_DEP_PEER : UInt32 = 4096U
 pub const TW_DEP_SAFE_AREA : UInt32 = 8192U
 
 ///|
+/// Dependency bit: host window active/inactive state (`window-inactive:`).
+pub const TW_DEP_WINDOW_ACTIVE : UInt32 = 16384U
+
+///|
+/// Typography cascade ownership bit: explicit text color (`text-<color>`, `text-(--token)`).
+pub const OWN_TEXT_COLOR : Int32 = 1
+
+///|
+/// Typography cascade ownership bit: explicit font size (`text-sm`, `text-[15px]`).
+pub const OWN_TEXT_FONT_SIZE : Int32 = 2
+
+///|
+/// Typography cascade ownership bit: explicit font weight (`font-normal`, `font-bold`).
+pub const OWN_TEXT_FONT_WEIGHT : Int32 = 4
+
+///|
+/// Typography cascade ownership bit: explicit font family (`font-sans`, `font-mono`).
+pub const OWN_TEXT_FONT_FAMILY : Int32 = 8
+
+///|
+/// Typography cascade ownership bit: explicit italic / non-italic (`italic`, `not-italic`).
+pub const OWN_TEXT_ITALIC : Int32 = 16
+
+///|
+/// Typography cascade ownership bit: explicit line height (`leading-*`, `text-sm`).
+pub const OWN_TEXT_LINE_HEIGHT : Int32 = 32
+
+///|
+/// Typography cascade ownership bit: explicit letter spacing (`tracking-*`).
+pub const OWN_TEXT_LETTER_SPACING : Int32 = 64
+
+///|
+/// Typography cascade ownership bit: explicit text alignment (`text-left`, `text-center`).
+pub const OWN_TEXT_ALIGN : Int32 = 128
+
+///|
+/// Typography cascade ownership bit: explicit line clamp / truncate (`line-clamp-*`, `truncate`).
+pub const OWN_TEXT_MAX_LINES : Int32 = 256
+
+///|
+/// Typography cascade ownership bit: explicit text decoration (`underline`, `no-underline`).
+pub const OWN_TEXT_DECORATION : Int32 = 512
+
+///|
 /// Combined environment dependency mask (`TW_DEP_DARK | TW_DEP_MOTION`).
 pub const TW_DEP_ENV : UInt32 = TW_DEP_DARK | TW_DEP_MOTION
 
@@ -235,7 +283,12 @@ pub fn TwContext::diff_deps(before : TwContext, after : TwContext) -> UInt32 {
   if before.reduce_motion != after.reduce_motion {
     dirty = dirty | TW_DEP_MOTION
   }
-  if before.states != after.states || before.aria_attrs != after.aria_attrs {
+  let state_diff = before.states ^ after.states
+  if (state_diff & TW_STATE_WINDOW_INACTIVE) != 0U {
+    dirty = dirty | TW_DEP_WINDOW_ACTIVE
+  }
+  if (state_diff & TW_STATE_WINDOW_INACTIVE.lnot()) != 0U ||
+    before.aria_attrs != after.aria_attrs {
     dirty = dirty | TW_DEP_STATE
   }
   if before.position != after.position {
@@ -675,7 +728,11 @@ pub fn VariantCondition::deps(self : VariantCondition) -> UInt32 {
   if self.reduce_motion is Some(_) {
     d = d | TW_DEP_MOTION
   }
-  if self.states != 0U || self.not_states != 0U || self.aria_attrs.length() > 0 {
+  if ((self.states | self.not_states) & TW_STATE_WINDOW_INACTIVE) != 0U {
+    d = d | TW_DEP_WINDOW_ACTIVE
+  }
+  if ((self.states | self.not_states) & TW_STATE_WINDOW_INACTIVE.lnot()) != 0U ||
+    self.aria_attrs.length() > 0 {
     d = d | TW_DEP_STATE
   }
   if self.group is Some(_) || self.group_selectors.length() > 0 {

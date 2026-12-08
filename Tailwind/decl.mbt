@@ -122,6 +122,7 @@ pub(all) enum TwDecl {
   SetFontVariantNumeric(String)
   SetItalic(Bool)
   SetLetterSpacing(Double)
+  SetLetterSpacingEm(Double)
   SetTextAlign(TextAlign)
   SetTextDecoration(TextDecoration)
   SetTextDecorationColor(UInt32)
@@ -152,6 +153,7 @@ pub(all) enum TwDecl {
   SetOutlineOffset(Double)
   SetOutlineColor(UInt32)
   SetOutlineCurrent(Double)
+  SetOutlineTheme(String, Double)
   SetOutlineStyle(BorderLineStyle)
   SetShadow(Array[BoxShadowSpec])
   SetShadowColor(UInt32)
@@ -169,9 +171,17 @@ pub(all) enum TwDecl {
   SetInsetRingCurrent(Double)
   SetInsetRingTheme(String, Double)
   SetGradientKind(GradientKindSpec?)
+  SetGradientSpec(GradientSpec)
+  SetGradientCss(String, UInt32)
   SetGradientFrom(UInt32, Double?)
+  SetGradientFromTheme(String, Double)
+  SetGradientFromCurrent(Double)
   SetGradientVia(UInt32, Double?)
+  SetGradientViaTheme(String, Double)
+  SetGradientViaCurrent(Double)
   SetGradientTo(UInt32, Double?)
+  SetGradientToTheme(String, Double)
+  SetGradientToCurrent(Double)
   SetGradientFromPos(Double)
   SetGradientViaPos(Double)
   SetGradientToPos(Double)
@@ -334,8 +344,13 @@ pub fn TwDecl::is_theme_color(self : TwDecl) -> Bool {
     | SetTextTheme(_, _)
     | SetTextDecorationColorTheme(_, _)
     | SetBorderTheme(_, _, _)
+    | SetOutlineTheme(_, _)
     | SetRingTheme(_, _)
-    | SetInsetRingTheme(_, _) => true
+    | SetInsetRingTheme(_, _)
+    | SetGradientFromTheme(_, _)
+    | SetGradientViaTheme(_, _)
+    | SetGradientToTheme(_, _) => true
+    SetGradientCss(_, d) => (d & TW_DEP_THEME) != 0U
     _ => false
   }
 }

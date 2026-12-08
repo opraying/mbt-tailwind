@@ -333,13 +333,51 @@ fn parse_spacing_inset_transform(
               match @tokens.tracking_em(vs) {
                 Some(em) => Some([SetLetterSpacing(sign * em * 16.0)])
                 None =>
-                  match unwrap_bracket(vs) {
-                    Some(raw) =>
-                      match parse_css_length_px(raw) {
-                        Some(px) => Some([SetLetterSpacing(sign * px)])
+                  match unwrap_paren_var(vs) {
+                    Some((hint, var_name)) =>
+                      if hint is None || hint is Some("length") {
+                        match design.resolve_number(var_name) {
+                          Some(v) => Some([SetLetterSpacing(sign * v)])
+                          None =>
+                            Some([
+                              SetCssProp(
+                                "letter-spacing",
+                                if neg {
+                                  "calc(var(\{var_name}) * -1)"
+                                } else {
+                                  "var(\{var_name})"
+                                },
+                              ),
+                            ])
+                        }
+                      } else {
+                        None
+                      }
+                    None =>
+                      match unwrap_bracket(vs) {
+                        Some(raw) => {
+                          let s = strip_hint_view(raw, "length").trim()
+                          match unwrap_var_fn(s) {
+                            Some(var_name) =>
+                              match design.resolve_number(var_name) {
+                                Some(v) => Some([SetLetterSpacing(sign * v)])
+                                None => None
+                              }
+                            None =>
+                              match s.strip_suffix("em") {
+                                Some(n) if !s.has_suffix("rem") =>
+                                  parse_double_opt(n).map(fn(em) {
+                                    [SetLetterSpacingEm(sign * em)]
+                                  })
+                                _ =>
+                                  parse_css_length_px(s).map(fn(px) {
+                                    [SetLetterSpacing(sign * px)]
+                                  })
+                              }
+                          }
+                        }
                         None => None
                       }
-                    None => None
                   }
               }
             }
@@ -380,15 +418,28 @@ fn parse_spacing_inset_transform(
           }
         None => None
       }
-    // 'o' -> order-*
+    // 'o' -> order-*, outline-offset-*
     111 =>
-      match strip_prefix_str(u, "order-") {
-        Some(vs) =>
-          match parse_signed_int_val(vs, neg) {
-            Some(n) => Some([SetOrder(n)])
-            None => None
-          }
-        None => None
+      if strip_prefix_str(u, "order-") is Some(vs) {
+        match parse_signed_int_val(vs, neg) {
+          Some(n) => Some([SetOrder(n)])
+          None => None
+        }
+      } else if strip_prefix_str(u, "outline-offset-") is Some(vs) {
+        let sign = if neg { -1.0 } else { 1.0 }
+        match parse_bare_nonneg_num(vs) {
+          Some(n) => Some([SetOutlineOffset(sign * n)])
+          None =>
+            match unwrap_bracket(vs) {
+              Some(raw) =>
+                parse_css_length_px(strip_hint_view(raw, "length")).map(fn(px) {
+                  [SetOutlineOffset(sign * px)]
+                })
+              None => None
+            }
+        }
+      } else {
+        None
       }
     // 'u' -> underline-offset-*
     117 =>

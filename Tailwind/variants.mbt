@@ -65,6 +65,7 @@ let simple_pseudo_table : ReadOnlyArray[(String, String)] = [
   ("target", ":target"),
   ("valid", ":valid"),
   ("visited", ":visited"),
+  ("window-inactive", "[data-window-inactive]"),
 ]
 
 ///|
@@ -219,6 +220,7 @@ let simple_variant_table : ReadOnlyArray[(String, VariantAction, Int32)] = [
   ("user-valid", Pseudo(":user-valid"), 26),
   ("valid", Pseudo(":valid"), 26),
   ("visited", Pseudo(":visited"), 26),
+  ("window-inactive", State(TW_STATE_WINDOW_INACTIVE), 66),
 ]
 
 ///|

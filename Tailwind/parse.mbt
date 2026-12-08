@@ -534,8 +534,7 @@ fn parse_bare_utility(
   match bsearch_sv_kv(bare_utility_table, u) {
     None => None
     Some(Fixed(decl)) => Some([decl])
-    Some(Default(Outline)) =>
-      Some([SetOutlineWidth(1.0), SetOutlineStyle(BorderLineStyle::Solid)])
+    Some(Default(Outline)) => Some([SetOutlineWidth(1.0)])
     Some(Default(Shadow)) =>
       Some([SetShadow(design.resolve_shadow("").unwrap_or([]))])
     Some(BorderWidth(mask)) => {
@@ -1007,15 +1006,23 @@ fn decl_deps(d : TwDecl) -> UInt32 {
     SetBgTheme(_, _)
     | SetTextTheme(_, _)
     | SetBorderTheme(_, _, _)
+    | SetOutlineTheme(_, _)
     | SetRingTheme(_, _)
     | SetInsetRingTheme(_, _)
+    | SetGradientFromTheme(_, _)
+    | SetGradientViaTheme(_, _)
+    | SetGradientToTheme(_, _)
     | SetTextDecorationColorTheme(_, _) => TW_DEP_DARK | TW_DEP_THEME
     SetBgCurrent(_)
     | SetBorderCurrent(_, _)
     | SetOutlineCurrent(_)
     | SetRingCurrent(_)
     | SetInsetRingCurrent(_)
+    | SetGradientFromCurrent(_)
+    | SetGradientViaCurrent(_)
+    | SetGradientToCurrent(_)
     | SetTextDecorationColorCurrent(_) => TW_DEP_CURRENT_COLOR
+    SetGradientCss(_, d) => d
     SetSafeAreaPadding(Start | End, _) => TW_DEP_SAFE_AREA | TW_DEP_RTL
     SetSafeAreaPadding(_, _) => TW_DEP_SAFE_AREA
     _ => 0U
@@ -1095,6 +1102,12 @@ pub fn parse_tw_classes(
             | SetBorderCurrent(_, _)
             | SetBorderTheme(_, _, _)
             | SetBorderStyle(_)
+            | SetOutlineWidth(_)
+            | SetOutlineOffset(_)
+            | SetOutlineColor(_)
+            | SetOutlineCurrent(_)
+            | SetOutlineTheme(_, _)
+            | SetOutlineStyle(_)
             | SetShadow(_)
             | SetShadowColor(_)
             | SetInsetShadow(_)
@@ -1111,9 +1124,17 @@ pub fn parse_tw_classes(
             | SetInsetRingCurrent(_)
             | SetInsetRingTheme(_, _)
             | SetGradientKind(_)
+            | SetGradientSpec(_)
+            | SetGradientCss(_, _)
             | SetGradientFrom(_, _)
+            | SetGradientFromTheme(_, _)
+            | SetGradientFromCurrent(_)
             | SetGradientVia(_, _)
+            | SetGradientViaTheme(_, _)
+            | SetGradientViaCurrent(_)
             | SetGradientTo(_, _)
+            | SetGradientToTheme(_, _)
+            | SetGradientToCurrent(_)
             | SetGradientFromPos(_)
             | SetGradientViaPos(_)
             | SetGradientToPos(_)

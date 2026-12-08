@@ -43,12 +43,13 @@ pub using @tokens {
   type DesignTokens,
   type DesignTokensPatch,
   type DesignSystemSpec,
+  parse_css_gradient_spec,
 }
 
 ///|
 /// Return the semantic version string of `opraying/tailwind`.
 pub fn version() -> String {
-  "0.3.2"
+  "0.3.7"
 }
 
 ///|

@@ -104,24 +104,49 @@ fn parse_gradient_stop(
       ])
     None => ()
   }
-  let col : UInt32 = match parse_color_token(design, vs) {
-    Some(Static(c)) => c
+  match parse_color_token(design, vs) {
+    Some(Static(c)) =>
+      Some([
+        if slot == 0 {
+          SetGradientFrom(c, None)
+        } else if slot == 1 {
+          SetGradientVia(c, None)
+        } else {
+          SetGradientTo(c, None)
+        },
+      ])
     Some(Theme(name, a)) =>
-      @tokens.rgba_u32_with_alpha(
-        design.resolve_color(name).unwrap_or(0x000000FFU),
-        a,
-      )
-    _ => return None
+      Some([
+        if slot == 0 {
+          SetGradientFromTheme(name, a)
+        } else if slot == 1 {
+          SetGradientViaTheme(name, a)
+        } else {
+          SetGradientToTheme(name, a)
+        },
+      ])
+    Some(Current(a)) =>
+      Some([
+        if slot == 0 {
+          SetGradientFromCurrent(a)
+        } else if slot == 1 {
+          SetGradientViaCurrent(a)
+        } else {
+          SetGradientToCurrent(a)
+        },
+      ])
+    Some(CssVar(var_name, a)) => {
+      let prop = if slot == 0 {
+        "--tw-gradient-from"
+      } else if slot == 1 {
+        "--tw-gradient-via"
+      } else {
+        "--tw-gradient-to"
+      }
+      Some([SetCssProp(prop, css_var_color_expr(var_name, a))])
+    }
+    None => None
   }
-  Some([
-    if slot == 0 {
-      SetGradientFrom(col, None)
-    } else if slot == 1 {
-      SetGradientVia(col, None)
-    } else {
-      SetGradientTo(col, None)
-    },
-  ])
 }
 
 ///|
@@ -351,7 +376,27 @@ fn parse_visual_effects_utility(
             Some([
               SetCssProp("background-color", css_var_color_expr(var_name, a)),
             ])
-          None => None
+          None =>
+            match unwrap_bracket(vs) {
+              Some(raw) =>
+                match @tokens.parse_css_gradient_with_deps(raw, design~) {
+                  Some((spec, uses_theme, uses_current)) =>
+                    if !uses_theme && !uses_current {
+                      Some([SetGradientSpec(spec)])
+                    } else {
+                      let mut gdeps = 0U
+                      if uses_theme {
+                        gdeps = gdeps | TW_DEP_DARK | TW_DEP_THEME
+                      }
+                      if uses_current {
+                        gdeps = gdeps | TW_DEP_CURRENT_COLOR
+                      }
+                      Some([SetGradientCss(raw, gdeps)])
+                    }
+                  None => None
+                }
+              None => None
+            }
         }
       } else if starts_with(u, "border-") {
         match match_prefix_table(border_prefix_table, u) {
@@ -461,29 +506,28 @@ fn parse_visual_effects_utility(
       }
     // 'o' -> outline-*, opacity-*, origin-*, object-*
     111 =>
-      if strip_prefix_str(u, "outline-offset-") is Some(vs) {
+      if strip_prefix_str(u, "outline-") is Some(vs) {
         match parse_bare_nonneg_num(vs) {
-          Some(n) => Some([SetOutlineOffset(n)])
-          None => None
-        }
-      } else if strip_prefix_str(u, "outline-") is Some(vs) {
-        match parse_bare_nonneg_int(vs) {
-          Some(n) =>
-            return Some([
-              SetOutlineWidth(n.to_double()),
-              SetOutlineStyle(BorderLineStyle::Solid),
-            ])
+          Some(w) => return Some([SetOutlineWidth(w)])
           None => ()
+        }
+        match unwrap_bracket(vs) {
+          Some(raw) if !starts_with(raw, "#") &&
+            !starts_with(raw, "rgb") &&
+            !starts_with(raw, "hsl") &&
+            !starts_with(raw, "oklch") &&
+            !starts_with(raw, "var(") &&
+            !starts_with(raw, "color:") =>
+            match parse_css_length_px(strip_hint_view(raw, "length")) {
+              Some(w) if w >= 0.0 => return Some([SetOutlineWidth(w)])
+              _ => ()
+            }
+          _ => ()
         }
         match parse_color_token(design, vs) {
           Some(Static(c)) => Some([SetOutlineColor(c)])
           Some(Current(a)) => Some([SetOutlineCurrent(a)])
-          Some(Theme(name, a)) =>
-            Some([
-              SetOutlineColor(
-                resolve_theme_color_u32(design, name, a, 0x000000FFU),
-              ),
-            ])
+          Some(Theme(name, a)) => Some([SetOutlineTheme(name, a)])
           Some(CssVar(var_name, a)) =>
             Some([SetCssProp("outline-color", css_var_color_expr(var_name, a))])
           None => None

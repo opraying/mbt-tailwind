@@ -82,6 +82,8 @@ pub(all) struct ResolvedStyle {
   mut line_height_points : Double?
   mut line_height_em : Double?
   mut letter_spacing : Double?
+  mut letter_spacing_em : Double?
+  mut own_text_mask : Int32
   mut text_align : TextAlign?
   mut text_decoration : TextDecoration?
   mut text_decoration_color : RgbaColor?
@@ -236,6 +238,8 @@ pub fn ResolvedStyle::default() -> ResolvedStyle {
     line_height_points: None,
     line_height_em: None,
     letter_spacing: None,
+    letter_spacing_em: None,
+    own_text_mask: 0,
     text_align: None,
     text_decoration: None,
     text_decoration_color: None,
@@ -337,5 +341,24 @@ pub fn ResolvedStyle::resolved_line_height_points(
             None => None
           }
       }
+  }
+}
+
+///|
+/// Return the resolved letter-spacing in pixels using `font_size` (or `fallback_font_size`,
+/// default `14.0`) for `em` tracking utilities such as `tracking-[-0.02em]`.
+pub fn ResolvedStyle::resolved_letter_spacing_points(
+  self : ResolvedStyle,
+  fallback_font_size~ : Double = 14.0,
+) -> Double? {
+  match self.letter_spacing_em {
+    Some(em) => {
+      let size = match self.font_size {
+        Some(s) if s > 0.0 => s
+        _ => if fallback_font_size > 0.0 { fallback_font_size } else { 14.0 }
+      }
+      Some(em * size)
+    }
+    None => self.letter_spacing
   }
 }

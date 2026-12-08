@@ -270,6 +270,7 @@ fn css_decl_lines(
       ["font-style: \{kw}\{imp};"]
     }
     SetLetterSpacing(ls) => ["letter-spacing: \{ls}px\{imp};"]
+    SetLetterSpacingEm(em) => ["letter-spacing: \{em}em\{imp};"]
     SetTextAlign(a) => ["text-align: \{a.name()}\{imp};"]
     SetTextDecoration(td) => ["text-decoration-line: \{td.name()}\{imp};"]
     SetTextDecorationColor(c) =>
@@ -450,6 +451,8 @@ fn css_decl_lines(
     SetOutlineColor(c) =>
       ["outline-color: \{@tokens.rgba_u32_to_css(c)}\{imp};"]
     SetOutlineCurrent(_) => ["outline-color: currentColor\{imp};"]
+    SetOutlineTheme(name, a) =>
+      ["outline-color: \{css_theme_color_expr(name, a)}\{imp};"]
     SetOutlineStyle(st) =>
       [
         "--tw-outline-style: \{st.name()};",
@@ -534,10 +537,27 @@ fn css_decl_lines(
         }
         None => ["background-image: none\{imp};"]
       }
+    SetGradientSpec(g) => ["background-image: \{g.to_css()}\{imp};"]
+    SetGradientCss(raw, _) => {
+      let clean = match raw.strip_prefix("image:") {
+        Some(rest) => rest.trim().to_owned()
+        None => raw
+      }
+      ["background-image: \{clean}\{imp};"]
+    }
     SetGradientFrom(c, _) =>
       [
         "--tw-gradient-from: \{@tokens.rgba_u32_to_css(c)};",
         "--tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-from) var(--tw-gradient-from-position, 0%), var(--tw-gradient-to, transparent) var(--tw-gradient-to-position, 100%));",
+      ]
+    SetGradientFromTheme(name, a) =>
+      [
+        "--tw-gradient-from: \{css_theme_color_expr(name, a)};",
+        "--tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-from) var(--tw-gradient-from-position, 0%), var(--tw-gradient-to, transparent) var(--tw-gradient-to-position, 100%));",
+      ]
+    SetGradientFromCurrent(_) =>
+      [
+        "--tw-gradient-from: currentColor;", "--tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-from) var(--tw-gradient-from-position, 0%), var(--tw-gradient-to, transparent) var(--tw-gradient-to-position, 100%));",
       ]
     SetGradientVia(c, _) =>
       [
@@ -545,10 +565,30 @@ fn css_decl_lines(
         "--tw-gradient-via-stops: var(--tw-gradient-from, transparent) var(--tw-gradient-from-position, 0%), var(--tw-gradient-via) var(--tw-gradient-via-position, 50%), var(--tw-gradient-to, transparent) var(--tw-gradient-to-position, 100%);",
         "--tw-gradient-stops: var(--tw-gradient-via-stops);",
       ]
+    SetGradientViaTheme(name, a) =>
+      [
+        "--tw-gradient-via: \{css_theme_color_expr(name, a)};",
+        "--tw-gradient-via-stops: var(--tw-gradient-from, transparent) var(--tw-gradient-from-position, 0%), var(--tw-gradient-via) var(--tw-gradient-via-position, 50%), var(--tw-gradient-to, transparent) var(--tw-gradient-to-position, 100%);",
+        "--tw-gradient-stops: var(--tw-gradient-via-stops);",
+      ]
+    SetGradientViaCurrent(_) =>
+      [
+        "--tw-gradient-via: currentColor;", "--tw-gradient-via-stops: var(--tw-gradient-from, transparent) var(--tw-gradient-from-position, 0%), var(--tw-gradient-via) var(--tw-gradient-via-position, 50%), var(--tw-gradient-to, transparent) var(--tw-gradient-to-position, 100%);",
+        "--tw-gradient-stops: var(--tw-gradient-via-stops);",
+      ]
     SetGradientTo(c, _) =>
       [
         "--tw-gradient-to: \{@tokens.rgba_u32_to_css(c)};",
         "--tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-from, transparent) var(--tw-gradient-from-position, 0%), var(--tw-gradient-to) var(--tw-gradient-to-position, 100%));",
+      ]
+    SetGradientToTheme(name, a) =>
+      [
+        "--tw-gradient-to: \{css_theme_color_expr(name, a)};",
+        "--tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-from, transparent) var(--tw-gradient-from-position, 0%), var(--tw-gradient-to) var(--tw-gradient-to-position, 100%));",
+      ]
+    SetGradientToCurrent(_) =>
+      [
+        "--tw-gradient-to: currentColor;", "--tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-from, transparent) var(--tw-gradient-from-position, 0%), var(--tw-gradient-to) var(--tw-gradient-to-position, 100%));",
       ]
     SetGradientFromPos(p) => {
       let pct = p * 100.0

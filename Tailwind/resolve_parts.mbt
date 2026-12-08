@@ -4,6 +4,11 @@
 priv struct AccumParts {
   mut borders : BorderSides?
   mut corners : CornerRadiiSpec?
+  mut outline_touched : Bool
+  mut outline_width : Double?
+  mut outline_offset : Double?
+  mut outline_color : UInt32?
+  mut outline_style : BorderLineStyle?
   mut shadows : Array[BoxShadowSpec]?
   mut shadow_color : UInt32?
   mut inset_shadows : Array[BoxShadowSpec]?
@@ -16,6 +21,7 @@ priv struct AccumParts {
   mut inset_ring_width : Double?
   mut inset_ring_color : UInt32?
   mut gradient_kind : GradientKindSpec?
+  mut gradient_override : GradientSpec?
   mut gradient_cleared : Bool
   mut from_color : UInt32?
   mut from_pos : Double?
@@ -38,6 +44,11 @@ fn AccumParts::empty() -> AccumParts {
   {
     borders: None,
     corners: None,
+    outline_touched: false,
+    outline_width: None,
+    outline_offset: None,
+    outline_color: None,
+    outline_style: None,
     shadows: None,
     shadow_color: None,
     inset_shadows: None,
@@ -50,6 +61,7 @@ fn AccumParts::empty() -> AccumParts {
     inset_ring_width: None,
     inset_ring_color: None,
     gradient_kind: None,
+    gradient_override: None,
     gradient_cleared: false,
     from_color: None,
     from_pos: None,
@@ -322,6 +334,42 @@ fn apply_parts_decl(
       }
       bs.style = st
     }
+    SetOutlineWidth(w) => {
+      parts.outline_touched = true
+      parts.outline_width = Some(w)
+      if w <= 0.0 {
+        parts.outline_style = Some(BorderLineStyle::None)
+      } else if parts.outline_style == Some(BorderLineStyle::None) {
+        parts.outline_style = Some(BorderLineStyle::Solid)
+      }
+    }
+    SetOutlineOffset(o) => {
+      parts.outline_touched = true
+      parts.outline_offset = Some(o)
+    }
+    SetOutlineColor(c) => {
+      parts.outline_touched = true
+      parts.outline_color = Some(c)
+    }
+    SetOutlineCurrent(a) => {
+      parts.outline_touched = true
+      parts.outline_color = Some(@tokens.rgba_u32_with_alpha(current, a))
+    }
+    SetOutlineTheme(name, a) => {
+      parts.outline_touched = true
+      let c = @tokens.rgba_u32_with_alpha(
+        design.resolve_color(name, dark=ctx.dark).unwrap_or(0x000000FFU),
+        a,
+      )
+      parts.outline_color = Some(c)
+    }
+    SetOutlineStyle(st) => {
+      parts.outline_touched = true
+      parts.outline_style = Some(st)
+      if st == BorderLineStyle::None {
+        parts.outline_width = Some(0.0)
+      }
+    }
     SetShadow(layers) => parts.shadows = Some(layers.copy())
     SetShadowColor(c) => parts.shadow_color = Some(c)
     SetInsetShadow(layers) => parts.inset_shadows = Some(layers.copy())
@@ -355,12 +403,32 @@ fn apply_parts_decl(
       match opt {
         Some(k) => {
           parts.gradient_kind = Some(k)
+          parts.gradient_override = None
           parts.gradient_cleared = false
         }
         None => {
           parts.gradient_kind = None
+          parts.gradient_override = None
           parts.gradient_cleared = true
         }
+      }
+    SetGradientSpec(g) => {
+      parts.gradient_override = Some(g)
+      parts.gradient_cleared = false
+    }
+    SetGradientCss(raw, _) =>
+      match
+        @tokens.parse_css_gradient_spec(
+          raw,
+          design~,
+          dark=ctx.dark,
+          current_color=current,
+        ) {
+        Some(g) => {
+          parts.gradient_override = Some(g)
+          parts.gradient_cleared = false
+        }
+        None => ()
       }
     SetGradientFrom(c, pos) => {
       parts.from_color = Some(c)
@@ -369,6 +437,15 @@ fn apply_parts_decl(
         None => ()
       }
     }
+    SetGradientFromTheme(name, a) => {
+      let c = @tokens.rgba_u32_with_alpha(
+        design.resolve_color(name, dark=ctx.dark).unwrap_or(0x000000FFU),
+        a,
+      )
+      parts.from_color = Some(c)
+    }
+    SetGradientFromCurrent(a) =>
+      parts.from_color = Some(@tokens.rgba_u32_with_alpha(current, a))
     SetGradientVia(c, pos) => {
       parts.via_color = Some(c)
       match pos {
@@ -376,6 +453,15 @@ fn apply_parts_decl(
         None => ()
       }
     }
+    SetGradientViaTheme(name, a) => {
+      let c = @tokens.rgba_u32_with_alpha(
+        design.resolve_color(name, dark=ctx.dark).unwrap_or(0x000000FFU),
+        a,
+      )
+      parts.via_color = Some(c)
+    }
+    SetGradientViaCurrent(a) =>
+      parts.via_color = Some(@tokens.rgba_u32_with_alpha(current, a))
     SetGradientTo(c, pos) => {
       parts.to_color = Some(c)
       match pos {
@@ -383,6 +469,15 @@ fn apply_parts_decl(
         None => ()
       }
     }
+    SetGradientToTheme(name, a) => {
+      let c = @tokens.rgba_u32_with_alpha(
+        design.resolve_color(name, dark=ctx.dark).unwrap_or(0x000000FFU),
+        a,
+      )
+      parts.to_color = Some(c)
+    }
+    SetGradientToCurrent(a) =>
+      parts.to_color = Some(@tokens.rgba_u32_with_alpha(current, a))
     SetGradientFromPos(p) => parts.from_pos = Some(p)
     SetGradientViaPos(p) => parts.via_pos = Some(p)
     SetGradientToPos(p) => parts.to_pos = Some(p)

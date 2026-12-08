@@ -7,6 +7,26 @@ import {
 }
 
 // Values
+pub const OWN_TEXT_ALIGN : Int32 = 128
+
+pub const OWN_TEXT_COLOR : Int32 = 1
+
+pub const OWN_TEXT_DECORATION : Int32 = 512
+
+pub const OWN_TEXT_FONT_FAMILY : Int32 = 8
+
+pub const OWN_TEXT_FONT_SIZE : Int32 = 2
+
+pub const OWN_TEXT_FONT_WEIGHT : Int32 = 4
+
+pub const OWN_TEXT_ITALIC : Int32 = 16
+
+pub const OWN_TEXT_LETTER_SPACING : Int32 = 64
+
+pub const OWN_TEXT_LINE_HEIGHT : Int32 = 32
+
+pub const OWN_TEXT_MAX_LINES : Int32 = 256
+
 pub const TW_DEP_CONTAINER : UInt32 = 2048
 
 pub const TW_DEP_CURRENT_COLOR : UInt32 = 512
@@ -36,6 +56,8 @@ pub const TW_DEP_STATE : UInt32 = 16
 pub const TW_DEP_THEME : UInt32 = 256
 
 pub const TW_DEP_WIDTH : UInt32 = 2
+
+pub const TW_DEP_WINDOW_ACTIVE : UInt32 = 16384
 
 pub const TW_POS_EVEN : UInt32 = 8
 
@@ -89,6 +111,8 @@ pub const TW_STATE_REQUIRED : UInt32 = 32768
 
 pub const TW_STATE_SELECTED : UInt32 = 32
 
+pub const TW_STATE_WINDOW_INACTIVE : UInt32 = 1048576
+
 pub fn cn_merge(StringView) -> String
 
 pub fn cn_merge_all(ArrayView[String]) -> String
@@ -100,6 +124,8 @@ pub fn css_escape_class(StringView) -> String
 pub fn default_design_system() -> @TailwindTokens.DesignSystemSpec
 
 pub fn eightbit_design_system() -> @TailwindTokens.DesignSystemSpec
+
+pub fn parse_css_gradient_spec(StringView, design? : @TailwindTokens.DesignSystemSpec, dark? : Bool, current_color? : UInt32) -> @TailwindTokens.GradientSpec?
 
 pub fn parse_tw_classes(StringView, design? : @TailwindTokens.DesignSystemSpec) -> CompiledClassList
 
@@ -160,6 +186,7 @@ pub fn CompiledClassList::apply_with_props(Self, TwContext, @TailwindTokens.Desi
 pub fn CompiledClassList::apply_with_props_typed(Self, TwContext, @TailwindTokens.DesignSystemSpec, ResolvedStyle, ClassProps) -> Unit
 pub fn CompiledClassList::empty() -> Self
 pub fn CompiledClassList::is_fully_static(Self) -> Bool
+pub fn CompiledClassList::own_text_mask(Self, TwContext) -> Int32
 pub fn CompiledClassList::resolve(Self, TwContext, design? : @TailwindTokens.DesignSystemSpec) -> ResolvedStyle
 pub fn CompiledClassList::to_css_for_selector(Self, StringView, design? : @TailwindTokens.DesignSystemSpec) -> String
 pub fn CompiledClassList::to_css_rules(Self, design? : @TailwindTokens.DesignSystemSpec) -> Array[String]
@@ -296,6 +323,8 @@ pub(all) struct ResolvedStyle {
   mut line_height_points : Double?
   mut line_height_em : Double?
   mut letter_spacing : Double?
+  mut letter_spacing_em : Double?
+  mut own_text_mask : Int32
   mut text_align : @TailwindTokens.TextAlign?
   mut text_decoration : @TailwindTokens.TextDecoration?
   mut text_decoration_color : @TailwindTokens.RgbaColor?
@@ -366,6 +395,7 @@ pub(all) struct ResolvedStyle {
 }
 pub fn ResolvedStyle::default() -> Self
 pub fn ResolvedStyle::has_safe_area_padding(Self) -> Bool
+pub fn ResolvedStyle::resolved_letter_spacing_points(Self, fallback_font_size? : Double) -> Double?
 pub fn ResolvedStyle::resolved_line_height_points(Self, fallback_font_size? : Double) -> Double?
 pub impl Show for ResolvedStyle
 
@@ -517,6 +547,7 @@ pub(all) enum TwDecl {
   SetFontVariantNumeric(String)
   SetItalic(Bool)
   SetLetterSpacing(Double)
+  SetLetterSpacingEm(Double)
   SetTextAlign(@TailwindTokens.TextAlign)
   SetTextDecoration(@TailwindTokens.TextDecoration)
   SetTextDecorationColor(UInt32)
@@ -547,6 +578,7 @@ pub(all) enum TwDecl {
   SetOutlineOffset(Double)
   SetOutlineColor(UInt32)
   SetOutlineCurrent(Double)
+  SetOutlineTheme(String, Double)
   SetOutlineStyle(@TailwindTokens.BorderLineStyle)
   SetShadow(Array[@TailwindTokens.BoxShadowSpec])
   SetShadowColor(UInt32)
@@ -564,9 +596,17 @@ pub(all) enum TwDecl {
   SetInsetRingCurrent(Double)
   SetInsetRingTheme(String, Double)
   SetGradientKind(@TailwindTokens.GradientKindSpec?)
+  SetGradientSpec(@TailwindTokens.GradientSpec)
+  SetGradientCss(String, UInt32)
   SetGradientFrom(UInt32, Double?)
+  SetGradientFromTheme(String, Double)
+  SetGradientFromCurrent(Double)
   SetGradientVia(UInt32, Double?)
+  SetGradientViaTheme(String, Double)
+  SetGradientViaCurrent(Double)
   SetGradientTo(UInt32, Double?)
+  SetGradientToTheme(String, Double)
+  SetGradientToCurrent(Double)
   SetGradientFromPos(Double)
   SetGradientViaPos(Double)
   SetGradientToPos(Double)

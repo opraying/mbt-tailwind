@@ -164,9 +164,15 @@ fn apply_one_decl(
       style.background_color = RgbaColor::from_u32(c)
     }
     SetTextColor(opt) =>
-      style.text_color = match opt {
-        Some(c) => Some(RgbaColor::from_u32(c))
-        None => None
+      match opt {
+        Some(c) => {
+          style.text_color = Some(RgbaColor::from_u32(c))
+          style.own_text_mask = style.own_text_mask | OWN_TEXT_COLOR
+        }
+        None => {
+          style.text_color = None
+          style.own_text_mask = style.own_text_mask & OWN_TEXT_COLOR.lnot()
+        }
       }
     SetTextTheme(name, a) => {
       let c = @tokens.rgba_u32_with_alpha(
@@ -174,35 +180,70 @@ fn apply_one_decl(
         a,
       )
       style.text_color = Some(RgbaColor::from_u32(c))
+      style.own_text_mask = style.own_text_mask | OWN_TEXT_COLOR
     }
-    SetFontSize(fs) => style.font_size = Some(fs)
-    SetDefaultLineHeightPoints(_) => ()
+    SetFontSize(fs) => {
+      style.font_size = Some(fs)
+      style.own_text_mask = style.own_text_mask | OWN_TEXT_FONT_SIZE
+    }
+    SetDefaultLineHeightPoints(_) =>
+      style.own_text_mask = style.own_text_mask | OWN_TEXT_LINE_HEIGHT
     SetLineHeightMult(m) => {
       style.line_height = Some(m)
       style.line_height_points = None
       style.line_height_em = None
+      style.own_text_mask = style.own_text_mask | OWN_TEXT_LINE_HEIGHT
     }
     SetLineHeightPoints(p) => {
       style.line_height = None
       style.line_height_points = Some(p)
       style.line_height_em = None
+      style.own_text_mask = style.own_text_mask | OWN_TEXT_LINE_HEIGHT
     }
     SetLineHeightEm(em) => {
       style.line_height = None
       style.line_height_points = None
       style.line_height_em = Some(em)
+      style.own_text_mask = style.own_text_mask | OWN_TEXT_LINE_HEIGHT
     }
     SetFontFamily(f) =>
-      style.font_family = match f {
-        Some(raw) => Some(@tokens.normalize_font_family_stack(raw))
-        None => None
+      match f {
+        Some(raw) => {
+          style.font_family = Some(@tokens.normalize_font_family_stack(raw))
+          style.own_text_mask = style.own_text_mask | OWN_TEXT_FONT_FAMILY
+        }
+        None => {
+          style.font_family = None
+          style.own_text_mask = style.own_text_mask &
+            OWN_TEXT_FONT_FAMILY.lnot()
+        }
       }
-    SetFontWeight(w) => style.font_weight = Some(w)
+    SetFontWeight(w) => {
+      style.font_weight = Some(w)
+      style.own_text_mask = style.own_text_mask | OWN_TEXT_FONT_WEIGHT
+    }
     SetFontVariantNumeric(v) => style.font_variant_numeric = Some(v)
-    SetItalic(b) => style.italic = Some(b)
-    SetLetterSpacing(ls) => style.letter_spacing = Some(ls)
-    SetTextAlign(a) => style.text_align = Some(a)
-    SetTextDecoration(td) => style.text_decoration = Some(td)
+    SetItalic(b) => {
+      style.italic = Some(b)
+      style.own_text_mask = style.own_text_mask | OWN_TEXT_ITALIC
+    }
+    SetLetterSpacing(ls) => {
+      style.letter_spacing = Some(ls)
+      style.letter_spacing_em = None
+      style.own_text_mask = style.own_text_mask | OWN_TEXT_LETTER_SPACING
+    }
+    SetLetterSpacingEm(em) => {
+      style.letter_spacing_em = Some(em)
+      style.own_text_mask = style.own_text_mask | OWN_TEXT_LETTER_SPACING
+    }
+    SetTextAlign(a) => {
+      style.text_align = Some(a)
+      style.own_text_mask = style.own_text_mask | OWN_TEXT_ALIGN
+    }
+    SetTextDecoration(td) => {
+      style.text_decoration = Some(td)
+      style.own_text_mask = style.own_text_mask | OWN_TEXT_DECORATION
+    }
     SetTextDecorationColor(c) =>
       style.text_decoration_color = Some(RgbaColor::from_u32(c))
     SetTextDecorationColorCurrent(a) =>
@@ -225,10 +266,20 @@ fn apply_one_decl(
     SetWordBreak(v) => style.word_break = Some(v)
     SetTextWrap(v) => style.text_wrap = Some(v)
     SetTextTransform(tt) => style.text_transform = Some(tt)
-    SetTruncate(b) => style.truncate = b
+    SetTruncate(b) => {
+      style.truncate = b
+      if b {
+        style.own_text_mask = style.own_text_mask | OWN_TEXT_MAX_LINES
+      } else {
+        style.own_text_mask = style.own_text_mask & OWN_TEXT_MAX_LINES.lnot()
+      }
+    }
     SetEllipsize(em) => style.ellipsize = Some(em)
     SetWhiteSpace(ws) => style.white_space = Some(ws)
-    SetNumberOfLines(n) => style.number_of_lines = Some(n)
+    SetNumberOfLines(n) => {
+      style.number_of_lines = Some(n)
+      style.own_text_mask = style.own_text_mask | OWN_TEXT_MAX_LINES
+    }
     SetOpacity(o) => style.opacity = o
     SetCornerRadius(_, _)
     | SetCornerCurve(_)
@@ -236,26 +287,18 @@ fn apply_one_decl(
     | SetBorderColor(_, _)
     | SetBorderCurrent(_, _)
     | SetBorderTheme(_, _, _)
-    | SetBorderStyle(_) =>
+    | SetBorderStyle(_)
+    | SetOutlineWidth(_)
+    | SetOutlineOffset(_)
+    | SetOutlineColor(_)
+    | SetOutlineCurrent(_)
+    | SetOutlineTheme(_, _)
+    | SetOutlineStyle(_) =>
       match parts_opt {
         Some(parts) =>
           apply_parts_decl(decl, ctx, design, style, props, parts, current)
         None => ()
       }
-    SetOutlineWidth(w) => style.outline_width = w
-    SetOutlineOffset(o) => style.outline_offset = o
-    SetOutlineColor(c) => style.outline_color = RgbaColor::from_u32(c)
-    SetOutlineCurrent(a) =>
-      style.outline_color = RgbaColor::from_u32(
-        @tokens.rgba_u32_with_alpha(current, a),
-      )
-    SetOutlineStyle(st) =>
-      style.outline = Some({
-        width: style.outline_width,
-        offset: style.outline_offset,
-        color: style.outline_color.to_u32(),
-        style: st,
-      })
     SetTextShadow(ts) => style.text_shadow = Some(ts)
     SetTextShadowColor(c) => style.custom_props["--tw-text-shadow-color"] = c
     SetMaskImage(m) => style.mask_image = Some(m)
@@ -276,9 +319,17 @@ fn apply_one_decl(
     | SetInsetRingCurrent(_)
     | SetInsetRingTheme(_, _)
     | SetGradientKind(_)
+    | SetGradientSpec(_)
+    | SetGradientCss(_, _)
     | SetGradientFrom(_, _)
+    | SetGradientFromTheme(_, _)
+    | SetGradientFromCurrent(_)
     | SetGradientVia(_, _)
+    | SetGradientViaTheme(_, _)
+    | SetGradientViaCurrent(_)
     | SetGradientTo(_, _)
+    | SetGradientToTheme(_, _)
+    | SetGradientToCurrent(_)
     | SetGradientFromPos(_)
     | SetGradientViaPos(_)
     | SetGradientToPos(_)
@@ -565,35 +616,83 @@ fn CompiledClassList::apply_with_props_core(
         style.box_shadows = layers
         has_shadows = true
       }
+      if parts.outline_touched {
+        match parts.outline_width {
+          Some(w) => style.outline_width = w
+          None => ()
+        }
+        match parts.outline_offset {
+          Some(o) => style.outline_offset = o
+          None => ()
+        }
+        match parts.outline_color {
+          Some(c) => style.outline_color = RgbaColor::from_u32(c)
+          None => ()
+        }
+        let w = style.outline_width
+        let st = match parts.outline_style {
+          Some(s) => s
+          None =>
+            match style.outline {
+              Some(prev) => prev.style
+              None =>
+                if w > 0.0 {
+                  BorderLineStyle::Solid
+                } else {
+                  BorderLineStyle::None
+                }
+            }
+        }
+        if w > 0.0 && st != BorderLineStyle::None {
+          style.outline = Some({
+            width: w,
+            offset: style.outline_offset,
+            color: style.outline_color.to_u32(),
+            style: st,
+          })
+        } else {
+          style.outline = None
+        }
+      }
       if parts.gradient_cleared {
         style.gradient = None
         style.background_image = None
       } else {
-        match parts.gradient_kind {
-          Some(kind) => {
-            let stops : Array[GradientStop] = []
-            stops.push(
-              GradientStop::new(
-                parts.from_color.unwrap_or(0x00000000U),
-                parts.from_pos.unwrap_or(0.0),
-              ),
-            )
-            match parts.via_color {
-              Some(c) =>
-                stops.push(GradientStop::new(c, parts.via_pos.unwrap_or(0.5)))
-              None => ()
-            }
-            stops.push(
-              GradientStop::new(
-                parts.to_color.unwrap_or(0x00000000U),
-                parts.to_pos.unwrap_or(1.0),
-              ),
-            )
-            let g : GradientSpec = { kind, stops, }
+        match parts.gradient_override {
+          Some(g) => {
             style.gradient = Some(g)
             has_gradient = true
           }
-          None => ()
+          None =>
+            match parts.gradient_kind {
+              Some(kind) => {
+                let stops : Array[GradientStop] = []
+                let from_c = parts.from_color.unwrap_or(0x00000000U)
+                stops.push(
+                  GradientStop::new(from_c, parts.from_pos.unwrap_or(0.0)),
+                )
+                match parts.via_color {
+                  Some(c) =>
+                    stops.push(
+                      GradientStop::new(c, parts.via_pos.unwrap_or(0.5)),
+                    )
+                  None => ()
+                }
+                let to_c = match parts.to_color {
+                  Some(tc) => tc
+                  None =>
+                    match parts.from_color {
+                      Some(fc) => @tokens.rgba_u32_with_alpha(fc, 0.0)
+                      None => 0x00000000U
+                    }
+                }
+                stops.push(GradientStop::new(to_c, parts.to_pos.unwrap_or(1.0)))
+                let g : GradientSpec = { kind, stops, }
+                style.gradient = Some(g)
+                has_gradient = true
+              }
+              None => ()
+            }
         }
       }
       match parts.filter {
@@ -632,13 +731,15 @@ fn CompiledClassList::apply_with_props_core(
       }
     }
   }
-  if style.outline_width > 0.0 && style.outline is None {
-    style.outline = Some({
-      width: style.outline_width,
-      offset: style.outline_offset,
-      color: style.outline_color.to_u32(),
-      style: BorderLineStyle::Solid,
-    })
+  match style.letter_spacing_em {
+    Some(em) => {
+      let fs = match style.font_size {
+        Some(s) if s > 0.0 => s
+        _ => 14.0
+      }
+      style.letter_spacing = Some(em * fs)
+    }
+    None => ()
   }
   if style.font_family is None {
     match design.tokens.fonts.get("sans") {
@@ -780,6 +881,46 @@ pub fn CompiledClassList::apply(
   design~ : DesignSystemSpec = default_design_system(),
 ) -> Unit {
   self.apply_with_props(ctx, design, style, ClassProps::default())
+}
+
+///|
+/// Return the exact CSS cascade ownership bitmask (`OWN_TEXT_*`) of typography
+/// properties explicitly declared by matching rules in `self` under `ctx`.
+pub fn CompiledClassList::own_text_mask(
+  self : CompiledClassList,
+  ctx : TwContext,
+) -> Int32 {
+  let mut mask = 0
+  for rule in self.rules {
+    if !rule.cond.matches(ctx) {
+      continue
+    }
+    for decl in rule.decls {
+      match decl {
+        SetTextColor(Some(_)) | SetTextTheme(_, _) =>
+          mask = mask | OWN_TEXT_COLOR
+        SetTextColor(None) => mask = mask & OWN_TEXT_COLOR.lnot()
+        SetFontSize(_) => mask = mask | OWN_TEXT_FONT_SIZE
+        SetFontWeight(_) => mask = mask | OWN_TEXT_FONT_WEIGHT
+        SetFontFamily(Some(_)) => mask = mask | OWN_TEXT_FONT_FAMILY
+        SetFontFamily(None) => mask = mask & OWN_TEXT_FONT_FAMILY.lnot()
+        SetItalic(_) => mask = mask | OWN_TEXT_ITALIC
+        SetDefaultLineHeightPoints(_)
+        | SetLineHeightMult(_)
+        | SetLineHeightPoints(_)
+        | SetLineHeightEm(_) => mask = mask | OWN_TEXT_LINE_HEIGHT
+        SetLetterSpacing(_) | SetLetterSpacingEm(_) =>
+          mask = mask | OWN_TEXT_LETTER_SPACING
+        SetTextAlign(_) => mask = mask | OWN_TEXT_ALIGN
+        SetNumberOfLines(_) | SetTruncate(true) =>
+          mask = mask | OWN_TEXT_MAX_LINES
+        SetTruncate(false) => mask = mask & OWN_TEXT_MAX_LINES.lnot()
+        SetTextDecoration(_) => mask = mask | OWN_TEXT_DECORATION
+        _ => ()
+      }
+    }
+  }
+  mask
 }
 
 ///|
