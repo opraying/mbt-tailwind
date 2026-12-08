@@ -2,6 +2,8 @@
 package "opraying/tailwind/examples/color-system-studio"
 
 // Values
+pub fn compile_tailwind_css_json(String) -> String
+
 pub fn compute_studio_json(String, String, String, Double, Bool, Bool, String, String, String, String, String) -> String
 
 // Errors

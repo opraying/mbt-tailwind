@@ -240,10 +240,12 @@ pub fn compute_studio_json(
   let shadcn_display : Map[String, Json] = Map([])
   active_tokens.each(fn(k, u) {
     let col = @Colors.Color::from_packed(u)
-    shadcn_vars["--" + k] = Json::string(col.to_rgba().to_css_oklch())
-    shadcn_display["--" + k] = Json::string(
-      maybe_cvd(col, cvd_mode).to_rgba().to_css_oklch(),
-    )
+    let ok = col.to_rgba().to_css_oklch()
+    let disp = maybe_cvd(col, cvd_mode).to_rgba().to_css_oklch()
+    shadcn_vars["--color-" + k] = Json::string(ok)
+    shadcn_vars["--" + k] = Json::string(ok)
+    shadcn_display["--color-" + k] = Json::string(disp)
+    shadcn_display["--" + k] = Json::string(disp)
   })
 
   // Codex desktop CSS vars
@@ -289,4 +291,33 @@ pub fn compute_studio_json(
     ("auditTotal", Json::number(audit_list.length().to_double())),
   ])
   Json::object(root).stringify()
+}
+
+///|
+/// Dogfood `opraying/tailwind/Tailwind` (`TailwindSheet`) directly in the browser
+/// to compile all utility classes used by the studio HTML page itself into a
+/// Tailwind v4 CSS stylesheet (returned as JSON `{ css, ruleCount, bytes }`).
+pub fn compile_tailwind_css_json(all_classes : String) -> String {
+  let base_spec = @TailwindTokens.generate_tailwind_theme(
+    light_seed=@ColorsDesign.ThemeSeed::light(
+      accent=@Colors.Color::rgb(r=99, g=91, b=255),
+    ),
+    dark_seed=@ColorsDesign.ThemeSeed::dark(
+      accent=@Colors.Color::rgb(r=122, g=115, b=255),
+    ),
+    name="stripe-codex-studio",
+  )
+  let sheet = @Tailwind.TailwindSheet::new(design=base_spec)
+  sheet.add_classes(all_classes)
+  let opts : @Tailwind.TailwindSheetOptions = {
+    ..@Tailwind.TailwindSheetOptions::tailwind_v4(),
+    include_theme_vars: false,
+  }
+  let css = sheet.to_css_with_options(opts)
+  let out : Map[String, Json] = Map([
+    ("css", Json::string(css)),
+    ("ruleCount", Json::number(sheet.rule_count().to_double())),
+    ("bytes", Json::number(css.length().to_double())),
+  ])
+  Json::object(out).stringify()
 }

@@ -3,677 +3,706 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Stripe × Codex Accessible Color System Studio — opraying/colors + opraying/tailwind (MoonBit JS)</title>
+  <title>Stripe × Codex Accessible Color System Studio — Dogfooding opraying/colors + opraying/tailwind</title>
+  <!-- Minimal base reset ONLY: all layout, spacing, typography, and colors are compiled live by MoonBit opraying/tailwind! -->
   <style>
-    :root {
-      --background: oklch(1 0 0);
-      --foreground: oklch(0.18 0.02 260);
-      --surface-under: oklch(0.96 0.005 260);
-      --panel: oklch(0.99 0.002 260);
-      --card: oklch(0.99 0.002 260);
-      --card-foreground: oklch(0.18 0.02 260);
-      --elevated: oklch(0.95 0.005 260);
-      --control: oklch(0.96 0.005 260);
-      --primary: oklch(0.55 0.23 272);
-      --primary-foreground: oklch(1 0 0);
-      --secondary: oklch(0.95 0.005 260);
-      --secondary-foreground: oklch(0.18 0.02 260);
-      --muted: oklch(0.95 0.005 260);
-      --muted-foreground: oklch(0.45 0.02 260);
-      --tertiary-foreground: oklch(0.58 0.015 260);
-      --accent: oklch(0.93 0.04 272);
-      --accent-foreground: oklch(0.18 0.02 260);
-      --text-accent: oklch(0.50 0.22 272);
-      --border: oklch(0.88 0.008 260);
-      --border-soft: oklch(0.93 0.005 260);
-      --border-heavy: oklch(0.78 0.012 260);
-      --ring: oklch(0.55 0.23 272);
-      --success: oklch(0.58 0.17 148);
-      --success-foreground: oklch(1 0 0);
-      --success-soft: oklch(0.94 0.04 148);
-      --warning: oklch(0.65 0.16 70);
-      --warning-foreground: oklch(0.15 0.01 70);
-      --warning-soft: oklch(0.95 0.04 70);
-      --destructive: oklch(0.56 0.21 15);
-      --destructive-foreground: oklch(1 0 0);
-      --destructive-soft: oklch(0.94 0.04 15);
-      --info: oklch(0.55 0.21 290);
-      --info-foreground: oklch(1 0 0);
-      --info-soft: oklch(0.94 0.04 290);
-      --chart-1: oklch(0.55 0.23 272);
-      --chart-2: oklch(0.55 0.21 290);
-      --chart-3: oklch(0.58 0.17 148);
-      --chart-4: oklch(0.56 0.21 15);
-      --chart-5: oklch(0.40 0.12 272);
-      --code: oklch(0.95 0.005 260);
-      --code-foreground: oklch(0.18 0.02 260);
-      --sidebar: oklch(0.96 0.005 260);
-      --sidebar-foreground: oklch(0.18 0.02 260);
-      --selection: oklch(0.55 0.23 272 / 0.24);
+    @layer base {
+      *, *::before, *::after { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        background-color: var(--color-background, #fff);
+        color: var(--color-foreground, #0f172a);
+        transition: background-color 140ms ease, color 140ms ease;
+      }
+      code, pre, .font-mono {
+        font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      }
+      ::selection { background: var(--color-selection); }
+      input[type="color"] {
+        -webkit-appearance: none;
+        appearance: none;
+        border: 1px solid var(--color-border);
+        border-radius: 6px;
+        padding: 0;
+        background: transparent;
+        cursor: pointer;
+        overflow: hidden;
+      }
+      input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+      input[type="color"]::-webkit-color-swatch { border: none; border-radius: 5px; }
+      input[type="range"] { accent-color: var(--color-primary); cursor: pointer; }
+      button { font: inherit; }
+      table { border-collapse: separate; border-spacing: 0; }
     }
-
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-      background: var(--background);
-      color: var(--foreground);
-      line-height: 1.5;
-      transition: background 0.15s ease, color 0.15s ease;
-    }
-    ::selection { background: var(--selection); }
-    code, pre, .mono {
-      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-    }
-
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 24px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 14px;
-      justify-content: space-between;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .brand-dot {
-      width: 14px;
-      height: 14px;
-      border-radius: 4px;
-      background: var(--primary);
-      box-shadow: 0 0 0 3px var(--accent);
-    }
-    .brand h1 {
-      font-size: 15px;
-      font-weight: 700;
-      margin: 0;
-      letter-spacing: -0.01em;
-    }
-    .brand .sub {
-      font-size: 12px;
-      color: var(--muted-foreground);
-    }
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-    }
-    .ctrl {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: var(--control);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 4px 10px;
-      font-size: 12px;
-      color: var(--foreground);
-    }
-    .ctrl label { color: var(--muted-foreground); font-weight: 500; }
-    .ctrl input[type="color"] {
-      border: none;
-      width: 22px;
-      height: 22px;
-      padding: 0;
-      background: transparent;
-      cursor: pointer;
-    }
-    .ctrl input[type="range"] { width: 88px; accent-color: var(--primary); }
-    .ctrl select {
-      background: transparent;
-      color: var(--foreground);
-      border: none;
-      font-size: 12px;
-      outline: none;
-      cursor: pointer;
-    }
-    .pill-btn {
-      background: var(--control);
-      color: var(--foreground);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 5px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .pill-btn.active {
-      background: var(--primary);
-      color: var(--primary-foreground);
-      border-color: var(--primary);
-    }
-
-    .container {
-      max-width: 1380px;
-      margin: 0 auto;
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
-    }
-    .section {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px;
-    }
-    .section-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-    .section-head h2 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-    }
-    .section-head p {
-      margin: 0;
-      font-size: 12.5px;
-      color: var(--muted-foreground);
-    }
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 7px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.01em;
-    }
-    .badge-aaa { background: var(--success-soft); color: var(--foreground); border: 1px solid var(--success); }
-    .badge-aa { background: var(--accent); color: var(--foreground); border: 1px solid var(--primary); }
-    .badge-aal { background: var(--warning-soft); color: var(--foreground); border: 1px solid var(--warning); }
-    .badge-fail { background: var(--destructive-soft); color: var(--foreground); border: 1px solid var(--destructive); }
-
-    .presets {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 4px;
-    }
-    .preset-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 10px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--control);
-      color: var(--foreground);
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-    }
-    .preset-chip:hover { border-color: var(--ring); }
-    .preset-swatch {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-    }
-
-    /* Section 1: Stripe Lightness Charts */
-    .charts-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
-      gap: 16px;
-    }
-    .chart-card {
-      background: var(--surface-under);
-      border: 1px solid var(--border-soft);
-      border-radius: 10px;
-      padding: 14px;
-    }
-    .chart-card h3 {
-      margin: 0 0 4px 0;
-      font-size: 13.5px;
-      font-weight: 700;
-    }
-    .chart-card .desc {
-      font-size: 12px;
-      color: var(--muted-foreground);
-      margin: 0 0 10px 0;
-    }
-    .chart-svg {
-      width: 100%;
-      height: 210px;
-      display: block;
-    }
-
-    /* Section 2: Multi-Hue 50-900 Grid */
-    .hue-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      overflow-x: auto;
-    }
-    .hue-row {
-      display: grid;
-      grid-template-columns: 82px repeat(10, minmax(92px, 1fr));
-      gap: 6px;
-      align-items: stretch;
-    }
-    .hue-label {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      font-size: 12px;
-      font-weight: 700;
-    }
-    .hue-label span { font-size: 10.5px; font-weight: 400; color: var(--muted-foreground); }
-    .swatch-cell {
-      border-radius: 8px;
-      padding: 8px;
-      min-height: 74px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      border: 1px solid rgba(128, 128, 128, 0.16);
-      cursor: pointer;
-      transition: transform 0.1s ease;
-    }
-    .swatch-cell:hover { transform: translateY(-2px); }
-    .swatch-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 11px;
-      font-weight: 700;
-    }
-    .swatch-meta {
-      font-size: 10px;
-      opacity: 0.92;
-      line-height: 1.3;
-    }
-
-    /* Section 3: Contrast Matrix + Codex Live UI */
-    .split-2 {
-      display: grid;
-      grid-template-columns: minmax(340px, 1fr) minmax(420px, 1.25fr);
-      gap: 20px;
-    }
-    @media (max-width: 960px) {
-      .split-2 { grid-template-columns: 1fr; }
-    }
-    .matrix-table {
-      width: 100%;
-      border-collapse: separate;
-      border-spacing: 3px;
-      font-size: 10.5px;
-    }
-    .matrix-table th {
-      font-weight: 600;
-      color: var(--muted-foreground);
-      padding: 3px;
-      text-align: center;
-    }
-    .matrix-table td {
-      text-align: center;
-      padding: 5px 2px;
-      border-radius: 4px;
-      font-variant-numeric: tabular-nums;
-      font-weight: 600;
-    }
-
-    /* Live UI Preview */
-    .ui-shell {
-      display: grid;
-      grid-template-columns: 170px 1fr;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      background: var(--background);
-    }
-    .ui-sidebar {
-      background: var(--sidebar);
-      color: var(--sidebar-foreground);
-      border-right: 1px solid var(--border-soft);
-      padding: 14px 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      font-size: 12.5px;
-    }
-    .ui-nav-item {
-      padding: 6px 10px;
-      border-radius: 7px;
-      color: var(--muted-foreground);
-      font-weight: 500;
-    }
-    .ui-nav-item.active {
-      background: var(--accent);
-      color: var(--accent-foreground);
-      font-weight: 600;
-    }
-    .ui-main {
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .ui-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .btn-primary {
-      background: var(--primary);
-      color: var(--primary-foreground);
-      border: none;
-      border-radius: 8px;
-      padding: 7px 14px;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-secondary {
-      background: var(--secondary);
-      color: var(--secondary-foreground);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 14px;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-danger {
-      background: var(--destructive);
-      color: var(--destructive-foreground);
-      border: none;
-      border-radius: 8px;
-      padding: 7px 14px;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .ui-input {
-      background: var(--control);
-      color: var(--foreground);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 10px;
-      font-size: 12.5px;
-      outline: none;
-      min-width: 180px;
-    }
-    .ui-input:focus {
-      border-color: var(--ring);
-      box-shadow: 0 0 0 3px var(--selection);
-    }
-    .alerts-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-    }
-    .alert-box {
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 12px;
-      border-left: 3px solid;
-    }
-    .bars {
-      display: flex;
-      align-items: flex-end;
-      gap: 8px;
-      height: 54px;
-      padding: 8px 10px;
-      background: var(--surface-under);
-      border-radius: 8px;
-      border: 1px solid var(--border-soft);
-    }
-    .bar { flex: 1; border-radius: 4px 4px 0 0; }
-
-    /* Audit & CSS Export */
-    .audit-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12px;
-    }
-    .audit-table th, .audit-table td {
-      padding: 7px 10px;
-      border-bottom: 1px solid var(--border-soft);
-      text-align: left;
-    }
-    .audit-table th { color: var(--muted-foreground); font-weight: 600; }
-    .pair-chip {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-weight: 700;
-      font-size: 11px;
-      min-width: 44px;
-      border: 1px solid rgba(128,128,128,0.2);
-    }
-    .code-box {
-      background: var(--code);
-      color: var(--code-foreground);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      font-size: 11.5px;
-      max-height: 360px;
-      overflow: auto;
-      white-space: pre;
-      margin: 0;
-    }
-    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
-    .toast {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: var(--primary);
-      color: var(--primary-foreground);
-      padding: 8px 14px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
-    }
-    .toast.show { opacity: 1; }
+    /* Dynamic opacity fade for toast */
+    #toast[data-show="true"] { opacity: 1; transform: translateY(0); }
+    #toast { opacity: 0; transform: translateY(8px); transition: opacity 180ms ease, transform 180ms ease; }
   </style>
+  <!-- Injected live by opraying/colors + opraying/tailwind (MoonBit JS) -->
+  <style id="mbt-theme-vars"></style>
+  <style id="mbt-tailwind-css"></style>
 </head>
-<body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-dot"></div>
-      <div>
-        <h1>Stripe × Codex Accessible Color System Studio</h1>
-        <div class="sub">100% Pure MoonBit (<code>opraying/colors</code> + <code>opraying/tailwind</code>) compiled to JS ESM · <span id="perf-ms">0.0 ms</span></div>
+<body class="min-h-screen bg-background text-foreground">
+  <div class="min-h-screen flex flex-col lg:flex-row">
+    <!-- Left Sticky Inspector Rail -->
+    <aside class="w-full lg:w-[310px] shrink-0 bg-sidebar text-sidebar-foreground border-b lg:border-b-0 lg:border-r border-border lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto p-5 flex flex-col gap-5">
+      <!-- Brand + Dogfood Badge -->
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="w-3.5 h-3.5 rounded-sm bg-primary inline-block shrink-0"></span>
+          <h1 class="text-sm font-bold tracking-tight m-0">Stripe × Codex Studio</h1>
+        </div>
+        <p class="text-xs text-muted-foreground m-0 leading-relaxed">
+          100% dogfooded with <code class="text-foreground font-semibold">opraying/colors</code> &amp;
+          <code class="text-foreground font-semibold">opraying/tailwind</code> compiled to JS ESM.
+        </p>
+        <div class="flex flex-wrap gap-1.5 pt-1">
+          <span id="dogfood-pill" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-accent text-accent-foreground border border-border">
+            TailwindSheet: compiling…
+          </span>
+          <span id="perf-pill" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono bg-elevated text-muted-foreground border border-border-soft">
+            0.0 ms
+          </span>
+        </div>
       </div>
-    </div>
-    <div class="controls">
-      <div class="ctrl"><label>Accent</label><input id="c-accent" type="color" value="#635bff" /></div>
-      <div class="ctrl"><label>Surface</label><input id="c-surface" type="color" value="#ffffff" /></div>
-      <div class="ctrl"><label>Ink</label><input id="c-ink" type="color" value="#0f172a" /></div>
-      <div class="ctrl">
-        <label>Contrast</label>
-        <input id="r-contrast" type="range" min="0" max="100" value="55" />
-        <span id="v-contrast" class="mono">55</span>
+
+      <!-- Mode + Stripe WCAG Toggle -->
+      <div class="flex flex-col gap-2">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Appearance &amp; Solver</div>
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-elevated border border-border-soft">
+          <button id="b-light" class="px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer border-0">☀ Light</button>
+          <button id="b-dark" class="px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer border-0">☾ Dark</button>
+        </div>
+        <button id="b-wcag" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold border border-border cursor-pointer bg-primary text-primary-foreground">
+          <span>Stripe WCAG Solver</span>
+          <span id="wcag-state" class="font-mono text-[11px]">ON</span>
+        </button>
       </div>
-      <div class="ctrl">
-        <label>CVD</label>
-        <select id="s-cvd">
-          <option value="none">Normal Vision</option>
-          <option value="protanopia">Protanopia</option>
-          <option value="deuteranopia">Deuteranopia</option>
-          <option value="tritanopia">Tritanopia</option>
-          <option value="achromatopsia">Achromatopsia</option>
+
+      <!-- Presets -->
+      <div class="flex flex-col gap-2">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Presets</div>
+        <div id="presets" class="grid grid-cols-2 gap-1.5"></div>
+      </div>
+
+      <!-- Core Codex Seeds -->
+      <div class="flex flex-col gap-2.5">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Core Seeds (Codex)</div>
+        <div class="flex flex-col gap-2">
+          <label class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-card border border-border text-xs">
+            <span class="font-medium text-foreground">Accent</span>
+            <span class="flex items-center gap-2">
+              <span id="hex-accent" class="font-mono text-[11px] text-muted-foreground">#635bff</span>
+              <input id="c-accent" type="color" value="#635bff" class="w-6 h-6" />
+            </span>
+          </label>
+          <label class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-card border border-border text-xs">
+            <span class="font-medium text-foreground">Surface</span>
+            <span class="flex items-center gap-2">
+              <span id="hex-surface" class="font-mono text-[11px] text-muted-foreground">#ffffff</span>
+              <input id="c-surface" type="color" value="#ffffff" class="w-6 h-6" />
+            </span>
+          </label>
+          <label class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-card border border-border text-xs">
+            <span class="font-medium text-foreground">Ink</span>
+            <span class="flex items-center gap-2">
+              <span id="hex-ink" class="font-mono text-[11px] text-muted-foreground">#0a2540</span>
+              <input id="c-ink" type="color" value="#0a2540" class="w-6 h-6" />
+            </span>
+          </label>
+        </div>
+
+        <!-- Contrast Slider -->
+        <div class="px-2.5 py-2 rounded-lg bg-card border border-border flex flex-col gap-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-medium text-foreground">Surface Contrast</span>
+            <span id="v-contrast" class="font-mono text-[11px] font-bold text-text-accent">55</span>
+          </div>
+          <input id="r-contrast" type="range" min="0" max="100" value="55" class="w-full" />
+          <div class="flex justify-between text-[10px] text-muted-foreground font-mono">
+            <span>Soft 0</span><span>Default 55</span><span>Crisp 100</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Semantic Seeds -->
+      <div class="flex flex-col gap-2">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Semantic Seeds</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <label class="flex items-center justify-between px-2 py-1.5 rounded-lg bg-card border border-border text-[11px]">
+            <span>Success</span>
+            <input id="c-success" type="color" value="#16a34a" class="w-5 h-5" />
+          </label>
+          <label class="flex items-center justify-between px-2 py-1.5 rounded-lg bg-card border border-border text-[11px]">
+            <span>Warning</span>
+            <input id="c-warning" type="color" value="#d97706" class="w-5 h-5" />
+          </label>
+          <label class="flex items-center justify-between px-2 py-1.5 rounded-lg bg-card border border-border text-[11px]">
+            <span>Danger</span>
+            <input id="c-danger" type="color" value="#e11d48" class="w-5 h-5" />
+          </label>
+          <label class="flex items-center justify-between px-2 py-1.5 rounded-lg bg-card border border-border text-[11px]">
+            <span>Info</span>
+            <input id="c-info" type="color" value="#7c3aed" class="w-5 h-5" />
+          </label>
+        </div>
+      </div>
+
+      <!-- CVD Simulator -->
+      <div class="flex flex-col gap-1.5">
+        <label for="s-cvd" class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Color Vision (CVD)</label>
+        <select id="s-cvd" class="w-full px-2.5 py-2 rounded-lg bg-card text-foreground border border-border text-xs outline-none cursor-pointer">
+          <option value="none">Normal Vision (Trichromat)</option>
+          <option value="protanopia">Protanopia (Red-Blind)</option>
+          <option value="deuteranopia">Deuteranopia (Green-Blind)</option>
+          <option value="tritanopia">Tritanopia (Blue-Blind)</option>
+          <option value="achromatopsia">Achromatopsia (Monochrome)</option>
         </select>
       </div>
-      <button id="b-mode" class="pill-btn">☀ Light</button>
-      <button id="b-wcag" class="pill-btn active">✓ Stripe WCAG</button>
-    </div>
-  </header>
+    </aside>
 
-  <main class="container">
-    <div class="presets" id="presets"></div>
-
-    <!-- Section 1: Stripe Lightness Uniformity Comparison -->
-    <section class="section">
-      <div class="section-head">
-        <div>
-          <h2>1. Stripe Perceptual Lightness Uniformity: Naive HSL vs. OKLCH Contrast Solver</h2>
-          <p>Why Stripe moved off HSL: naive HSL produces jagged CIELAB L* across hues (yellow bright, blue dark), whereas contrast-solved OKLCH aligns every hue onto a predictable perceptual & WCAG curve.</p>
+    <!-- Main Studio Canvas -->
+    <main class="flex-1 min-w-0 p-5 lg:p-8 flex flex-col gap-6 max-w-[1360px] w-full mx-auto">
+      <!-- Top View Switcher + Summary KPI Strip -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-elevated border border-border-soft">
+          <button id="vtab-system" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border-0 bg-card text-foreground">Color System &amp; Scales</button>
+          <button id="vtab-components" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border-0 bg-transparent text-muted-foreground">Components Gallery</button>
+          <button id="vtab-app" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border-0 bg-transparent text-muted-foreground">App Showcase</button>
         </div>
-        <span class="badge badge-aa">CIELAB L* (0–100)</span>
-      </div>
-      <div class="charts-grid">
-        <div class="chart-card">
-          <h3>Naive HSL Ramp (Unaligned L*)</h3>
-          <p class="desc">Same HSL lightness % yields wildly different perceived brightness & WCAG contrast per hue.</p>
-          <svg id="svg-hsl" class="chart-svg" viewBox="0 0 460 210"></svg>
-        </div>
-        <div class="chart-card">
-          <h3>Stripe × OKLCH Contrast-Solved Scale (Uniform L*)</h3>
-          <p class="desc">Every hue at step 400 crosses 3:1 (UI), step 500 crosses 4.5:1 (AA), and step 700 crosses 7:1 (AAA).</p>
-          <svg id="svg-oklch" class="chart-svg" viewBox="0 0 460 210"></svg>
+        <div class="text-xs text-muted-foreground">
+          Switch views while tweaking left-rail seeds to feel the live design system across real UI.
         </div>
       </div>
-    </section>
 
-    <!-- Section 2: Multi-Hue 50-900 Accessible Scale Grid -->
-    <section class="section">
-      <div class="section-head">
-        <div>
-          <h2>2. Multi-Hue Accessible Palette (50–900)</h2>
-          <p>Click any swatch to copy its <code>oklch(...)</code> CSS value. Each step reports exact CIELAB L*, WCAG 2.1 contrast vs. Surface, and APCA Lc.</p>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="p-3.5 rounded-xl bg-card border border-border flex flex-col gap-1">
+          <span class="text-[11px] text-muted-foreground font-medium">WCAG Audit</span>
+          <div class="flex items-center justify-between">
+            <span id="kpi-audit" class="text-lg font-bold tracking-tight">12/12</span>
+            <span id="kpi-audit-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-success-soft text-foreground border border-success">PASS</span>
+          </div>
         </div>
-        <span class="badge badge-aaa">6 Hues × 10 Steps</span>
+        <div class="p-3.5 rounded-xl bg-card border border-border flex flex-col gap-1">
+          <span class="text-[11px] text-muted-foreground font-medium">Step-500 L* Spread</span>
+          <div class="flex items-center justify-between">
+            <span id="kpi-spread" class="text-lg font-bold tracking-tight font-mono">Δ 1.8</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-accent text-accent-foreground">vs HSL <span id="kpi-hsl-spread">Δ 38</span></span>
+          </div>
+        </div>
+        <div class="p-3.5 rounded-xl bg-card border border-border flex flex-col gap-1">
+          <span class="text-[11px] text-muted-foreground font-medium">Generated Tokens</span>
+          <div class="flex items-center justify-between">
+            <span id="kpi-tokens" class="text-lg font-bold tracking-tight font-mono">63 + 35</span>
+            <span class="text-[11px] text-muted-foreground">shadcn + Codex</span>
+          </div>
+        </div>
+        <div class="p-3.5 rounded-xl bg-card border border-border flex flex-col gap-1">
+          <span class="text-[11px] text-muted-foreground font-medium">Live Dogfood CSS</span>
+          <div class="flex items-center justify-between">
+            <span id="kpi-css-rules" class="text-lg font-bold tracking-tight font-mono">—</span>
+            <span id="kpi-css-kb" class="text-[11px] text-muted-foreground font-mono">0 KB</span>
+          </div>
+        </div>
       </div>
-      <div id="hue-grid" class="hue-grid"></div>
-    </section>
 
-    <!-- Section 3: Contrast Matrix & Live Codex + shadcn Preview -->
-    <div class="split-2">
-      <section class="section">
-        <div class="section-head">
+      <!-- VIEW 1: Color System & Scales -->
+      <div id="view-system" class="flex flex-col gap-6">
+      <!-- Section 1: Stripe Perceptual Lightness Uniformity -->
+      <section class="p-5 rounded-xl bg-card border border-border flex flex-col gap-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h2>3. Stripe 10×10 Contrast Pairing Matrix (Accent)</h2>
-            <p>Predictable step pairing: green = AAA (≥7:1), indigo = AA (≥4.5:1), amber = UI/Large (≥3:1).</p>
+            <h2 class="text-base font-bold tracking-tight m-0">1. Stripe Perceptual Lightness: Naive HSL vs. OKLCH Contrast Solver</h2>
+            <p class="text-xs text-muted-foreground mt-1 mb-0">
+              In HSL, identical lightness % makes Amber blindingly bright and Blue dark. Solving in OKLCH against target WCAG contrast aligns every hue onto one perceptual curve.
+            </p>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-accent text-accent-foreground border border-border">CIELAB L* (0–100)</span>
+        </div>
+
+        <!-- Iconic Step-500 Direct Comparison Strip -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="p-3.5 rounded-lg bg-surface-under border border-border-soft flex flex-col gap-2">
+            <div class="flex items-center justify-between text-xs font-semibold">
+              <span>Naive HSL — Step 500 (Same HSL L%)</span>
+              <span class="text-[11px] text-muted-foreground">Inconsistent contrast</span>
+            </div>
+            <div id="strip-hsl" class="grid grid-cols-6 gap-1.5"></div>
+          </div>
+          <div class="p-3.5 rounded-lg bg-surface-under border border-border-soft flex flex-col gap-2">
+            <div class="flex items-center justify-between text-xs font-semibold">
+              <span>Stripe × OKLCH — Step 500 (Target 4.55:1 AA)</span>
+              <span class="text-[11px] text-text-accent font-semibold">Uniform L* &amp; AA</span>
+            </div>
+            <div id="strip-oklch" class="grid grid-cols-6 gap-1.5"></div>
           </div>
         </div>
-        <table id="matrix-table" class="matrix-table"></table>
-      </section>
 
-      <section class="section">
-        <div class="section-head">
-          <div>
-            <h2>4. Codex × Tailwind v4 Live Component Preview</h2>
-            <p>Styled live via MoonBit-generated <code>oklch(...)</code> semantic variables.</p>
+        <!-- Side-by-side SVG Charts -->
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <div class="p-4 rounded-lg bg-surface-under border border-border-soft">
+            <div class="text-xs font-bold mb-1">Naive HSL Ramp (Jagged L* Across Hues)</div>
+            <svg id="svg-hsl" class="w-full h-[210px] block" viewBox="0 0 460 210"></svg>
           </div>
-          <span id="audit-pill" class="badge badge-aaa">12/12 WCAG Pass</span>
-        </div>
-        <div class="ui-shell">
-          <aside class="ui-sidebar">
-            <div style="font-weight:700;padding:4px 10px 8px;">Workspace</div>
-            <div class="ui-nav-item active">Appearance</div>
-            <div class="ui-nav-item">Tokens (OKLCH)</div>
-            <div class="ui-nav-item">Accessibility</div>
-            <div class="ui-nav-item">Exports</div>
-          </aside>
-          <div class="ui-main">
-            <div class="ui-row">
-              <button class="btn-primary">Primary Action</button>
-              <button class="btn-secondary">Secondary</button>
-              <button class="btn-danger">Delete</button>
-              <input class="ui-input" value="Focus ring (≥3:1 WCAG)" />
-            </div>
-            <div class="alerts-grid">
-              <div class="alert-box" style="background:var(--success-soft);border-color:var(--success);">
-                <strong style="color:var(--foreground);">Success</strong><br/>
-                <span style="color:var(--muted-foreground);">All tokens contrast-verified</span>
-              </div>
-              <div class="alert-box" style="background:var(--warning-soft);border-color:var(--warning);">
-                <strong style="color:var(--foreground);">Warning</strong><br/>
-                <span style="color:var(--muted-foreground);">Amber hue stays readable</span>
-              </div>
-              <div class="alert-box" style="background:var(--destructive-soft);border-color:var(--destructive);">
-                <strong style="color:var(--foreground);">Danger</strong><br/>
-                <span style="color:var(--muted-foreground);">Auto-solved on-danger text</span>
-              </div>
-              <div class="alert-box" style="background:var(--info-soft);border-color:var(--info);">
-                <strong style="color:var(--foreground);">Info</strong><br/>
-                <span style="color:var(--muted-foreground);">OKLCH gamut-mapped</span>
-              </div>
-            </div>
-            <div class="bars">
-              <div class="bar" style="height:88%;background:var(--chart-1);" title="chart-1"></div>
-              <div class="bar" style="height:64%;background:var(--chart-2);" title="chart-2"></div>
-              <div class="bar" style="height:78%;background:var(--chart-3);" title="chart-3"></div>
-              <div class="bar" style="height:52%;background:var(--chart-4);" title="chart-4"></div>
-              <div class="bar" style="height:95%;background:var(--chart-5);" title="chart-5"></div>
-            </div>
-            <div style="font-size:12px;color:var(--muted-foreground);">
-              Accent link: <a href="#audit" style="color:var(--text-accent);font-weight:600;">Inspect WCAG & APCA audit ↓</a> ·
-              <span style="color:var(--tertiary-foreground);">Tertiary caption (≥3:1)</span>
-            </div>
+          <div class="p-4 rounded-lg bg-surface-under border border-border-soft">
+            <div class="text-xs font-bold mb-1">Stripe × OKLCH Contrast-Solved (Aligned L* Across Hues)</div>
+            <svg id="svg-oklch" class="w-full h-[210px] block" viewBox="0 0 460 210"></svg>
           </div>
         </div>
       </section>
-    </div>
 
-    <!-- Section 5: Audit Table & CSS Variables Export -->
-    <div class="split-2" id="audit">
-      <section class="section">
-        <div class="section-head">
+      <!-- Section 2: Multi-Hue 50-900 Accessible Scale -->
+      <section class="p-5 rounded-xl bg-card border border-border flex flex-col gap-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h2>5. Semantic Foreground / Background Audit (WCAG 2.1 + APCA)</h2>
-            <p>Toggle <strong>Stripe WCAG</strong> in the top bar to see raw Codex contrast vs. WCAG-enforced contrast.</p>
+            <h2 class="text-base font-bold tracking-tight m-0">2. Multi-Hue Accessible Palette (50–900)</h2>
+            <p class="text-xs text-muted-foreground mt-1 mb-0">
+              Click any swatch to copy its <code class="font-mono text-foreground">oklch(...)</code> value. Step 400 guarantees UI 3:1, step 500 guarantees AA 4.5:1, step 700 guarantees AAA 7:1.
+            </p>
+          </div>
+          <div class="flex gap-1.5 text-[11px]">
+            <span class="px-2 py-0.5 rounded-full bg-warning-soft text-foreground border border-warning font-semibold">400 ≥ 3:1 UI</span>
+            <span class="px-2 py-0.5 rounded-full bg-accent text-accent-foreground border border-primary font-semibold">500 ≥ 4.5:1 AA</span>
+            <span class="px-2 py-0.5 rounded-full bg-success-soft text-foreground border border-success font-semibold">700 ≥ 7:1 AAA</span>
           </div>
         </div>
-        <table class="audit-table">
-          <thead>
-            <tr>
-              <th>Semantic Pair</th>
-              <th>Sample</th>
-              <th>WCAG</th>
-              <th>APCA Lc</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody id="audit-body"></tbody>
-        </table>
+        <div class="overflow-x-auto">
+          <div id="hue-grid" class="flex flex-col gap-2 min-w-[920px]"></div>
+        </div>
       </section>
 
-      <section class="section">
-        <div class="section-head">
+      <!-- Section 3: Contrast Matrix & Live Codex + Tailwind v4 UI Preview -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <section class="xl:col-span-5 p-5 rounded-xl bg-card border border-border flex flex-col gap-3">
           <div>
-            <h2>6. Generated CSS Custom Properties</h2>
-            <p>Ready to paste into Tailwind v4 <code>@theme</code> or Codex desktop chrome.</p>
+            <h2 class="text-base font-bold tracking-tight m-0">3. Stripe 10×10 Contrast Pairing Matrix</h2>
+            <p class="text-xs text-muted-foreground mt-1 mb-0">
+              Accent scale pairability: green = AAA (≥7:1), tinted = AA (≥4.5:1), amber = UI/Large (≥3:1).
+            </p>
           </div>
-          <button id="b-copy" class="pill-btn">Copy CSS</button>
-        </div>
-        <div class="tabs">
-          <button id="tab-tailwind" class="pill-btn active">Tailwind v4 / shadcn (OKLCH)</button>
-          <button id="tab-codex" class="pill-btn">Codex Desktop Vars</button>
-        </div>
-        <pre id="css-out" class="code-box mono"></pre>
-      </section>
-    </div>
-  </main>
+          <div class="overflow-x-auto">
+            <table id="matrix-table" class="w-full text-[10.5px]"></table>
+          </div>
+        </section>
 
-  <div id="toast" class="toast">Copied!</div>
+        <section class="xl:col-span-7 p-5 rounded-xl bg-card border border-border flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold tracking-tight m-0">4. Live Codex × Tailwind v4 Component Preview</h2>
+              <p class="text-xs text-muted-foreground mt-1 mb-0">
+                Every button, card, alert, sidebar, and focus ring uses real MoonBit-compiled Tailwind utilities.
+              </p>
+            </div>
+            <span id="audit-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-success-soft text-foreground border border-success">12/12 Pass</span>
+          </div>
+
+          <div class="flex flex-col sm:flex-row rounded-xl border border-border overflow-hidden bg-background">
+            <div class="w-full sm:w-[155px] shrink-0 bg-sidebar text-sidebar-foreground border-b sm:border-b-0 sm:border-r border-border-soft p-3 flex flex-col gap-1 text-xs">
+              <div class="font-bold px-2.5 py-1.5 text-foreground">Workspace</div>
+              <div class="px-2.5 py-1.5 rounded-md bg-accent text-accent-foreground font-semibold">Appearance</div>
+              <div class="px-2.5 py-1.5 rounded-md text-muted-foreground">Color Scales</div>
+              <div class="px-2.5 py-1.5 rounded-md text-muted-foreground">WCAG Audit</div>
+              <div class="px-2.5 py-1.5 rounded-md text-muted-foreground">CSS Export</div>
+            </div>
+            <div class="flex-1 min-w-0 p-4 flex flex-col gap-3.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <button class="px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold border-0 cursor-pointer hover:opacity-90">Primary Action</button>
+                <button class="px-3.5 py-1.5 rounded-lg bg-secondary text-secondary-foreground border border-border text-xs font-semibold cursor-pointer hover:opacity-90">Secondary</button>
+                <button class="px-3.5 py-1.5 rounded-lg bg-destructive text-destructive-foreground text-xs font-semibold border-0 cursor-pointer hover:opacity-90">Delete</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input class="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg bg-control text-foreground border border-border text-xs focus:outline-none focus:ring-2 focus:ring-ring" value="Focus me to inspect WCAG ≥3:1 ring" />
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="p-2.5 rounded-lg bg-success-soft border border-success">
+                  <div class="font-semibold text-foreground">Success</div>
+                  <div class="text-[11px] text-muted-foreground">Contrast verified</div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-warning-soft border border-warning">
+                  <div class="font-semibold text-foreground">Warning</div>
+                  <div class="text-[11px] text-muted-foreground">Perceptually aligned</div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-destructive-soft border border-destructive">
+                  <div class="font-semibold text-foreground">Danger</div>
+                  <div class="text-[11px] text-muted-foreground">Auto on-danger text</div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-info-soft border border-info">
+                  <div class="font-semibold text-foreground">Info</div>
+                  <div class="text-[11px] text-muted-foreground">OKLCH gamut mapped</div>
+                </div>
+              </div>
+              <div class="h-14 px-3 pt-2 pb-1.5 rounded-lg bg-surface-under border border-border-soft flex items-end gap-2">
+                <div class="flex-1 rounded-t bg-chart-1" style="height:88%" title="chart-1"></div>
+                <div class="flex-1 rounded-t bg-chart-2" style="height:64%" title="chart-2"></div>
+                <div class="flex-1 rounded-t bg-chart-3" style="height:78%" title="chart-3"></div>
+                <div class="flex-1 rounded-t bg-chart-4" style="height:52%" title="chart-4"></div>
+                <div class="flex-1 rounded-t bg-chart-5" style="height:95%" title="chart-5"></div>
+              </div>
+              <div class="text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+                <span>Accent link: <a href="#audit" class="text-text-accent font-semibold underline">Inspect Audit ↓</a></span>
+                <span class="text-tertiary-foreground text-[11px]">Tertiary caption (≥3:1)</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Section 4: Semantic Audit & Live CSS Inspector -->
+      <div id="audit" class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <section class="p-5 rounded-xl bg-card border border-border flex flex-col gap-3">
+          <div>
+            <h2 class="text-base font-bold tracking-tight m-0">5. Semantic Foreground / Background Audit</h2>
+            <p class="text-xs text-muted-foreground mt-1 mb-0">
+              Toggle <strong>Stripe WCAG Solver</strong> in the left rail to compare raw Codex contrast vs. WCAG-enforced pairs.
+            </p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+              <thead>
+                <tr class="text-muted-foreground text-left">
+                  <th class="py-2 px-2 border-b border-border font-semibold">Pair</th>
+                  <th class="py-2 px-2 border-b border-border font-semibold">Sample</th>
+                  <th class="py-2 px-2 border-b border-border font-semibold">WCAG 2.1</th>
+                  <th class="py-2 px-2 border-b border-border font-semibold">APCA Lc</th>
+                  <th class="py-2 px-2 border-b border-border font-semibold">Level</th>
+                </tr>
+              </thead>
+              <tbody id="audit-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="p-5 rounded-xl bg-card border border-border flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold tracking-tight m-0">6. Live Generated CSS &amp; Dogfood Inspector</h2>
+              <p class="text-xs text-muted-foreground mt-1 mb-0">
+                Inspect theme variables or the actual Tailwind v4 utilities compiled live for this page.
+              </p>
+            </div>
+            <button id="b-copy" class="px-3 py-1.5 rounded-lg bg-secondary text-secondary-foreground border border-border text-xs font-semibold cursor-pointer">Copy</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button id="tab-tailwind" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border border-border">Tailwind v4 (OKLCH)</button>
+            <button id="tab-codex" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border border-border">Codex Desktop Vars</button>
+            <button id="tab-dogfood" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border border-border">Compiled Page CSS</button>
+          </div>
+          <pre id="css-out" class="m-0 p-3.5 rounded-lg bg-code text-code-foreground border border-border text-[11px] font-mono max-h-[360px] overflow-auto whitespace-pre"></pre>
+        </section>
+      </div>
+      </div><!-- /view-system -->
+
+      <!-- VIEW 2: Components Gallery (Codex / shadcn primitives showcase) -->
+      <div id="view-components" class="hidden flex-col gap-6">
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <!-- Buttons & Interactive States -->
+          <section class="p-5 rounded-xl bg-card border border-border flex flex-col gap-4">
+            <div>
+              <h2 class="text-base font-bold tracking-tight m-0">Buttons &amp; Actions</h2>
+              <p class="text-xs text-muted-foreground mt-1 mb-0">Primary, secondary, outline, subtle accent, ghost, destructive, and disabled states.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button class="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold border-0 cursor-pointer hover:opacity-90">Primary</button>
+              <button class="px-4 py-2 rounded-lg bg-secondary text-secondary-foreground border border-border text-xs font-semibold cursor-pointer hover:opacity-90">Secondary</button>
+              <button class="px-4 py-2 rounded-lg bg-accent text-accent-foreground border border-border text-xs font-semibold cursor-pointer hover:opacity-90">Accent Soft</button>
+              <button class="px-4 py-2 rounded-lg bg-transparent text-foreground border border-border text-xs font-semibold cursor-pointer hover:opacity-80">Outline</button>
+              <button class="px-4 py-2 rounded-lg bg-transparent text-text-accent border-0 text-xs font-semibold cursor-pointer hover:opacity-80">Ghost Link</button>
+              <button class="px-4 py-2 rounded-lg bg-destructive text-destructive-foreground border-0 text-xs font-semibold cursor-pointer hover:opacity-90">Destructive</button>
+              <button disabled class="px-4 py-2 rounded-lg bg-muted text-muted-foreground border border-border-soft text-xs font-semibold opacity-60 cursor-not-allowed">Disabled</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-border-soft">
+              <button class="px-2.5 py-1 rounded-md bg-primary text-primary-foreground text-[11px] font-semibold border-0 cursor-pointer">Small</button>
+              <button class="px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold border-0 cursor-pointer">Default</button>
+              <button class="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold border-0 cursor-pointer">Large CTA</button>
+            </div>
+          </section>
+
+          <!-- Badges, Pills, Avatars & Progress -->
+          <section class="p-5 rounded-xl bg-card border border-border flex flex-col gap-4">
+            <div>
+              <h2 class="text-base font-bold tracking-tight m-0">Badges, Avatars &amp; Progress</h2>
+              <p class="text-xs text-muted-foreground mt-1 mb-0">Semantic status badges and perceptual chart series bars.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary text-primary-foreground">Primary</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-secondary text-secondary-foreground border border-border">Neutral</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-success-soft text-foreground border border-success">Active</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-warning-soft text-foreground border border-warning">Pending</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-destructive-soft text-foreground border border-destructive">Failed</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-info-soft text-foreground border border-info">Beta v4</span>
+            </div>
+            <div class="flex items-center justify-between gap-4 pt-2 border-t border-border-soft">
+              <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-full bg-primary text-primary-foreground inline-flex items-center justify-center text-xs font-bold">AK</span>
+                <span class="w-8 h-8 rounded-full bg-info text-info-foreground inline-flex items-center justify-center text-xs font-bold">JM</span>
+                <span class="w-8 h-8 rounded-full bg-success text-success-foreground inline-flex items-center justify-center text-xs font-bold">SL</span>
+                <span class="w-8 h-8 rounded-full bg-elevated text-muted-foreground border border-border inline-flex items-center justify-center text-[11px] font-semibold">+9</span>
+              </div>
+              <div class="flex-1 flex flex-col gap-1.5">
+                <div class="flex justify-between text-[11px] text-muted-foreground"><span>API Quota</span><span class="font-mono font-semibold text-foreground">74%</span></div>
+                <div class="w-full h-2 rounded-full bg-surface-under overflow-hidden border border-border-soft">
+                  <div class="h-full rounded-full bg-primary" style="width:74%"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Form Controls & Validation -->
+          <section class="p-5 rounded-xl bg-card border border-border flex flex-col gap-4">
+            <div>
+              <h2 class="text-base font-bold tracking-tight m-0">Form Controls &amp; Focus Rings</h2>
+              <p class="text-xs text-muted-foreground mt-1 mb-0">Inputs, selects, checkboxes, and semantic validation messages.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-foreground">Project Name</label>
+                <input class="px-3 py-2 rounded-lg bg-control text-foreground border border-border text-xs focus:outline-none focus:ring-2 focus:ring-ring" value="opraying/colors" />
+                <span class="text-[11px] text-muted-foreground">Used for package registry slug.</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-foreground">Target Environment</label>
+                <select class="px-3 py-2 rounded-lg bg-control text-foreground border border-border text-xs focus:outline-none focus:ring-2 focus:ring-ring">
+                  <option>Production (Native + JS)</option>
+                  <option>Staging (Wasm GC)</option>
+                </select>
+              </div>
+              <div class="flex flex-col gap-1 sm:col-span-2">
+                <label class="text-xs font-semibold text-foreground">Webhook Secret (Validation Error State)</label>
+                <input class="px-3 py-2 rounded-lg bg-destructive-soft text-foreground border border-destructive text-xs focus:outline-none focus:ring-2 focus:ring-ring" value="whsec_invalid_key" />
+                <span class="text-[11px] text-danger font-medium">Signature mismatch — check your signing key.</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-4 pt-1 text-xs">
+              <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked class="w-4 h-4" /> <span>Enforce WCAG AA</span></label>
+              <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked class="w-4 h-4" /> <span>Emit OKLCH tokens</span></label>
+              <label class="inline-flex items-center gap-2 cursor-pointer"><input type="radio" name="g1" checked class="w-4 h-4" /> <span>Auto</span></label>
+              <label class="inline-flex items-center gap-2 cursor-pointer"><input type="radio" name="g1" class="w-4 h-4" /> <span>High Contrast</span></label>
+            </div>
+          </section>
+
+          <!-- Alerts, Callouts & Code Diff -->
+          <section class="p-5 rounded-xl bg-card border border-border flex flex-col gap-3">
+            <div>
+              <h2 class="text-base font-bold tracking-tight m-0">Callouts &amp; Code Diff Surface</h2>
+              <p class="text-xs text-muted-foreground mt-1 mb-0">Soft semantic containers + Codex-style diff highlights.</p>
+            </div>
+            <div class="flex flex-col gap-2 text-xs">
+              <div class="p-3 rounded-lg bg-success-soft border border-success flex items-center justify-between">
+                <span><strong>Deployment succeeded</strong> — all 61 color tests passed.</span>
+                <span class="font-mono text-[11px] text-muted-foreground">0.4.0</span>
+              </div>
+              <div class="p-3 rounded-lg bg-warning-soft border border-warning flex items-center justify-between">
+                <span><strong>Gamut clipping active</strong> — chroma tapered to stay in sRGB.</span>
+                <span class="font-mono text-[11px] text-muted-foreground">OKLCH</span>
+              </div>
+            </div>
+            <div class="rounded-lg bg-code text-code-foreground border border-border p-3 font-mono text-[11px] flex flex-col gap-1">
+              <div class="text-muted-foreground">// ColorsDesign/accessible_theme.mbt</div>
+              <div class="px-2 py-0.5 rounded bg-destructive-soft">- let fg = mix_srgb(surface, ink, 0.5)</div>
+              <div class="px-2 py-0.5 rounded bg-success-soft">+ let fg = solve_for_contrast(ink, surface, 4.5)</div>
+              <div class="px-2 py-0.5 rounded bg-code-highlight">  generate_tailwind_theme(light_seed~, dark_seed~)</div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Full-Width Data Table -->
+        <section class="p-5 rounded-xl bg-card border border-border flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold tracking-tight m-0">Data Table (Stripe Billing Style)</h2>
+              <p class="text-xs text-muted-foreground mt-1 mb-0">Typography hierarchy, hairline borders, status pills, and tabular numbers.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input class="px-3 py-1.5 rounded-lg bg-control text-foreground border border-border text-xs focus:outline-none focus:ring-2 focus:ring-ring" placeholder="Filter invoices…" />
+              <button class="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold border-0 cursor-pointer">Export CSV</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+              <thead>
+                <tr class="text-muted-foreground text-left">
+                  <th class="py-2.5 px-3 border-b border-border font-semibold">Invoice</th>
+                  <th class="py-2.5 px-3 border-b border-border font-semibold">Customer</th>
+                  <th class="py-2.5 px-3 border-b border-border font-semibold">Status</th>
+                  <th class="py-2.5 px-3 border-b border-border font-semibold">Plan</th>
+                  <th class="py-2.5 px-3 border-b border-border font-semibold text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="border-b border-border-soft">
+                  <td class="py-2.5 px-3 font-mono font-semibold">INV-2048</td>
+                  <td class="py-2.5 px-3">Acme Design Systems</td>
+                  <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-success-soft text-foreground border border-success">Paid</span></td>
+                  <td class="py-2.5 px-3 text-muted-foreground">Enterprise Annual</td>
+                  <td class="py-2.5 px-3 font-mono font-semibold text-right">$2,400.00</td>
+                </tr>
+                <tr class="border-b border-border-soft">
+                  <td class="py-2.5 px-3 font-mono font-semibold">INV-2047</td>
+                  <td class="py-2.5 px-3">Linearity Labs</td>
+                  <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning-soft text-foreground border border-warning">Processing</span></td>
+                  <td class="py-2.5 px-3 text-muted-foreground">Pro Team</td>
+                  <td class="py-2.5 px-3 font-mono font-semibold text-right">$490.00</td>
+                </tr>
+                <tr class="border-b border-border-soft">
+                  <td class="py-2.5 px-3 font-mono font-semibold">INV-2046</td>
+                  <td class="py-2.5 px-3">Kestrel Audio</td>
+                  <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-destructive-soft text-foreground border border-destructive">Past Due</span></td>
+                  <td class="py-2.5 px-3 text-muted-foreground">Growth</td>
+                  <td class="py-2.5 px-3 font-mono font-semibold text-right">$180.00</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 px-3 font-mono font-semibold">INV-2045</td>
+                  <td class="py-2.5 px-3">MoonBit Studio</td>
+                  <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-info-soft text-foreground border border-info">Trial</span></td>
+                  <td class="py-2.5 px-3 text-muted-foreground">Platform SDK</td>
+                  <td class="py-2.5 px-3 font-mono font-semibold text-right">$0.00</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div><!-- /view-components -->
+
+      <!-- VIEW 3: Full App Showcase (Codex + Stripe Realistic Workspace) -->
+      <div id="view-app" class="hidden flex-col gap-6">
+        <div class="rounded-2xl border border-border overflow-hidden bg-background flex flex-col">
+          <!-- Window Chrome -->
+          <div class="px-4 py-2.5 bg-surface-under border-b border-border flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-destructive inline-block"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-warning inline-block"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-success inline-block"></span>
+              </div>
+              <div class="text-xs font-semibold text-foreground">Opraying Cloud <span class="text-muted-foreground font-normal">/ Production / Overview</span></div>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="px-3 py-1 rounded-lg bg-control border border-border text-[11px] text-muted-foreground font-mono">Search workspace… ⌘K</div>
+              <span class="w-6 h-6 rounded-full bg-primary text-primary-foreground inline-flex items-center justify-center text-[10px] font-bold">K</span>
+            </div>
+          </div>
+
+          <!-- App Body -->
+          <div class="flex flex-col md:flex-row min-h-[580px]">
+            <!-- App Sidebar -->
+            <div class="w-full md:w-[210px] shrink-0 bg-sidebar text-sidebar-foreground border-b md:border-b-0 md:border-r border-border-soft p-3.5 flex flex-col justify-between gap-4">
+              <div class="flex flex-col gap-1 text-xs">
+                <div class="px-2.5 py-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">Platform</div>
+                <div class="px-2.5 py-1.5 rounded-lg bg-accent text-accent-foreground font-semibold">Dashboard</div>
+                <div class="px-2.5 py-1.5 rounded-lg text-muted-foreground">Payments &amp; Ledger</div>
+                <div class="px-2.5 py-1.5 rounded-lg text-muted-foreground">Customers</div>
+                <div class="px-2.5 py-1.5 rounded-lg text-muted-foreground">Deployments</div>
+                <div class="px-2.5 py-1.5 rounded-lg text-muted-foreground">Observability</div>
+                <div class="px-2.5 py-1.5 mt-3 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">Workspace</div>
+                <div class="px-2.5 py-1.5 rounded-lg text-muted-foreground">Design Tokens</div>
+                <div class="px-2.5 py-1.5 rounded-lg text-muted-foreground">API Keys</div>
+                <div class="px-2.5 py-1.5 rounded-lg text-muted-foreground">Team &amp; Billing</div>
+              </div>
+              <div class="p-3 rounded-xl bg-card border border-border flex flex-col gap-2 text-xs">
+                <div class="font-semibold text-foreground">MoonBit Edge</div>
+                <div class="text-[11px] text-muted-foreground leading-snug">All 4 regions healthy · 99.98% uptime.</div>
+                <div class="w-full h-1.5 rounded-full bg-surface-under overflow-hidden">
+                  <div class="h-full bg-success rounded-full" style="width:92%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- App Main Workspace -->
+            <div class="flex-1 min-w-0 p-5 lg:p-6 flex flex-col gap-5 bg-background">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 class="text-lg font-bold tracking-tight m-0 text-foreground">Revenue &amp; System Health</h3>
+                  <p class="text-xs text-muted-foreground mt-0.5 mb-0">Real-time overview styled completely by your active OKLCH theme seed.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button class="px-3 py-1.5 rounded-lg bg-secondary text-secondary-foreground border border-border text-xs font-semibold cursor-pointer">Last 30 days</button>
+                  <button class="px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold border-0 cursor-pointer">+ New Release</button>
+                </div>
+              </div>
+
+              <!-- 3 App KPI Cards -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div class="p-4 rounded-xl bg-card border border-border flex flex-col gap-1.5">
+                  <span class="text-xs text-muted-foreground">Gross Volume</span>
+                  <div class="text-2xl font-bold tracking-tight font-mono">$148,920</div>
+                  <span class="text-[11px] text-foreground"><span class="px-1.5 py-0.5 rounded bg-success-soft border border-success font-semibold">+18.4%</span> vs last month</span>
+                </div>
+                <div class="p-4 rounded-xl bg-card border border-border flex flex-col gap-1.5">
+                  <span class="text-xs text-muted-foreground">Active Workspaces</span>
+                  <div class="text-2xl font-bold tracking-tight font-mono">2,841</div>
+                  <span class="text-[11px] text-foreground"><span class="px-1.5 py-0.5 rounded bg-accent text-accent-foreground font-semibold">+214</span> new this week</span>
+                </div>
+                <div class="p-4 rounded-xl bg-card border border-border flex flex-col gap-1.5">
+                  <span class="text-xs text-muted-foreground">P99 Compute Latency</span>
+                  <div class="text-2xl font-bold tracking-tight font-mono">1.42 ms</div>
+                  <span class="text-[11px] text-foreground"><span class="px-1.5 py-0.5 rounded bg-info-soft border border-info font-semibold">Native</span> 6.25× faster</span>
+                </div>
+              </div>
+
+              <!-- Lower Split: Chart + Activity / Settings -->
+              <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+                <div class="xl:col-span-7 p-4 rounded-xl bg-card border border-border flex flex-col gap-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-foreground">Throughput by Target</span>
+                    <div class="flex gap-2 text-[10.5px] text-muted-foreground">
+                      <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-chart-1 inline-block"></span>Native</span>
+                      <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-chart-2 inline-block"></span>JS ESM</span>
+                      <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-chart-3 inline-block"></span>Wasm</span>
+                    </div>
+                  </div>
+                  <div class="h-36 px-3 pt-4 pb-2 rounded-lg bg-surface-under border border-border-soft flex items-end gap-2.5">
+                    <div class="flex-1 rounded-t bg-chart-1" style="height:68%"></div>
+                    <div class="flex-1 rounded-t bg-chart-2" style="height:52%"></div>
+                    <div class="flex-1 rounded-t bg-chart-3" style="height:79%"></div>
+                    <div class="flex-1 rounded-t bg-chart-1" style="height:92%"></div>
+                    <div class="flex-1 rounded-t bg-chart-4" style="height:44%"></div>
+                    <div class="flex-1 rounded-t bg-chart-2" style="height:71%"></div>
+                    <div class="flex-1 rounded-t bg-chart-5" style="height:86%"></div>
+                    <div class="flex-1 rounded-t bg-chart-1" style="height:96%"></div>
+                  </div>
+                  <div class="text-[11px] text-muted-foreground flex justify-between font-mono">
+                    <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span><span>Today</span>
+                  </div>
+                </div>
+
+                <div class="xl:col-span-5 p-4 rounded-xl bg-card border border-border flex flex-col gap-3">
+                  <span class="text-xs font-bold text-foreground">Quick Team Invite</span>
+                  <p class="text-[11px] text-muted-foreground m-0">Share your theme token bundle or invite collaborators.</p>
+                  <input class="w-full px-3 py-1.5 rounded-lg bg-control text-foreground border border-border text-xs focus:outline-none focus:ring-2 focus:ring-ring" value="design@opraying.dev" />
+                  <div class="flex gap-2">
+                    <button class="flex-1 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold border-0 cursor-pointer">Send Invite</button>
+                    <button class="px-3 py-1.5 rounded-lg bg-secondary text-secondary-foreground border border-border text-xs font-semibold cursor-pointer">Copy Link</button>
+                  </div>
+                  <div class="pt-2 border-t border-border-soft flex flex-col gap-1.5 text-[11px]">
+                    <div class="flex items-center justify-between">
+                      <span class="text-foreground font-medium">opraying/colors@0.4.0</span>
+                      <span class="px-1.5 py-0.5 rounded bg-success-soft text-foreground font-mono">Published</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <span class="text-foreground font-medium">opraying/tailwind@0.4.0</span>
+                      <span class="px-1.5 py-0.5 rounded bg-accent text-accent-foreground font-mono">Live</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div><!-- /view-app -->
+    </main>
+  </div>
+
+  <div id="toast" class="fixed bottom-5 right-5 px-3.5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold pointer-events-none z-50">Copied!</div>
 
   <script type="module">
-    import { compute_studio_json } from "./studio.mjs";
+    import { compute_studio_json, compile_tailwind_css_json } from "./studio.mjs";
 
     const PRESETS = [
-      { name: "Stripe Indigo (Light)", accent: "#635bff", surface: "#ffffff", ink: "#0a2540", contrast: 55, isDark: false },
-      { name: "Stripe Indigo (Dark)", accent: "#7a73ff", surface: "#0a2540", ink: "#f6f9fc", contrast: 62, isDark: true },
-      { name: "Codex Slate (Dark)", accent: "#3b82f6", surface: "#111318", ink: "#f1f5f9", contrast: 60, isDark: true },
+      { name: "Stripe Indigo", accent: "#635bff", surface: "#ffffff", ink: "#0a2540", contrast: 55, isDark: false },
+      { name: "Stripe Night", accent: "#7a73ff", surface: "#0a2540", ink: "#f6f9fc", contrast: 62, isDark: true },
+      { name: "Codex Slate", accent: "#3b82f6", surface: "#111318", ink: "#f1f5f9", contrast: 60, isDark: true },
       { name: "Emerald Paper", accent: "#059669", surface: "#fcfdfb", ink: "#0f2419", contrast: 52, isDark: false },
       { name: "Rose Obsidian", accent: "#f43f5e", surface: "#161116", ink: "#faf5f7", contrast: 65, isDark: true },
       { name: "Amber Warm", accent: "#d97706", surface: "#fffdf8", ink: "#291d0e", contrast: 58, isDark: false },
@@ -692,22 +721,51 @@
       info: "#7c3aed",
       cvd: "none",
       cssTab: "tailwind",
+      viewTab: "system",
     };
+
+    let compiledPageCss = "";
+    let compiledClassSetKey = "";
 
     const $ = (id) => document.getElementById(id);
     const toast = (msg) => {
       const t = $("toast");
       t.textContent = msg;
-      t.classList.add("show");
+      t.dataset.show = "true";
       clearTimeout(toast._t);
-      toast._t = setTimeout(() => t.classList.remove("show"), 1600);
+      toast._t = setTimeout(() => { t.dataset.show = "false"; }, 1600);
     };
 
+    // Dogfooding compiler: scrapes every utility class used in the live DOM and compiles it with MoonBit opraying/tailwind!
+    function compileDomTailwind() {
+      const seen = new Set();
+      document.querySelectorAll("[class]").forEach((el) => {
+        const cls = typeof el.className === "string" ? el.className : (el.className?.baseVal || "");
+        for (const tok of cls.split(/\s+/)) {
+          if (tok) seen.add(tok);
+        }
+      });
+      const all = Array.from(seen).sort().join(" ");
+      if (all === compiledClassSetKey) return;
+      compiledClassSetKey = all;
+
+      const t0 = performance.now();
+      const res = JSON.parse(compile_tailwind_css_json(all));
+      const dt = performance.now() - t0;
+      compiledPageCss = res.css;
+      $("mbt-tailwind-css").textContent = res.css;
+      const kb = (res.bytes / 1024).toFixed(1);
+      $("dogfood-pill").textContent = `TailwindSheet: ${res.ruleCount} rules · ${kb} KB`;
+      $("kpi-css-rules").textContent = `${res.ruleCount} rules`;
+      $("kpi-css-kb").textContent = `${kb} KB · ${dt.toFixed(1)} ms`;
+    }
+
+    // Build preset buttons
     const presetsEl = $("presets");
     for (const p of PRESETS) {
       const b = document.createElement("button");
-      b.className = "preset-chip";
-      b.innerHTML = `<span class="preset-swatch" style="background:${p.accent}"></span>${p.name}`;
+      b.className = "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-card text-foreground text-[11.5px] font-medium cursor-pointer text-left hover:opacity-90";
+      b.innerHTML = `<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${p.accent}"></span><span class="truncate">${p.name}</span>`;
       b.onclick = () => {
         Object.assign(state, { accent: p.accent, surface: p.surface, ink: p.ink, contrast: p.contrast, isDark: p.isDark });
         syncInputs();
@@ -720,51 +778,87 @@
       $("c-accent").value = state.accent;
       $("c-surface").value = state.surface;
       $("c-ink").value = state.ink;
+      $("hex-accent").textContent = state.accent;
+      $("hex-surface").textContent = state.surface;
+      $("hex-ink").textContent = state.ink;
+      $("c-success").value = state.success;
+      $("c-warning").value = state.warning;
+      $("c-danger").value = state.danger;
+      $("c-info").value = state.info;
       $("r-contrast").value = String(state.contrast);
       $("v-contrast").textContent = String(state.contrast);
-      $("b-mode").textContent = state.isDark ? "☾ Dark" : "☀ Light";
-      $("b-mode").classList.toggle("active", state.isDark);
-      $("b-wcag").textContent = state.enforceWcag ? "✓ Stripe WCAG" : "○ Raw Codex";
-      $("b-wcag").classList.toggle("active", state.enforceWcag);
+
+      $("b-light").className = state.isDark
+        ? "px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer border-0 bg-transparent text-muted-foreground"
+        : "px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer border-0 bg-card text-foreground";
+      $("b-dark").className = state.isDark
+        ? "px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer border-0 bg-card text-foreground"
+        : "px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer border-0 bg-transparent text-muted-foreground";
+
+      $("b-wcag").className = state.enforceWcag
+        ? "w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold border border-primary cursor-pointer bg-primary text-primary-foreground"
+        : "w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold border border-border cursor-pointer bg-card text-foreground";
+      $("wcag-state").textContent = state.enforceWcag ? "ON" : "RAW";
+
+      for (const [id, key] of [["tab-tailwind", "tailwind"], ["tab-codex", "codex"], ["tab-dogfood", "dogfood"]]) {
+        $(id).className = state.cssTab === key
+          ? "px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border border-primary bg-primary text-primary-foreground"
+          : "px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border border-border bg-secondary text-secondary-foreground";
+      }
+
+      for (const [btnId, viewId, key] of [
+        ["vtab-system", "view-system", "system"],
+        ["vtab-components", "view-components", "components"],
+        ["vtab-app", "view-app", "app"],
+      ]) {
+        const active = state.viewTab === key;
+        $(btnId).className = active
+          ? "px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border-0 bg-card text-foreground"
+          : "px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border-0 bg-transparent text-muted-foreground";
+        $(viewId).className = active ? "flex flex-col gap-6" : "hidden flex-col gap-6";
+      }
     }
 
-    $("c-accent").oninput = (e) => { state.accent = e.target.value; render(); };
-    $("c-surface").oninput = (e) => { state.surface = e.target.value; render(); };
-    $("c-ink").oninput = (e) => { state.ink = e.target.value; render(); };
+    $("c-accent").oninput = (e) => { state.accent = e.target.value; syncInputs(); render(); };
+    $("c-surface").oninput = (e) => { state.surface = e.target.value; syncInputs(); render(); };
+    $("c-ink").oninput = (e) => { state.ink = e.target.value; syncInputs(); render(); };
+    $("c-success").oninput = (e) => { state.success = e.target.value; render(); };
+    $("c-warning").oninput = (e) => { state.warning = e.target.value; render(); };
+    $("c-danger").oninput = (e) => { state.danger = e.target.value; render(); };
+    $("c-info").oninput = (e) => { state.info = e.target.value; render(); };
     $("r-contrast").oninput = (e) => {
       state.contrast = Number(e.target.value);
       $("v-contrast").textContent = String(state.contrast);
       render();
     };
     $("s-cvd").onchange = (e) => { state.cvd = e.target.value; render(); };
-    $("b-mode").onclick = () => {
-      state.isDark = !state.isDark;
-      state.surface = state.isDark ? "#111318" : "#ffffff";
-      state.ink = state.isDark ? "#f1f5f9" : "#0f172a";
-      syncInputs();
-      render();
+    $("b-light").onclick = () => {
+      if (!state.isDark) return;
+      state.isDark = false; state.surface = "#ffffff"; state.ink = "#0a2540";
+      syncInputs(); render();
     };
-    $("b-wcag").onclick = () => {
-      state.enforceWcag = !state.enforceWcag;
-      syncInputs();
-      render();
+    $("b-dark").onclick = () => {
+      if (state.isDark) return;
+      state.isDark = true; state.surface = "#111318"; state.ink = "#f1f5f9";
+      syncInputs(); render();
     };
-    $("tab-tailwind").onclick = () => {
-      state.cssTab = "tailwind";
-      $("tab-tailwind").classList.add("active");
-      $("tab-codex").classList.remove("active");
-      render();
-    };
-    $("tab-codex").onclick = () => {
-      state.cssTab = "codex";
-      $("tab-codex").classList.add("active");
-      $("tab-tailwind").classList.remove("active");
-      render();
-    };
+    $("b-wcag").onclick = () => { state.enforceWcag = !state.enforceWcag; syncInputs(); render(); };
+    $("tab-tailwind").onclick = () => { state.cssTab = "tailwind"; syncInputs(); render(); };
+    $("tab-codex").onclick = () => { state.cssTab = "codex"; syncInputs(); render(); };
+    $("tab-dogfood").onclick = () => { state.cssTab = "dogfood"; syncInputs(); render(); };
+    $("vtab-system").onclick = () => { state.viewTab = "system"; syncInputs(); compileDomTailwind(); };
+    $("vtab-components").onclick = () => { state.viewTab = "components"; syncInputs(); compileDomTailwind(); };
+    $("vtab-app").onclick = () => { state.viewTab = "app"; syncInputs(); compileDomTailwind(); };
     $("b-copy").onclick = () => {
       navigator.clipboard?.writeText($("css-out").textContent || "");
-      toast("CSS copied to clipboard!");
+      toast("Copied CSS to clipboard!");
     };
+
+    function textOn(hex) {
+      const n = parseInt(hex.slice(1, 7), 16);
+      const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b > 145 ? "#0f172a" : "#ffffff";
+    }
 
     function drawLightnessChart(svgEl, hues, key) {
       const W = 460, H = 210, padL = 34, padR = 14, padT = 14, padB = 26;
@@ -773,7 +867,8 @@
       let html = "";
       for (const yv of [0, 25, 50, 75, 100]) {
         const y = padT + plotH * (1 - yv / 100);
-        html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="currentColor" stroke-opacity="0.12" />`;
+        const dash = yv === 50 ? ' stroke-dasharray="4 3" stroke-opacity="0.32"' : ' stroke-opacity="0.12"';
+        html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="currentColor"${dash} />`;
         html += `<text x="${padL - 6}" y="${y + 3}" text-anchor="end" font-size="9.5" fill="currentColor" fill-opacity="0.55">${yv}</text>`;
       }
       steps.forEach((s, i) => {
@@ -787,7 +882,7 @@
           const y = padT + plotH * (1 - st.labL / 100);
           return `${x.toFixed(1)},${y.toFixed(1)}`;
         }).join(" ");
-        html += `<polyline fill="none" stroke="${h.seedHex}" stroke-width="2.2" stroke-opacity="0.9" points="${pts}" />`;
+        html += `<polyline fill="none" stroke="${h.seedHex}" stroke-width="2.2" stroke-opacity="0.92" points="${pts}" />`;
         arr.forEach((st, i) => {
           const x = padL + (plotW * i) / (arr.length - 1);
           const y = padT + plotH * (1 - st.labL / 100);
@@ -797,17 +892,11 @@
       svgEl.innerHTML = html;
     }
 
-    function textOn(hex) {
-      const n = parseInt(hex.slice(1, 7), 16);
-      const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b > 145 ? "#0f172a" : "#ffffff";
-    }
-
     function levelBadge(lv) {
-      if (lv === "AAA") return `<span class="badge badge-aaa">AAA</span>`;
-      if (lv === "AA") return `<span class="badge badge-aa">AA</span>`;
-      if (lv === "AA-Large") return `<span class="badge badge-aal">UI 3:1</span>`;
-      return `<span class="badge badge-fail">Fail</span>`;
+      if (lv === "AAA") return `<span class="px-1.5 py-0.5 rounded-full text-[10.5px] font-bold bg-success-soft text-foreground border border-success">AAA</span>`;
+      if (lv === "AA") return `<span class="px-1.5 py-0.5 rounded-full text-[10.5px] font-bold bg-accent text-accent-foreground border border-primary">AA</span>`;
+      if (lv === "AA-Large") return `<span class="px-1.5 py-0.5 rounded-full text-[10.5px] font-bold bg-warning-soft text-foreground border border-warning">UI 3:1</span>`;
+      return `<span class="px-1.5 py-0.5 rounded-full text-[10.5px] font-bold bg-destructive-soft text-foreground border border-destructive">Fail</span>`;
     }
 
     function render() {
@@ -819,84 +908,137 @@
       );
       const data = JSON.parse(raw);
       const dt = performance.now() - t0;
-      $("perf-ms").textContent = `${dt.toFixed(2)} ms`;
+      $("perf-pill").textContent = `${dt.toFixed(1)} ms`;
 
-      // Apply live CSS variables to document root
-      const rootStyle = document.documentElement.style;
+      // Inject live OKLCH theme variables stylesheet
+      let varsCss = ":root {\n";
       for (const [k, v] of Object.entries(data.shadcnDisplayVars)) {
-        rootStyle.setProperty(k, v);
+        varsCss += `  ${k}: ${v};\n`;
       }
+      varsCss += "}\n";
+      $("mbt-theme-vars").textContent = varsCss;
+
+      // KPIs
+      const okL500 = data.hues.map((h) => h.accessible[5].labL);
+      const hslL500 = data.hues.map((h) => h.naiveHsl[5].labL);
+      const okSpread = Math.max(...okL500) - Math.min(...okL500);
+      const hslSpread = Math.max(...hslL500) - Math.min(...hslL500);
+      $("kpi-spread").textContent = `Δ ${okSpread.toFixed(1)}`;
+      $("kpi-hsl-spread").textContent = `Δ ${hslSpread.toFixed(1)}`;
+      $("kpi-audit").textContent = `${data.auditPassed}/${data.auditTotal}`;
+      const allPass = data.auditPassed === data.auditTotal;
+      $("kpi-audit-badge").textContent = allPass ? "PASS" : "WARN";
+      $("kpi-audit-badge").className = allPass
+        ? "px-2 py-0.5 rounded-full text-[11px] font-bold bg-success-soft text-foreground border border-success"
+        : "px-2 py-0.5 rounded-full text-[11px] font-bold bg-destructive-soft text-foreground border border-destructive";
+      $("kpi-tokens").textContent = `${Object.keys(data.shadcnVars).length / 2} + ${Object.keys(data.codexVars).length}`;
+
+      // Step-500 comparison strips
+      $("strip-hsl").innerHTML = data.hues.map((h) => {
+        const s = h.naiveHsl[5];
+        return `<div class="rounded-md p-2 text-center" style="background:${s.displayHex};color:${textOn(s.displayHex)}">
+          <div class="text-[10px] font-bold truncate">${h.name}</div>
+          <div class="text-[10px] font-mono">L*${Math.round(s.labL)}</div>
+          <div class="text-[10px] font-mono font-bold">${s.wcag}:1</div>
+        </div>`;
+      }).join("");
+      $("strip-oklch").innerHTML = data.hues.map((h) => {
+        const s = h.accessible[5];
+        return `<div class="rounded-md p-2 text-center" style="background:${s.displayHex};color:${textOn(s.displayHex)}">
+          <div class="text-[10px] font-bold truncate">${h.name}</div>
+          <div class="text-[10px] font-mono">L*${Math.round(s.labL)}</div>
+          <div class="text-[10px] font-mono font-bold">${s.wcag}:1</div>
+        </div>`;
+      }).join("");
 
       // 1. Lightness charts
       drawLightnessChart($("svg-hsl"), data.hues, "naiveHsl");
       drawLightnessChart($("svg-oklch"), data.hues, "accessible");
 
-      // 2. Multi-hue grid
+      // 2. Multi-hue 50-900 grid
       const gridEl = $("hue-grid");
-      gridEl.innerHTML = "";
+      const targetRow = `<div class="flex items-center gap-1.5 text-[10px] text-muted-foreground font-mono">
+        <div class="w-[78px] shrink-0"></div>
+        <div class="flex-1 grid grid-cols-10 gap-1.5">
+          ${data.hues[0].accessible.map((st) => `<div class="text-center font-semibold">${st.name} <span class="opacity-70">(${st.targetContrast}:1)</span></div>`).join("")}
+        </div>
+      </div>`;
+      gridEl.innerHTML = targetRow;
       for (const h of data.hues) {
         const row = document.createElement("div");
-        row.className = "hue-row";
-        row.innerHTML = `<div class="hue-label">${h.name}<span class="mono">${h.seedHex}</span></div>`;
+        row.className = "flex items-stretch gap-1.5";
+        row.innerHTML = `<div class="w-[78px] shrink-0 flex flex-col justify-center text-xs font-bold">${h.name}<span class="text-[10px] font-mono font-normal text-muted-foreground">${h.seedHex}</span></div>`;
+        const cellsWrap = document.createElement("div");
+        cellsWrap.className = "flex-1 grid grid-cols-10 gap-1.5";
         for (const st of h.accessible) {
           const cell = document.createElement("div");
-          cell.className = "swatch-cell";
+          cell.className = "rounded-lg p-2 min-h-[72px] flex flex-col justify-between cursor-pointer border border-border-soft hover:opacity-90";
           cell.style.background = st.displayHex;
           cell.style.color = textOn(st.displayHex);
           cell.innerHTML = `
-            <div class="swatch-top"><span>${st.name}</span><span>${st.wcag}:1</span></div>
-            <div class="swatch-meta mono">${st.hex}<br/>L*${st.labL} · Lc${Math.round(Math.abs(st.apca))}</div>
+            <div class="flex justify-between items-center text-[11px] font-bold"><span>${st.name}</span><span>${st.wcag}:1</span></div>
+            <div class="text-[9.5px] font-mono leading-tight opacity-90">${st.hex}<br/>L*${Math.round(st.labL)} · Lc${Math.round(Math.abs(st.apca))}</div>
           `;
           cell.onclick = () => {
             navigator.clipboard?.writeText(st.oklchCss);
             toast(`Copied ${h.name}-${st.name}: ${st.oklchCss}`);
           };
-          row.appendChild(cell);
+          cellsWrap.appendChild(cell);
         }
+        row.appendChild(cellsWrap);
         gridEl.appendChild(row);
       }
 
       // 3. 10x10 Contrast Matrix
-      const names = data.hues[0].accessible.map((s) => s.name);
-      let mhtml = `<thead><tr><th></th>${names.map((n) => `<th>${n}</th>`).join("")}</tr></thead><tbody>`;
+      const accSteps = data.hues[0].accessible;
+      let mhtml = `<thead><tr><th class="p-1"></th>${accSteps.map((s) => `<th class="p-1 text-center font-mono text-muted-foreground"><span class="inline-block w-2 h-2 rounded-full mr-0.5" style="background:${s.displayHex}"></span>${s.name}</th>`).join("")}</tr></thead><tbody>`;
       data.contrastMatrix.forEach((row, i) => {
-        mhtml += `<tr><th>${names[i]}</th>`;
+        const st = accSteps[i];
+        mhtml += `<tr><th class="p-1 text-right font-mono text-muted-foreground whitespace-nowrap"><span class="inline-block w-2 h-2 rounded-full mr-1" style="background:${st.displayHex}"></span>${st.name}</th>`;
         row.forEach((val) => {
-          let bg = "var(--surface-under)", fg = "var(--muted-foreground)";
-          if (val >= 7.0) { bg = "var(--success-soft)"; fg = "var(--foreground)"; }
-          else if (val >= 4.5) { bg = "var(--accent)"; fg = "var(--foreground)"; }
-          else if (val >= 3.0) { bg = "var(--warning-soft)"; fg = "var(--foreground)"; }
-          mhtml += `<td style="background:${bg};color:${fg}">${val.toFixed(1)}</td>`;
+          let cls = "text-center py-1 px-0.5 rounded font-mono font-semibold ";
+          if (val >= 7.0) cls += "bg-success-soft text-foreground";
+          else if (val >= 4.5) cls += "bg-accent text-accent-foreground";
+          else if (val >= 3.0) cls += "bg-warning-soft text-foreground";
+          else cls += "bg-surface-under text-muted-foreground opacity-60";
+          mhtml += `<td class="p-0.5"><div class="${cls}">${val.toFixed(1)}</div></td>`;
         });
         mhtml += `</tr>`;
       });
       mhtml += `</tbody>`;
       $("matrix-table").innerHTML = mhtml;
 
-      // 4 & 5. Audit table
-      const pill = $("audit-pill");
-      pill.textContent = `${data.auditPassed}/${data.auditTotal} WCAG Pass`;
-      pill.className = `badge ${data.auditPassed === data.auditTotal ? "badge-aaa" : "badge-fail"}`;
+      // 4 & 5. Audit Table
+      $("audit-pill").textContent = `${data.auditPassed}/${data.auditTotal} Pass`;
+      $("audit-pill").className = allPass
+        ? "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-success-soft text-foreground border border-success"
+        : "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-destructive-soft text-foreground border border-destructive";
+
       $("audit-body").innerHTML = data.audit.map((a) => `
-        <tr>
-          <td class="mono">${a.pair}</td>
-          <td><span class="pair-chip" style="background:${a.bgDisplay};color:${a.fgDisplay}">Aa</span></td>
-          <td class="mono"><strong>${a.wcag.toFixed(2)}:1</strong> <span style="color:var(--muted-foreground)">(≥${a.required})</span></td>
-          <td class="mono">${a.apca.toFixed(1)}</td>
-          <td>${levelBadge(a.level)} ${a.passed ? "✓" : "✗"}</td>
+        <tr class="border-b border-border-soft">
+          <td class="py-2 px-2 font-mono text-[11px]">${a.pair}</td>
+          <td class="py-2 px-2"><span class="inline-flex items-center justify-center px-2 py-0.5 rounded font-bold text-[11px] border border-border-soft" style="background:${a.bgDisplay};color:${a.fgDisplay}">Aa</span></td>
+          <td class="py-2 px-2 font-mono"><strong>${a.wcag.toFixed(2)}:1</strong> <span class="text-muted-foreground">(≥${a.required})</span></td>
+          <td class="py-2 px-2 font-mono">${a.apca.toFixed(1)}</td>
+          <td class="py-2 px-2 whitespace-nowrap">${levelBadge(a.level)} ${a.passed ? "✓" : "✗"}</td>
         </tr>
       `).join("");
+
+      // Compile all Tailwind utility classes present in the DOM via MoonBit TailwindSheet!
+      compileDomTailwind();
 
       // 6. Export CSS
       if (state.cssTab === "tailwind") {
         $("css-out").textContent = data.oklchStylesheet;
-      } else {
+      } else if (state.cssTab === "codex") {
         const lines = [":root {"];
         for (const k of Object.keys(data.codexVars).sort()) {
           lines.push(`  ${k}: ${data.codexVars[k]};`);
         }
         lines.push("}");
         $("css-out").textContent = lines.join("\n");
+      } else {
+        $("css-out").textContent = compiledPageCss;
       }
     }
 
