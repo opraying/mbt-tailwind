@@ -2,6 +2,7 @@
 
 import {
   "opraying/colors/Colors",
+  "opraying/colors/ColorsDesign",
   "opraying/tailwind/TailwindMerge" @merge,
   "moonbitlang/core/debug",
   "moonbitlang/core/json",

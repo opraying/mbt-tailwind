@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 (2026-12-08)
+
+### Features (`TailwindTokens` & `examples/color-system-studio`)
+- Upgraded `opraying/colors` dependency to `0.4.0` (Stripe Accessible Color System + Codex surface engine).
+- Added `TailwindTokens/theme_generator.mbt`: `surface_scheme_to_token_map`, `generate_tailwind_theme`, `scheme_to_codex_css_vars`, and `DesignSystemSpec::to_oklch_css_variables_stylesheet` (emitting Tailwind v4 `oklch(...)` CSS custom properties).
+- Added interactive JS-target HTML demo at `examples/color-system-studio/` (`studio.mbt` + `index.html` + `build.sh`) visualizing Stripe's HSL vs. OKLCH/CIELAB lightness uniformity curves, 6-hue 50–900 accessible scales, 10×10 contrast pairing matrix, live Codex × Tailwind v4 component preview, CVD simulation, and WCAG 2.1 + APCA audit.
+
 ## 0.3.2 (2026-12-03)
 
 ### Bug Fixes (`TailwindMerge`)

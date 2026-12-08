@@ -1,0 +1,11 @@
+import {
+  "opraying/colors/Colors",
+  "opraying/colors/ColorsDesign",
+  "opraying/tailwind/TailwindTokens",
+}
+
+options(
+  link: { "js": { "exports": [ "compute_studio_json" ], "format": "esm" } },
+)
+
+supported_targets = "native+js"

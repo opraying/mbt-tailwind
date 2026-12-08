@@ -5,6 +5,7 @@ import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
   "opraying/colors/Colors",
+  "opraying/colors/ColorsDesign",
 }
 
 // Values
@@ -44,6 +45,8 @@ pub fn font_slot_info(Int32) -> FontFace?
 
 pub fn font_weight_value(StringView) -> Int32?
 
+pub fn generate_tailwind_theme(light_seed~ : @ColorsDesign.ThemeSeed, dark_seed~ : @ColorsDesign.ThemeSeed, name? : String) -> DesignSystemSpec
+
 pub fn inset_shadow_spec(StringView) -> Array[BoxShadowSpec]?
 
 pub fn leading_multiple(StringView) -> Double?
@@ -74,6 +77,8 @@ pub fn rgba_u32_to_hex(UInt32) -> String
 
 pub fn rgba_u32_with_alpha(UInt32, Double) -> UInt32
 
+pub fn scheme_to_codex_css_vars(@ColorsDesign.SurfaceScheme) -> Map[String, String]
+
 pub fn shadcn_design_system() -> DesignSystemSpec
 
 pub fn spacing_defaults() -> Array[(String, Double)]
@@ -81,6 +86,8 @@ pub fn spacing_defaults() -> Array[(String, Double)]
 pub fn spacing_px(StringView) -> Double?
 
 pub fn strip_css_var_prefix(StringView) -> String
+
+pub fn surface_scheme_to_token_map(@ColorsDesign.SurfaceScheme) -> Map[String, UInt32]
 
 pub fn text_scale_entry(StringView) -> (Double, Double)?
 
@@ -269,6 +276,7 @@ pub fn DesignSystemSpec::resolve_shadow(Self, StringView) -> Array[BoxShadowSpec
 pub fn DesignSystemSpec::to_css_variables_stylesheet(Self) -> String
 pub fn DesignSystemSpec::to_json(Self) -> @json.Json
 pub fn DesignSystemSpec::to_json_str(Self) -> String
+pub fn DesignSystemSpec::to_oklch_css_variables_stylesheet(Self) -> String
 pub impl Eq for DesignSystemSpec
 pub impl Show for DesignSystemSpec
 

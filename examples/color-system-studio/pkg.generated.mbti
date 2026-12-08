@@ -1,0 +1,13 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "opraying/tailwind/examples/color-system-studio"
+
+// Values
+pub fn compute_studio_json(String, String, String, Double, Bool, Bool, String, String, String, String, String) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
