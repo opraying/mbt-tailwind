@@ -268,6 +268,17 @@ pub fn box_shadows_to_css(layers : ArrayView[BoxShadowSpec]) -> String {
 }
 
 ///|
+fn parse_double_opt_c(s : String) -> Double? {
+  let t = s.trim().to_owned()
+  if t.length() == 0 {
+    return None
+  }
+  Some(@string.parse_double(t)) catch {
+    _ => None
+  }
+}
+
+///|
 fn parse_shadow_px(tok : String) -> Double? {
   let t = tok.trim().to_owned()
   if t == "0" {

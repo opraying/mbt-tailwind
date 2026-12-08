@@ -2,7 +2,7 @@
 
 name = "opraying/tailwind"
 
-version = "0.3.8"
+version = "0.3.9"
 
 repository = "https://github.com/opraying/mbt-tailwind"
 
@@ -27,5 +27,5 @@ supported_targets = "native+js"
 description = "Zero-FFI Tailwind v4 compiler, static v3/v4 token tables, conflict-aware class merge, multi-dimensional DesignSystemSpec, and CSS sheet emitter for MoonBit (native + js)"
 
 import {
-  "opraying/colors@0.2.0",
+  "opraying/colors@0.3.1",
 }
