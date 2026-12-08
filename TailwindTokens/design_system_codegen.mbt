@@ -54,7 +54,13 @@ fn write_mbt_map(
   out.write_string("\n")
   for e in entries {
     let (k, v) = e
-    out.write_string("    (\{mbt_src_string(k)}, \{v}),\n")
+    let key = mbt_src_string(k)
+    // moonfmt keeps a tuple on one line only while it fits in 80 columns.
+    if key.length() + v.length() + 9 <= 80 {
+      out.write_string("    (\{key}, \{v}),\n")
+    } else {
+      out.write_string("    (\n      \{key}, \{v},\n    ),\n")
+    }
   }
   out.write_string("  ])\n")
 }
@@ -62,7 +68,7 @@ fn write_mbt_map(
 ///|
 /// Generate a moonfmt-style MoonBit function that rebuilds every token of this spec
 /// (light / dark colors, spacing, radii, corner curve, border widths,
-/// numbers, fonts, type scale, shadows, durations, springs) as a
+/// numbers, fonts, type scale, shadows, durations, springs, style vars) as a
 /// `DesignTokensPatch` over `<style_pkg>.default_design_system()`.
 ///
 /// `style_pkg` is the package alias that exposes the design-system types at
@@ -131,6 +137,9 @@ pub fn DesignSystemSpec::to_moonbit_source(
       out.write_string("          spread=\{mbt_src_f64(l.spread)},\n")
       out.write_string("          color=\{mbt_src_u32(l.color)},\n")
       out.write_string("          inset=\{l.inset},\n")
+      if l.token.length() > 0 {
+        out.write_string("          token=\{mbt_src_string(l.token)},\n")
+      }
       out.write_string("        ),\n")
     }
     out.write_string("      ],\n    ),\n")
@@ -148,6 +157,12 @@ pub fn DesignSystemSpec::to_moonbit_source(
         "(\{mbt_src_f64(stiffness)}, \{mbt_src_f64(damping)}, \{mbt_src_f64(mass)})",
       )
     }),
+  )
+  write_mbt_map(
+    out,
+    "vars",
+    "String",
+    sorted_map_keys(t.vars).map(fn(k) { (k, mbt_src_string(t.vars[k])) }),
   )
   let curve = match t.corner_curve {
     Circular => "Circular"
@@ -170,6 +185,7 @@ pub fn DesignSystemSpec::to_moonbit_source(
   out.write_string("    shadows: Some(shadows),\n")
   out.write_string("    durations: Some(durations),\n")
   out.write_string("    springs: Some(springs),\n")
+  out.write_string("    vars: Some(vars),\n")
   out.write_string("  })\n}\n")
   out.to_string()
 }

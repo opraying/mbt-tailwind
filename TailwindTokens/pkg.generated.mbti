@@ -27,6 +27,10 @@ pub fn breakpoint_px(StringView) -> Double?
 
 pub fn container_px(StringView) -> Double?
 
+pub fn css_ident_safe(StringView) -> String
+
+pub fn css_value_safe(StringView) -> String
+
 pub fn default_design_parts() -> Map[String, String]
 
 pub fn default_design_system() -> DesignSystemSpec
@@ -56,6 +60,10 @@ pub fn font_weight_value(StringView) -> Int32?
 pub fn generate_tailwind_theme(light_seed~ : @ColorsDesign.ThemeSeed, dark_seed~ : @ColorsDesign.ThemeSeed, name? : String, target? : ContrastTarget, shape? : ThemeShape, tokens_patch? : DesignTokensPatch) -> DesignSystemSpec
 
 pub fn inset_shadow_spec(StringView) -> Array[BoxShadowSpec]?
+
+pub fn joyful_tactile_design_system() -> DesignSystemSpec
+
+pub fn joyful_tactile_recipe() -> StyleRecipe
 
 pub fn leading_multiple(StringView) -> Double?
 
@@ -89,7 +97,7 @@ pub fn scaled_text_scale(scale? : Double, leading? : Double) -> Map[String, Text
 
 pub fn scheme_to_codex_css_vars(@ColorsDesign.SurfaceScheme) -> Map[String, String]
 
-pub fn semantic_design_system(light_scheme~ : @ColorsDesign.SurfaceScheme, dark_scheme~ : @ColorsDesign.SurfaceScheme, light? : SemanticPalette, dark? : SemanticPalette, name? : String, tokens_patch? : DesignTokensPatch) -> DesignSystemSpec
+pub fn semantic_design_system(light_scheme~ : @ColorsDesign.SurfaceScheme, dark_scheme~ : @ColorsDesign.SurfaceScheme, light? : SemanticPalette, dark? : SemanticPalette, name? : String, tokens_patch? : DesignTokensPatch, shape? : ThemeShape) -> DesignSystemSpec
 
 pub fn semantic_family_palette(SemanticFamily, dark~ : Bool) -> SemanticPalette
 
@@ -105,6 +113,8 @@ pub fn spacing_px(StringView) -> Double?
 
 pub fn spring_damping_ratio(Double, Double, Double) -> Double
 
+pub fn spring_from_response(Double, bounce? : Double) -> (Double, Double, Double)
+
 pub fn spring_linear_easing_css(Double, Double, Double, samples? : Int32) -> String
 
 pub fn spring_position(Double, Double, Double, Double) -> Double
@@ -112,6 +122,10 @@ pub fn spring_position(Double, Double, Double, Double) -> Double
 pub fn spring_settle_ms(Double, Double, Double, epsilon? : Double) -> Double
 
 pub fn strip_css_var_prefix(StringView) -> String
+
+pub fn style_recipes() -> Array[StyleRecipe]
+
+pub fn surface_edge_tokens(@ColorsDesign.SurfaceScheme, ThemeShape) -> Map[String, UInt32]
 
 pub fn surface_scheme_to_token_map(@ColorsDesign.SurfaceScheme) -> Map[String, UInt32]
 
@@ -124,6 +138,10 @@ pub fn text_size_px(StringView) -> Double?
 pub fn tracking_em(StringView) -> Double?
 
 pub fn transforms_to_css(ArrayView[TransformOp]) -> String
+
+pub fn vaporwave_pixel_design_system() -> DesignSystemSpec
+
+pub fn vaporwave_pixel_recipe() -> StyleRecipe
 
 // Errors
 
@@ -198,9 +216,11 @@ pub(all) struct BoxShadowSpec {
   spread : Double
   color : UInt32
   inset : Bool
+  token : String
 }
+pub fn BoxShadowSpec::color_css(Self) -> String
 pub fn BoxShadowSpec::is_visible(Self) -> Bool
-pub fn BoxShadowSpec::new(dx? : Double, dy? : Double, blur? : Double, spread? : Double, color? : UInt32, inset? : Bool) -> Self
+pub fn BoxShadowSpec::new(dx? : Double, dy? : Double, blur? : Double, spread? : Double, color? : UInt32, inset? : Bool, token? : StringView) -> Self
 pub fn BoxShadowSpec::to_css(Self) -> String
 pub impl Show for BoxShadowSpec
 
@@ -319,6 +339,8 @@ pub fn DesignSystemSpec::resolve_color(Self, StringView, dark? : Bool) -> UInt32
 pub fn DesignSystemSpec::resolve_font(Self, StringView) -> String?
 pub fn DesignSystemSpec::resolve_number(Self, StringView) -> Double?
 pub fn DesignSystemSpec::resolve_shadow(Self, StringView) -> Array[BoxShadowSpec]?
+pub fn DesignSystemSpec::resolve_shadow_layers(Self, ArrayView[BoxShadowSpec], dark? : Bool) -> Array[BoxShadowSpec]
+pub fn DesignSystemSpec::resolve_var(Self, StringView) -> String?
 pub fn DesignSystemSpec::to_css_variables_stylesheet(Self) -> String
 pub fn DesignSystemSpec::to_json(Self) -> @json.Json
 pub fn DesignSystemSpec::to_json_str(Self) -> String
@@ -326,6 +348,7 @@ pub fn DesignSystemSpec::to_moonbit_source(Self, fn_name? : String, style_pkg? :
 pub fn DesignSystemSpec::to_oklch_css_variables_stylesheet(Self) -> String
 pub fn DesignSystemSpec::to_tailwind_v4_theme_css(Self) -> String
 pub fn DesignSystemSpec::to_tokens_json_str(Self) -> String
+pub fn DesignSystemSpec::write_vars_css(Self, StringBuilder, indent? : String) -> Unit
 pub impl Eq for DesignSystemSpec
 pub impl Show for DesignSystemSpec
 
@@ -343,6 +366,7 @@ pub(all) struct DesignTokens {
   shadows : Map[String, Array[BoxShadowSpec]]
   durations : Map[String, Double]
   springs : Map[String, (Double, Double, Double)]
+  vars : Map[String, String]
 }
 
 #derive(Eq, @debug.Debug)
@@ -359,6 +383,7 @@ pub(all) struct DesignTokensPatch {
   shadows : Map[String, Array[BoxShadowSpec]]?
   durations : Map[String, Double]?
   springs : Map[String, (Double, Double, Double)]?
+  vars : Map[String, String]?
 }
 pub fn DesignTokensPatch::empty() -> Self
 
@@ -610,6 +635,44 @@ pub fn SemanticPalette::to_token_map(Self) -> Map[String, UInt32]
 pub fn SemanticPalette::with_slot(Self, StringView, UInt32) -> Self
 
 #derive(Eq, @debug.Debug)
+pub(all) struct StyleRecipe {
+  id : String
+  name : String
+  tagline : String
+  light_seed : @ColorsDesign.ThemeSeed
+  dark_seed : @ColorsDesign.ThemeSeed
+  prefers_dark : Bool
+  target : ContrastTarget
+  shape : ThemeShape
+  type_scale : Double
+  type_leading : Double
+  durations : Map[String, Double]
+  springs : Map[String, (Double, Double, Double)]
+}
+pub fn StyleRecipe::design_system(Self) -> DesignSystemSpec
+pub fn StyleRecipe::semantic_design_system(Self) -> DesignSystemSpec
+pub fn StyleRecipe::tokens_patch(Self) -> DesignTokensPatch
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SurfaceStyle {
+  Soft
+  Tactile
+  Pixel
+}
+pub fn SurfaceStyle::name(Self) -> String
+pub fn SurfaceStyle::parse(StringView) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SurfaceTexture {
+  Plain
+  Halftone
+  Scanlines
+  Grid
+}
+pub fn SurfaceTexture::name(Self) -> String
+pub fn SurfaceTexture::parse(StringView) -> Self
+
+#derive(Eq, @debug.Debug)
 pub(all) enum TextAlign {
   Left
   Right
@@ -661,10 +724,16 @@ pub(all) struct ThemeShape {
   font_sans : String
   font_mono : String
   shadow_strength : Double
+  surface : SurfaceStyle
+  depth : Double
+  texture : SurfaceTexture
+  texture_strength : Double
 }
-pub fn ThemeShape::new(spacing_unit? : Double, radius_style? : RadiusStyle, radius_scale? : Double, corner_curve? : CornerCurve, border_width? : Double, font_sans? : String, font_mono? : String, shadow_strength? : Double) -> Self
+pub fn ThemeShape::new(spacing_unit? : Double, radius_style? : RadiusStyle, radius_scale? : Double, corner_curve? : CornerCurve, border_width? : Double, font_sans? : String, font_mono? : String, shadow_strength? : Double, surface? : SurfaceStyle, depth? : Double, texture? : SurfaceTexture, texture_strength? : Double) -> Self
+pub fn ThemeShape::press_numbers(Self) -> Map[String, Double]
 pub fn ThemeShape::radii(Self) -> Map[String, Double]
 pub fn ThemeShape::shadows(Self) -> Map[String, Array[BoxShadowSpec]]
+pub fn ThemeShape::style_vars(Self) -> Map[String, String]
 pub fn ThemeShape::to_patch(Self) -> DesignTokensPatch
 
 #derive(Eq, @debug.Debug)

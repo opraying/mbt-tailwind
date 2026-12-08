@@ -217,6 +217,11 @@ pub fn CornerRadiiSpec::to_css(self : CornerRadiiSpec) -> String {
 
 ///|
 /// Single layer of `box-shadow` (`dx`, `dy`, `blur`, `spread`, `color` as `0xRRGGBBAA`, `inset`).
+///
+/// A non-empty `token` names a semantic color token (`edge`, `primary`, ...)
+/// that paints the layer instead of `color`, so one shadow follows the light
+/// and dark palettes; `color` is then the fallback for consumers that do not
+/// resolve tokens (see `DesignSystemSpec::resolve_shadow_layers`).
 #derive(Eq, Debug)
 pub(all) struct BoxShadowSpec {
   dx : Double
@@ -225,6 +230,24 @@ pub(all) struct BoxShadowSpec {
   spread : Double
   color : UInt32
   inset : Bool
+  token : String
+}
+
+///|
+/// Keep only CSS-identifier-safe characters (`A-Z a-z 0-9 - _`) of a token or
+/// custom-property name.
+pub fn css_ident_safe(s : StringView) -> String {
+  let out = StringBuilder()
+  for ch in s {
+    if (ch >= 'a' && ch <= 'z') ||
+      (ch >= 'A' && ch <= 'Z') ||
+      (ch >= '0' && ch <= '9') ||
+      ch == '-' ||
+      ch == '_' {
+      out.write_char(ch)
+    }
+  }
+  out.to_string()
 }
 
 ///|
@@ -236,8 +259,28 @@ pub fn BoxShadowSpec::new(
   spread~ : Double = 0.0,
   color~ : UInt32 = 0x0000001AU,
   inset~ : Bool = false,
+  token~ : StringView = "",
 ) -> BoxShadowSpec {
-  { dx, dy, blur: blur.max(0.0), spread, color, inset, }
+  {
+    dx,
+    dy,
+    blur: blur.max(0.0),
+    spread,
+    color,
+    inset,
+    token: css_ident_safe(token),
+  }
+}
+
+///|
+/// CSS color of this layer: `var(--color-<token>)` when `token` is set,
+/// otherwise the literal `color`.
+pub fn BoxShadowSpec::color_css(self : BoxShadowSpec) -> String {
+  if self.token.length() > 0 {
+    "var(--color-\{self.token})"
+  } else {
+    rgba_u32_to_css(self.color)
+  }
 }
 
 ///|
@@ -250,7 +293,7 @@ pub fn BoxShadowSpec::is_visible(self : BoxShadowSpec) -> Bool {
 /// Format this shadow layer as a CSS `box-shadow` entry.
 pub fn BoxShadowSpec::to_css(self : BoxShadowSpec) -> String {
   let prefix = if self.inset { "inset " } else { "" }
-  let c = rgba_u32_to_css(self.color)
+  let c = self.color_css()
   "\{prefix}\{self.dx}px \{self.dy}px \{self.blur}px \{self.spread}px \{c}"
 }
 
@@ -333,9 +376,13 @@ pub fn parse_box_shadows(raw : StringView) -> Array[BoxShadowSpec]? {
     let mut inset = false
     let nums : Array[Double] = []
     let mut col : UInt32 = 0x00000040U
+    let mut token = ""
     for tok in tokens {
       if tok == "inset" {
         inset = true
+      } else if tok.strip_prefix("var(--color-") is Some(rest) &&
+        rest.strip_suffix(")") is Some(name) {
+        token = name.to_owned()
       } else {
         match parse_shadow_px(tok) {
           Some(n) => nums.push(n)
@@ -352,7 +399,9 @@ pub fn parse_box_shadows(raw : StringView) -> Array[BoxShadowSpec]? {
       let dy = nums[1]
       let blur = if nums.length() >= 3 { nums[2] } else { 0.0 }
       let spread = if nums.length() >= 4 { nums[3] } else { 0.0 }
-      out.push(BoxShadowSpec::new(dx~, dy~, blur~, spread~, color=col, inset~))
+      out.push(
+        BoxShadowSpec::new(dx~, dy~, blur~, spread~, color=col, inset~, token~),
+      )
     } else {
       return None
     }

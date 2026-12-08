@@ -302,7 +302,8 @@ pub fn semantic_token_map(
 /// Build a app-shell-ready `DesignSystemSpec` from light and dark schemes.
 ///
 /// `light` / `dark` override the derived palettes (pass a pinned or stock
-/// family palette); `tokens_patch` then layers the non-color dimensions
+/// family palette); `shape` supplies the edge color tokens and its own
+/// token patch; `tokens_patch` then layers the remaining non-color dimensions
 /// (spacing, radii, corner curve, borders, fonts, type scale, shadows,
 /// durations, springs). `parts` are left to the consumer's own base spec:
 /// load the JSON with `DesignSystemSpec::from_json_str(json, base=...)` or
@@ -314,7 +315,12 @@ pub fn semantic_design_system(
   dark? : SemanticPalette,
   name~ : String = "app-theme",
   tokens_patch~ : DesignTokensPatch = DesignTokensPatch::empty(),
+  shape? : ThemeShape,
 ) -> DesignSystemSpec {
+  let edge_shape = match shape {
+    Some(s) => s
+    None => ThemeShape::new()
+  }
   let lp = match light {
     Some(p) => p
     None => SemanticPalette::from_scheme(light_scheme)
@@ -323,13 +329,22 @@ pub fn semantic_design_system(
     Some(p) => p
     None => SemanticPalette::from_scheme(dark_scheme)
   }
-  default_design_system()
-  .extend_spec(name~, tokens_patch={
-    ..DesignTokensPatch::empty(),
-    light: Some(semantic_token_map(light_scheme, lp)),
-    dark: Some(semantic_token_map(dark_scheme, dp)),
+  let light_map = semantic_token_map(light_scheme, lp)
+  surface_edge_tokens(light_scheme, edge_shape).each(fn(k, v) {
+    light_map[k] = v
   })
-  .extend_spec(name~, tokens_patch~)
+  let dark_map = semantic_token_map(dark_scheme, dp)
+  surface_edge_tokens(dark_scheme, edge_shape).each(fn(k, v) { dark_map[k] = v })
+  let colored = default_design_system().extend_spec(name~, tokens_patch={
+    ..DesignTokensPatch::empty(),
+    light: Some(light_map),
+    dark: Some(dark_map),
+  })
+  let shaped = match shape {
+    Some(s) => colored.extend_spec(name~, tokens_patch=s.to_patch())
+    None => colored
+  }
+  shaped.extend_spec(name~, tokens_patch~)
 }
 
 ///|

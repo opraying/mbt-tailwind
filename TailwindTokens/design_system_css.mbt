@@ -85,6 +85,7 @@ pub fn DesignSystemSpec::to_css_variables_stylesheet(
     out.write_string(self.tokens.durations[k].to_string())
     out.write_string("ms;\n")
   }
+  self.write_vars_css(out)
   out.write_string("}\n")
   let dark_keys = sorted_map_keys(self.tokens.dark)
   if dark_keys.length() > 0 {

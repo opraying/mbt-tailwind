@@ -99,8 +99,20 @@ fn parse_shadows_map_json(j : Json) -> Map[String, Array[BoxShadowSpec]]? {
                     Some(True) => true
                     _ => false
                   }
+                  let token = match so.get("token") {
+                    Some(String(s)) => s
+                    _ => ""
+                  }
                   layers.push(
-                    BoxShadowSpec::new(dx~, dy~, blur~, spread~, color~, inset~),
+                    BoxShadowSpec::new(
+                      dx~,
+                      dy~,
+                      blur~,
+                      spread~,
+                      color~,
+                      inset~,
+                      token~,
+                    ),
                   )
                 }
                 _ => ()
@@ -274,7 +286,9 @@ pub fn DesignSystemSpec::from_json(
         Some(sj) => parse_springs_json(sj)
         None => None
       }
+      let vars = toks.get("vars").map(parse_str_map_json)
       patch = {
+        vars,
         springs,
         light,
         dark,
@@ -352,16 +366,18 @@ pub fn DesignSystemSpec::to_json(self : DesignSystemSpec) -> Json {
   for k in sorted_map_keys(self.tokens.shadows) {
     let arr : Array[Json] = []
     for l in self.tokens.shadows[k] {
-      arr.push(
-        Json::object({
-          "dx": Json::number(l.dx),
-          "dy": Json::number(l.dy),
-          "blur": Json::number(l.blur),
-          "spread": Json::number(l.spread),
-          "color": Json::string(rgba_u32_to_hex(l.color)),
-          "inset": Json::boolean(l.inset),
-        }),
-      )
+      let layer : Map[String, Json] = {
+        "dx": Json::number(l.dx),
+        "dy": Json::number(l.dy),
+        "blur": Json::number(l.blur),
+        "spread": Json::number(l.spread),
+        "color": Json::string(rgba_u32_to_hex(l.color)),
+        "inset": Json::boolean(l.inset),
+      }
+      if l.token.length() > 0 {
+        layer["token"] = Json::string(l.token)
+      }
+      arr.push(Json::object(layer))
     }
     sh_obj[k] = Json::array(arr)
   }
@@ -373,6 +389,10 @@ pub fn DesignSystemSpec::to_json(self : DesignSystemSpec) -> Json {
       "damping": Json::number(damping),
       "mass": Json::number(mass),
     })
+  }
+  let vars_obj : Map[String, Json] = Map([])
+  for k in sorted_map_keys(self.tokens.vars) {
+    vars_obj[k] = Json::string(self.tokens.vars[k])
   }
   let parts_obj : Map[String, Json] = Map([])
   for k in sorted_map_keys(self.parts) {
@@ -391,6 +411,7 @@ pub fn DesignSystemSpec::to_json(self : DesignSystemSpec) -> Json {
     "springs": Json::object(spring_obj),
     "textScale": Json::object(text_obj),
     "shadows": Json::object(sh_obj),
+    "vars": Json::object(vars_obj),
   }
   Json::object({
     "name": Json::string(self.name),

@@ -34,6 +34,11 @@ pub(all) struct DesignTokens {
   shadows : Map[String, Array[BoxShadowSpec]]
   durations : Map[String, Double]
   springs : Map[String, (Double, Double, Double)]
+  /// Free-form CSS custom properties (`--<name>: <value>`) for style
+  /// personality that has no typed dimension: surface textures, stage
+  /// easings, display text effects. Values may reference other tokens with
+  /// `var(--color-*)`; consumers that cannot interpret one simply skip it.
+  vars : Map[String, String]
 }
 
 ///|
@@ -52,6 +57,7 @@ pub(all) struct DesignTokensPatch {
   shadows : Map[String, Array[BoxShadowSpec]]?
   durations : Map[String, Double]?
   springs : Map[String, (Double, Double, Double)]?
+  vars : Map[String, String]?
 }
 
 ///|
@@ -70,6 +76,7 @@ pub fn DesignTokensPatch::empty() -> DesignTokensPatch {
     shadows: None,
     durations: None,
     springs: None,
+    vars: None,
   }
 }
 
@@ -394,6 +401,7 @@ pub fn default_design_tokens() -> DesignTokens {
     shadows: default_shadows(),
     durations,
     springs,
+    vars: Map([]),
   }
 }
 
@@ -460,6 +468,7 @@ pub fn DesignSystemSpec::extend_spec(
     shadows: next_shadows,
     durations: merge_f64_map(t.durations, tokens_patch.durations),
     springs: next_springs,
+    vars: merge_str_map(t.vars, tokens_patch.vars),
   }
   let next_parts = clone_str_map(self.parts)
   parts_patch.each(fn(k, patch_cls) {
@@ -618,6 +627,76 @@ pub fn DesignSystemSpec::resolve_shadow(
         Some(s) => self.tokens.shadows.get(s.to_owned())
         None => None
       }
+  }
+}
+
+///|
+/// Resolve token-painted shadow layers for one appearance: every layer whose
+/// `token` names a known color gets that color written into `color` (and the
+/// token cleared), for renderers that draw shadows natively.
+pub fn DesignSystemSpec::resolve_shadow_layers(
+  self : DesignSystemSpec,
+  layers : ArrayView[BoxShadowSpec],
+  dark~ : Bool = false,
+) -> Array[BoxShadowSpec] {
+  let out : Array[BoxShadowSpec] = []
+  for l in layers {
+    if l.token.length() == 0 {
+      out.push(l)
+    } else {
+      out.push({
+        ..l,
+        color: self.resolve_color(l.token, dark~).unwrap_or(l.color),
+        token: "",
+      })
+    }
+  }
+  out
+}
+
+///|
+/// Look up a free-form style variable (`texture-image`, `ease-stage`, ...),
+/// accepting an optional leading `--`.
+pub fn DesignSystemSpec::resolve_var(
+  self : DesignSystemSpec,
+  name : StringView,
+) -> String? {
+  self.tokens.vars.get(strip_css_var_prefix_view(name).to_owned())
+}
+
+///|
+/// Strip characters that could close a CSS declaration or rule (`;`, braces,
+/// angle brackets, control characters) from a custom-property value.
+pub fn css_value_safe(s : StringView) -> String {
+  let out = StringBuilder()
+  for ch in s {
+    match ch {
+      ';' | '{' | '}' | '<' | '>' | '\\' | '@' => ()
+      _ => if ch.to_int() >= 32 { out.write_char(ch) }
+    }
+  }
+  out.to_string().trim().to_owned()
+}
+
+///|
+/// Append every `vars` entry as an indented `--<name>: <value>;` line.
+pub fn DesignSystemSpec::write_vars_css(
+  self : DesignSystemSpec,
+  out : StringBuilder,
+  indent~ : String = "  ",
+) -> Unit {
+  for k in sorted_map_keys(self.tokens.vars) {
+    let name = css_ident_safe(k)
+    let value = css_value_safe(self.tokens.vars[k])
+    if name.length() == 0 || value.length() == 0 {
+      continue
+    }
+    out.write_string(indent)
+    out.write_string("--")
+    out.write_string(name)
+    out.write_string(": ")
+    out.write_string(value)
+    out.write_string(";\n")
   }
 }
 
@@ -806,6 +885,7 @@ fn compute_design_cache_key(spec : DesignSystemSpec) -> String {
       acc = fnv1a_feed_f64(acc, s.spread)
       acc = fnv1a_feed_u64(acc, s.color.to_uint64())
       acc = fnv1a_feed_u64(acc, if s.inset { 1UL } else { 0UL })
+      acc = fnv1a_feed_str(acc, s.token)
     }
     acc
   })
@@ -813,7 +893,8 @@ fn compute_design_cache_key(spec : DesignSystemSpec) -> String {
   let (k1, k2) = hash_map_entries(j1, j2, 10UL, spec.tokens.springs, fn(h, sp) {
     fnv1a_feed_f64(fnv1a_feed_f64(fnv1a_feed_f64(h, sp.0), sp.1), sp.2)
   })
-  spec.name + "#" + u64_to_hex(k1) + u64_to_hex(k2)
+  let (l1, l2) = hash_map_entries(k1, k2, 11UL, spec.tokens.vars, feed_str)
+  spec.name + "#" + u64_to_hex(l1) + u64_to_hex(l2)
 }
 
 ///|

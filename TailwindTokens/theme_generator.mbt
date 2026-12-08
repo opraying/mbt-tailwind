@@ -119,7 +119,9 @@ pub fn surface_scheme_to_token_map(
 ///
 /// `target` re-solves both schemes with `apply_contrast_target` (the default
 /// `Standard` keeps the stock solver output) and `shape`, when supplied,
-/// overrides spacing, radii, corner curve, border widths, fonts, and shadows.
+/// overrides spacing, radii, corner curve, border widths, fonts, shadows,
+/// press offsets, and style vars. Both palettes always carry the
+/// `surface_edge_tokens` of the shape (the default `Soft` shape when none is given).
 /// `tokens_patch` is applied last, for dimensions `ThemeShape` does not model
 /// (type scale, durations, springs, individual radii or border widths).
 pub fn generate_tailwind_theme(
@@ -139,10 +141,20 @@ pub fn generate_tailwind_theme(
     target,
   )
   let base = shadcn_design_system()
+  let edge_shape = match shape {
+    Some(s) => s
+    None => ThemeShape::new()
+  }
+  let light_map = surface_scheme_to_token_map(light_scheme)
+  surface_edge_tokens(light_scheme, edge_shape).each(fn(k, v) {
+    light_map[k] = v
+  })
+  let dark_map = surface_scheme_to_token_map(dark_scheme)
+  surface_edge_tokens(dark_scheme, edge_shape).each(fn(k, v) { dark_map[k] = v })
   let colors = base.extend_spec(name~, tokens_patch={
     ..DesignTokensPatch::empty(),
-    light: Some(surface_scheme_to_token_map(light_scheme)),
-    dark: Some(surface_scheme_to_token_map(dark_scheme)),
+    light: Some(light_map),
+    dark: Some(dark_map),
   })
   let shaped = match shape {
     Some(s) => colors.extend_spec(name~, tokens_patch=s.to_patch())
@@ -543,8 +555,80 @@ pub fn RadiusStyle::name(self : RadiusStyle) -> String {
 }
 
 ///|
+/// Elevation and press personality of a generated theme.
+#derive(Eq, Debug)
+pub(all) enum SurfaceStyle {
+  /// Blurred ambient shadows; controls scale down slightly when pressed.
+  Soft
+  /// Solid bottom lip under every raised surface: hover lifts it, press
+  /// sinks the face onto its base.
+  Tactile
+  /// Zero-blur diagonal offset shadows with a contrasting second layer;
+  /// press slides the face into its shadow.
+  Pixel
+}
+
+///|
+/// Parse a surface style keyword (`soft`, `tactile`, `pixel`); unknown
+/// keywords fall back to `Soft`.
+pub fn SurfaceStyle::parse(s : StringView) -> SurfaceStyle {
+  match s.to_owned().trim().to_lower() {
+    "tactile" | "lip" | "raised" => Tactile
+    "pixel" | "offset" | "hard" => Pixel
+    _ => Soft
+  }
+}
+
+///|
+/// Return the canonical keyword of this surface style.
+pub fn SurfaceStyle::name(self : SurfaceStyle) -> String {
+  match self {
+    Soft => "soft"
+    Tactile => "tactile"
+    Pixel => "pixel"
+  }
+}
+
+///|
+/// Decorative overlay texture exposed through the `texture-*` style vars.
+#derive(Eq, Debug)
+pub(all) enum SurfaceTexture {
+  Plain
+  /// Fine dot screen, like printed card stock.
+  Halftone
+  /// Horizontal CRT scanlines.
+  Scanlines
+  /// Thin accent-colored grid.
+  Grid
+}
+
+///|
+/// Parse a texture keyword (`plain`, `halftone`, `scanlines`, `grid`);
+/// unknown keywords fall back to `Plain`.
+pub fn SurfaceTexture::parse(s : StringView) -> SurfaceTexture {
+  match s.to_owned().trim().to_lower() {
+    "halftone" | "dots" | "paper" => Halftone
+    "scanlines" | "crt" => Scanlines
+    "grid" => Grid
+    _ => Plain
+  }
+}
+
+///|
+/// Return the canonical keyword of this texture.
+pub fn SurfaceTexture::name(self : SurfaceTexture) -> String {
+  match self {
+    Plain => "plain"
+    Halftone => "halftone"
+    Scanlines => "scanlines"
+    Grid => "grid"
+  }
+}
+
+///|
 /// Non-color design dimensions (spacing, radii, corner curve, borders, fonts,
-/// elevation) layered onto a generated `DesignSystemSpec`.
+/// elevation, press behavior, surface texture) layered onto a generated
+/// `DesignSystemSpec`.
 #derive(Eq, Debug)
 pub(all) struct ThemeShape {
   spacing_unit : Double
@@ -555,6 +639,11 @@ pub(all) struct ThemeShape {
   font_sans : String
   font_mono : String
   shadow_strength : Double
+  surface : SurfaceStyle
+  /// Hard-edge depth in px for `Tactile` lips and `Pixel` offsets.
+  depth : Double
+  texture : SurfaceTexture
+  texture_strength : Double
 }
 
 ///|
@@ -568,7 +657,8 @@ pub let default_font_mono : String = "ui-monospace, SFMono-Regular, monospace"
 ///|
 /// Construct a `ThemeShape`, clamping every numeric dimension into its
 /// supported range (`spacing_unit` 1–12px, `radius_scale` 0–3,
-/// `border_width` 0–8px, `shadow_strength` 0–3) and sanitizing font stacks.
+/// `border_width` 0–8px, `shadow_strength` 0–3, `depth` 0–12px,
+/// `texture_strength` 0–3) and sanitizing font stacks.
 pub fn ThemeShape::new(
   spacing_unit~ : Double = 4.0,
   radius_style~ : RadiusStyle = Default,
@@ -578,6 +668,10 @@ pub fn ThemeShape::new(
   font_sans~ : String = default_font_sans,
   font_mono~ : String = default_font_mono,
   shadow_strength~ : Double = 1.0,
+  surface~ : SurfaceStyle = Soft,
+  depth~ : Double = 4.0,
+  texture~ : SurfaceTexture = Plain,
+  texture_strength~ : Double = 1.0,
 ) -> ThemeShape {
   {
     spacing_unit: spacing_unit.max(1.0).min(12.0),
@@ -588,6 +682,10 @@ pub fn ThemeShape::new(
     font_sans: sanitize_font_stack(font_sans, default_font_sans),
     font_mono: sanitize_font_stack(font_mono, default_font_mono),
     shadow_strength: shadow_strength.max(0.0).min(3.0),
+    surface,
+    depth: round_px(depth.max(0.0).min(12.0)),
+    texture,
+    texture_strength: texture_strength.max(0.0).min(3.0),
   }
 }
 
@@ -651,9 +749,126 @@ pub fn ThemeShape::radii(self : ThemeShape) -> Map[String, Double] {
 }
 
 ///|
+/// Fallback color of token-painted hard edges, for consumers that do not
+/// resolve shadow tokens.
+const EDGE_FALLBACK : UInt32 = 0x1B1B1F66U
+
+///|
+fn edge_layer(dx : Double, dy : Double, token : String) -> BoxShadowSpec {
+  BoxShadowSpec::new(dx~, dy~, color=EDGE_FALLBACK, token~)
+}
+
+///|
+fn ambient_layer(
+  dy : Double,
+  blur : Double,
+  spread : Double,
+  alpha : Double,
+) -> Array[BoxShadowSpec] {
+  let a = (alpha * 255.0)
+    .round()
+    .max(0.0)
+    .min(255.0)
+    .to_int()
+    .reinterpret_as_uint()
+  if a == 0U {
+    []
+  } else {
+    [BoxShadowSpec::new(dy~, blur~, spread~, color=a)]
+  }
+}
+
+///|
+/// Resolve the elevation ladder (`2xs`..`2xl`) plus the role shadows
+/// `control`, `control-hover`, `control-pressed`, `card`, and `card-hover`
+/// for this shape's `surface` style.
+///
+/// - `Soft`: the default Tailwind v4 ladder scaled by `shadow_strength`.
+/// - `Tactile`: a solid `depth`px bottom lip painted by the `edge` color
+///   token, with a soft ambient shadow under the higher steps.
+/// - `Pixel`: zero-blur `depth`px diagonal offsets painted by `edge`, with a
+///   second `edge-accent` layer on cards and the higher steps.
+pub fn ThemeShape::shadows(
+  self : ThemeShape,
+) -> Map[String, Array[BoxShadowSpec]] {
+  match self.surface {
+    Soft => self.soft_shadows()
+    Tactile => self.tactile_shadows()
+    Pixel => self.pixel_shadows()
+  }
+}
+
+///|
+fn ThemeShape::tactile_shadows(
+  self : ThemeShape,
+) -> Map[String, Array[BoxShadowSpec]] {
+  let d = self.depth
+  let a = self.shadow_strength
+  let lip = fn(n : Double) -> Array[BoxShadowSpec] {
+    if n <= 0.0 {
+      []
+    } else {
+      [edge_layer(0.0, round_px(n), "edge")]
+    }
+  }
+  Map([
+    ("2xs", lip((d * 0.25).max(1.0).min(d))),
+    ("xs", lip((d * 0.5).max(1.0).min(d))),
+    ("sm", lip(d * 0.75)),
+    ("md", lip(d) + ambient_layer(d + 4.0, 12.0, -2.0, 0.10 * a)),
+    ("lg", lip(d + 2.0) + ambient_layer(d + 12.0, 24.0, -6.0, 0.16 * a)),
+    ("xl", lip(d + 4.0) + ambient_layer(d + 20.0, 36.0, -8.0, 0.20 * a)),
+    ("2xl", lip(d + 6.0) + ambient_layer(d + 28.0, 56.0, -12.0, 0.28 * a)),
+    ("control", lip(d)),
+    ("control-hover", lip(d + 2.0)),
+    ("control-pressed", []),
+    ("card", lip(d)),
+    ("card-hover", lip(d + 2.0) + ambient_layer(d + 12.0, 24.0, -6.0, 0.14 * a)),
+  ])
+}
+
+///|
+fn ThemeShape::pixel_shadows(
+  self : ThemeShape,
+) -> Map[String, Array[BoxShadowSpec]] {
+  let d = self.depth
+  let one = fn(n : Double) -> Array[BoxShadowSpec] {
+    if n <= 0.0 {
+      []
+    } else {
+      [edge_layer(round_px(n), round_px(n), "edge")]
+    }
+  }
+  let two = fn(n : Double) -> Array[BoxShadowSpec] {
+    if n <= 0.0 {
+      []
+    } else {
+      [
+        edge_layer(round_px(n), round_px(n), "edge"),
+        edge_layer(round_px(n * 2.0), round_px(n * 2.0), "edge-accent"),
+      ]
+    }
+  }
+  Map([
+    ("2xs", one((d * 0.34).max(1.0).min(d))),
+    ("xs", one((d * 0.67).max(1.0).min(d))),
+    ("sm", one(d)),
+    ("md", one(d + 1.0)),
+    ("lg", two(d + 1.0)),
+    ("xl", two(d + 3.0)),
+    ("2xl", two(d + 5.0)),
+    ("control", one(d)),
+    ("control-hover", one(d + 2.0)),
+    ("control-pressed", []),
+    ("card", two(d + 1.0)),
+    ("card-hover", two(d + 3.0)),
+  ])
+}
+
+///|
 /// Scale the default Tailwind v4 elevation ladder by `shadow_strength`
 /// (alpha linearly, offset and blur sub-linearly); `0` removes every shadow.
-pub fn ThemeShape::shadows(
+fn ThemeShape::soft_shadows(
   self : ThemeShape,
 ) -> Map[String, Array[BoxShadowSpec]] {
   let s = self.shadow_strength
@@ -675,12 +890,202 @@ pub fn ThemeShape::shadows(
     }
     out[k] = scaled
   })
+  out["control-hover"] = out.get("sm").unwrap_or([])
+  out["control-pressed"] = out.get("2xs").unwrap_or([])
+  out["card-hover"] = out.get("lg").unwrap_or([])
+  out
+}
+
+///|
+/// Pointer-feedback offsets in px, emitted as `--lift-x`, `--lift-y` (hover)
+/// and `--press-x`, `--press-y` (active). Hover lift plus the `*-hover`
+/// shadow keeps the base of a hard edge in place; press travels exactly the
+/// edge depth so the face lands on its base.
+pub fn ThemeShape::press_numbers(self : ThemeShape) -> Map[String, Double] {
+  let d = self.depth
+  let (lx, ly, px, py) = match self.surface {
+    Soft => (0.0, -1.0, 0.0, 0.0)
+    Tactile => (0.0, -2.0, 0.0, d)
+    Pixel => (-2.0, -2.0, d, d)
+  }
+  Map([("lift-x", lx), ("lift-y", ly), ("press-x", px), ("press-y", py)])
+}
+
+///|
+fn css_num(x : Double) -> String {
+  ((x * 1000.0).round() / 1000.0).to_string()
+}
+
+///|
+/// Style personality as free-form CSS custom properties (see
+/// `DesignTokens.vars`):
+///
+/// - `press-scale`: scale of a pressed control (hard-edge styles travel instead).
+/// - `texture-image` / `texture-size` / `texture-opacity` / `texture-blend`:
+///   a decorative overlay for canvases.
+/// - `display-shadow`: `text-shadow` for display headings.
+/// - `label-case` / `label-tracking`: `text-transform` and `letter-spacing`
+///   for labels, kickers, and buttons.
+/// - `ease-stage` / `stage-stagger`: easing and per-panel delay of stage
+///   (curtain) transitions; pair with the `curtain` duration token.
+/// - `stage-clip`: the closed `clip-path` an overlay wipes open from.
+pub fn ThemeShape::style_vars(self : ThemeShape) -> Map[String, String] {
+  let out : Map[String, String] = Map([])
+  match self.surface {
+    Soft => {
+      out["press-scale"] = "0.97"
+      out["display-shadow"] = "none"
+      out["label-case"] = "none"
+      out["label-tracking"] = "normal"
+      out["ease-stage"] = "cubic-bezier(0.22, 1, 0.36, 1)"
+      out["stage-stagger"] = "0ms"
+      out["stage-clip"] = "inset(-200px)"
+    }
+    Tactile => {
+      out["press-scale"] = "1"
+      out["display-shadow"] = "0 0.07em 0 var(--color-primary)"
+      out["label-case"] = "none"
+      out["label-tracking"] = "0.01em"
+      out["ease-stage"] = "cubic-bezier(0.34, 1.36, 0.64, 1)"
+      out["stage-stagger"] = "45ms"
+      out["stage-clip"] = "inset(0 0 100% 0)"
+    }
+    Pixel => {
+      out["press-scale"] = "1"
+      out["display-shadow"] = "0.05em 0.05em 0 var(--color-edge), -0.03em -0.03em 0 var(--color-edge-accent)"
+      out["label-case"] = "uppercase"
+      out["label-tracking"] = "0.08em"
+      out["ease-stage"] = "steps(6, end)"
+      out["stage-stagger"] = "28ms"
+      out["stage-clip"] = "inset(0 100% 0 0)"
+    }
+  }
+  let k = self.texture_strength
+  match self.texture {
+    Plain => {
+      out["texture-image"] = "none"
+      out["texture-size"] = "auto"
+      out["texture-opacity"] = "0"
+      out["texture-blend"] = "normal"
+    }
+    Halftone => {
+      out["texture-image"] = "radial-gradient(circle at center, var(--color-foreground) 1px, transparent 1.6px)"
+      out["texture-size"] = "14px 14px"
+      out["texture-opacity"] = css_num((0.1 * k).min(1.0))
+      out["texture-blend"] = "normal"
+    }
+    Scanlines => {
+      out["texture-image"] = "repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.9) 0px, rgba(0, 0, 0, 0.9) 1px, transparent 1px, transparent 3px)"
+      out["texture-size"] = "auto"
+      out["texture-opacity"] = css_num((0.1 * k).min(1.0))
+      out["texture-blend"] = "multiply"
+    }
+    Grid => {
+      out["texture-image"] = "linear-gradient(var(--color-primary) 1px, transparent 1px), linear-gradient(90deg, var(--color-primary) 1px, transparent 1px)"
+      out["texture-size"] = "32px 32px"
+      out["texture-opacity"] = css_num((0.10 * k).min(1.0))
+      out["texture-blend"] = "normal"
+    }
+  }
+  out
+}
+
+///|
+fn u32_alpha(c : @Colors.Color, alpha : Double) -> UInt32 {
+  let a = (alpha * 255.0)
+    .round()
+    .max(0.0)
+    .min(255.0)
+    .to_int()
+    .reinterpret_as_uint()
+  (color_to_u32(c) & 0xFFFFFF00U) | a
+}
+
+///|
+/// Per-appearance colors that paint hard edges and tint control shadows:
+/// `edge` (neutral surfaces), `edge-accent` (second `Pixel` layer), and
+/// `primary-edge`, `secondary-edge`, `success-edge`, `warning-edge`,
+/// `destructive-edge`, `info-edge` (set as the shadow color of a filled
+/// control, e.g. `[--tw-shadow-color:var(--color-primary-edge)]`).
+///
+/// - `Soft`: translucent tints, so recolored shadows stay ambient.
+/// - `Tactile`: each fill darkened in OKLab, opaque; neutrals derive from
+///   the border (light) or sink below the canvas (dark).
+/// - `Pixel`: ink in light mode; in dark mode the accent and info fills
+///   trade places for a neon clash.
+pub fn surface_edge_tokens(
+  scheme : @ColorsDesign.SurfaceScheme,
+  shape : ThemeShape,
+) -> Map[String, UInt32] {
+  let black = @Colors.Color::rgb(r=0, g=0, b=0)
+  let dark = scheme.seed.is_dark
+  let fills = [
+    ("primary-edge", scheme.accent),
+    ("success-edge", scheme.success),
+    ("warning-edge", scheme.warning),
+    ("destructive-edge", scheme.danger),
+    ("info-edge", scheme.info),
+  ]
+  let out : Map[String, UInt32] = Map([])
+  match shape.surface {
+    Soft => {
+      let s = shape.shadow_strength
+      let neutral = u32_alpha(black, (if dark { 0.45 } else { 0.08 }) * s)
+      out["edge"] = neutral
+      out["edge-accent"] = neutral
+      out["secondary-edge"] = neutral
+      for pair in fills {
+        let (k, c) = pair
+        out[k] = u32_alpha(c.lerp_oklab(black, 0.25), 0.30 * s)
+      }
+    }
+    Tactile => {
+      let neutral = if dark {
+        scheme.surface.lerp_oklab(black, 0.62)
+      } else {
+        scheme.border.lerp_oklab(scheme.text_primary, 0.16)
+      }
+      out["edge"] = color_to_u32(neutral)
+      out["secondary-edge"] = color_to_u32(neutral)
+      for pair in fills {
+        let (k, c) = pair
+        out[k] = color_to_u32(
+          c.lerp_oklab(black, if dark { 0.42 } else { 0.30 }),
+        )
+      }
+      out["edge-accent"] = out
+        .get("primary-edge")
+        .unwrap_or(color_to_u32(neutral))
+    }
+    Pixel =>
+      if dark {
+        let accent = color_to_u32(scheme.accent)
+        let info = color_to_u32(scheme.info)
+        out["edge"] = accent
+        out["edge-accent"] = info
+        out["secondary-edge"] = accent
+        out["primary-edge"] = info
+        out["info-edge"] = accent
+        out["success-edge"] = accent
+        out["warning-edge"] = accent
+        out["destructive-edge"] = info
+      } else {
+        let ink = color_to_u32(scheme.text_primary)
+        out["edge"] = ink
+        out["edge-accent"] = color_to_u32(scheme.accent)
+        out["secondary-edge"] = ink
+        for pair in fills {
+          let (k, _) = pair
+          out[k] = ink
+        }
+      }
+  }
   out
 }
 
 ///|
 /// Convert this shape into a `DesignTokensPatch` (spacing, radii, corner
-/// curve, border widths, fonts, shadows).
+/// curve, border widths, fonts, shadows, press offsets, style vars).
 pub fn ThemeShape::to_patch(self : ThemeShape) -> DesignTokensPatch {
   let bw = self.border_width
   {
@@ -697,6 +1102,8 @@ pub fn ThemeShape::to_patch(self : ThemeShape) -> DesignTokensPatch {
       ]),
     ),
     shadows: Some(self.shadows()),
+    numbers: Some(self.press_numbers()),
+    vars: Some(self.style_vars()),
   }
 }
 
@@ -775,6 +1182,26 @@ pub fn DesignSystemSpec::to_tailwind_v4_theme_css(
     )
     out.write_string(";\n")
   }
+  for k in sorted_map_keys(t.durations) {
+    out.write_string("  --duration-")
+    out.write_string(k)
+    out.write_string(": ")
+    out.write_string(t.durations[k].to_string())
+    out.write_string("ms;\n")
+  }
+  for k in ["lift-x", "lift-y", "press-x", "press-y"] {
+    match t.numbers.get(k) {
+      Some(v) => {
+        out.write_string("  --")
+        out.write_string(k)
+        out.write_string(": ")
+        out.write_string(v.to_string())
+        out.write_string("px;\n")
+      }
+      None => ()
+    }
+  }
+  self.write_vars_css(out)
   write_v4_color_block(out, t.light, "  ")
   out.write_string("}\n")
   if t.dark.length() > 0 {

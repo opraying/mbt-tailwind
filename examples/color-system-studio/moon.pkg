@@ -14,6 +14,7 @@ options(
         "compile_tailwind_css_json",
         "inspect_color_json",
         "family_presets_json",
+        "style_presets_json",
       ],
       "format": "esm",
     },

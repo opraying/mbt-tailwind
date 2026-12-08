@@ -607,9 +607,16 @@ fn CompiledClassList::apply_with_props_core(
             for l in sh {
               let col = match parts.shadow_color {
                 Some(sc) => sc
-                None => l.color
+                None =>
+                  if l.token.length() > 0 {
+                    design
+                    .resolve_color(l.token, dark=ctx.dark)
+                    .unwrap_or(l.color)
+                  } else {
+                    l.color
+                  }
               }
-              layers.push({ ..l, color: col, })
+              layers.push({ ..l, color: col, token: "", })
             }
           None => ()
         }

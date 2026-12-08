@@ -110,16 +110,24 @@ let spring_names : Array[String] = [
 ]
 
 ///|
-let duration_names : Array[String] = ["fast", "normal", "slow"]
+let duration_names : Array[String] = ["fast", "normal", "slow", "curtain"]
+
+///|
+/// Duration (ms) a token falls back to when the config leaves it out; the
+/// stage `curtain` is off unless a style turns it on.
+fn default_duration(k : String) -> Double {
+  if k == "curtain" {
+    0.0
+  } else {
+    @TailwindTokens.default_design_tokens().durations.get(k).unwrap_or(150.0)
+  }
+}
 
 ///|
 fn parse_durations(m : Map[String, Json]) -> Map[String, Double] {
-  let defaults = @TailwindTokens.default_design_tokens().durations
   let out : Map[String, Double] = Map([])
   for k in duration_names {
-    out[k] = obj_get_num(m, k, defaults.get(k).unwrap_or(150.0))
-      .max(0.0)
-      .min(2000.0)
+    out[k] = obj_get_num(m, k, default_duration(k)).max(0.0).min(2000.0)
   }
   out
 }
@@ -300,6 +308,14 @@ fn parse_config(config_json : String) -> StudioConfig {
         shape, "fontMono", @TailwindTokens.default_font_mono,
       ),
       shadow_strength=obj_get_num(shape, "shadowStrength", 1.0),
+      surface=@TailwindTokens.SurfaceStyle::parse(
+        obj_get_str(shape, "surface", "soft"),
+      ),
+      depth=obj_get_num(shape, "depth", 4.0),
+      texture=@TailwindTokens.SurfaceTexture::parse(
+        obj_get_str(shape, "texture", "plain"),
+      ),
+      texture_strength=obj_get_num(shape, "textureStrength", 1.0),
     ),
     radius_overrides,
     border_card: obj_get_opt_num(shape, "borderCard", 0.0, 8.0),
@@ -421,6 +437,9 @@ fn StudioConfig::preview_tokens(
   dark : Bool,
 ) -> Map[String, UInt32] {
   let m = @TailwindTokens.surface_scheme_to_token_map(scheme)
+  @TailwindTokens.surface_edge_tokens(scheme, self.shape).each(fn(k, v) {
+    m[k] = v
+  })
   let pal = self.semantic_palette(scheme, dark)
   let pins = self.pins(dark)
   m["surface"] = pal.surface
@@ -512,7 +531,7 @@ fn StudioConfig::semantic_spec(
     light=self.semantic_palette(light, false),
     dark=self.semantic_palette(dark, true),
     name~,
-    tokens_patch=self.shape.to_patch(),
+    shape=self.shape,
   ).extend_spec(name~, tokens_patch=self.extra_patch())
 }
 
@@ -673,6 +692,26 @@ fn token_vars_css(
     out.write_string(css)
     out.write_string(";\n")
   }
+  out.write_string("}\n")
+  out.to_string()
+}
+
+///|
+/// Press offsets (px) and free-form style vars of `spec` as custom properties.
+fn style_vars_css(
+  selector : String,
+  spec : @TailwindTokens.DesignSystemSpec,
+) -> String {
+  let out = StringBuilder()
+  out.write_string(selector)
+  out.write_string(" {\n")
+  for k in ["lift-x", "lift-y", "press-x", "press-y"] {
+    let v = spec.tokens.numbers.get(k).unwrap_or(0.0)
+    out.write_string("  --\{k}: \{v}px;\n")
+  }
+  let curtain = spec.tokens.durations.get("curtain").unwrap_or(0.0)
+  out.write_string("  --duration-curtain: \{curtain}ms;\n")
+  spec.write_vars_css(out)
   out.write_string("}\n")
   out.to_string()
 }
@@ -851,7 +890,8 @@ pub fn compute_studio_json(config_json : String) -> String {
     ) +
     "[data-ds-preview] * { corner-shape: " +
     corner_shape_css(cfg.shape.corner_curve) +
-    "; }\n"
+    "; }\n" +
+    style_vars_css("[data-ds-preview]", spec)
 
   // Six-hue Stripe matrix
   let hues : Array[Json] = [
@@ -946,7 +986,11 @@ pub fn compute_studio_json(config_json : String) -> String {
   let radii : Map[String, Json] = Map([])
   t.radii.each(fn(k, v) { radii[k] = Json::number(v) })
   let shadows : Map[String, Json] = Map([])
-  for k in ["2xs", "xs", "sm", "md", "lg", "xl", "2xl", "card", "control"] {
+  for
+    k in [
+      "2xs", "xs", "sm", "md", "lg", "xl", "2xl", "card", "control", "control-hover",
+      "control-pressed", "card-hover",
+    ] {
     shadows[k] = Json::string(
       shadow_css_or_none(t.shadows.get(k).unwrap_or([])),
     )
@@ -961,6 +1005,10 @@ pub fn compute_studio_json(config_json : String) -> String {
     ("fontSans", Json::string(t.fonts.get("sans").unwrap_or(""))),
     ("fontMono", Json::string(t.fonts.get("mono").unwrap_or(""))),
     ("shadowStrength", Json::number(cfg.shape.shadow_strength)),
+    ("surface", Json::string(cfg.shape.surface.name())),
+    ("depth", Json::number(cfg.shape.depth)),
+    ("texture", Json::string(cfg.shape.texture.name())),
+    ("textureStrength", Json::number(cfg.shape.texture_strength)),
     ("radii", Json::object(radii)),
     ("shadows", Json::object(shadows)),
     ("borderCard", Json::number(t.border_widths.get("card").unwrap_or(1.0))),
@@ -1059,7 +1107,9 @@ pub fn compute_studio_json(config_json : String) -> String {
   // Motion: durations + spring physics (closed-form, sampled for the lab)
   let dur_json : Map[String, Json] = Map([])
   for k in duration_names {
-    dur_json[k] = Json::number(t.durations.get(k).unwrap_or(150.0))
+    dur_json[k] = Json::number(
+      t.durations.get(k).unwrap_or(default_duration(k)),
+    )
   }
   let springs_json : Array[Json] = []
   for k in spring_names {
@@ -1233,6 +1283,11 @@ let chrome_spec : @TailwindTokens.DesignSystemSpec = @TailwindTokens.generate_ta
     accent=@Colors.Color::rgb(r=122, g=115, b=255),
   ),
   name="color-system-studio",
+  shape=@TailwindTokens.ThemeShape::new(),
+  tokens_patch={
+    ..@TailwindTokens.DesignTokensPatch::empty(),
+    durations: Some(Map([("curtain", 0.0)])),
+  },
 )
 
 ///|
@@ -1338,6 +1393,106 @@ pub fn inspect_color_json(
   }
   m["cvd"] = Json::object(sims)
   Json::object(m).stringify()
+}
+
+///|
+/// The library's built-in style recipes (`style_recipes()`) as Studio configs:
+/// `[{ id, name, tagline, config }]`, where `config` round-trips through
+/// `compute_studio_json` to the same tokens as the recipe's own spec.
+pub fn style_presets_json() -> String {
+  let hex = fn(c : @Colors.Color) -> Json {
+    Json::string(c.to_hex().to_lower())
+  }
+  let out : Array[Json] = []
+  for r in @TailwindTokens.style_recipes() {
+    let durations : Map[String, Json] = Map([])
+    r.durations.each(fn(k, v) { durations[k] = Json::number(v) })
+    let springs : Map[String, Json] = Map([])
+    r.springs.each(fn(k, v) {
+      springs[k] = Json::array([
+        Json::number(v.0),
+        Json::number(v.1),
+        Json::number(v.2),
+      ])
+    })
+    let s = r.shape
+    let config : Map[String, Json] = Map([
+      ("name", Json::string(r.name)),
+      ("accent", hex(r.light_seed.accent)),
+      ("success", hex(r.light_seed.success)),
+      ("warning", hex(r.light_seed.warning)),
+      ("danger", hex(r.light_seed.danger)),
+      ("info", hex(r.light_seed.info)),
+      ("contrast", Json::number(r.light_seed.contrast)),
+      ("isDark", Json::boolean(r.prefers_dark)),
+      (
+        "light",
+        Json::object(
+          Map([
+            ("surface", hex(r.light_seed.surface)),
+            ("ink", hex(r.light_seed.ink)),
+          ]),
+        ),
+      ),
+      (
+        "dark",
+        Json::object(
+          Map([
+            ("surface", hex(r.dark_seed.surface)),
+            ("ink", hex(r.dark_seed.ink)),
+          ]),
+        ),
+      ),
+      (
+        "shape",
+        Json::object(
+          Map([
+            ("spacingUnit", Json::number(s.spacing_unit)),
+            ("radiusStyle", Json::string(s.radius_style.name())),
+            ("radiusScale", Json::number(s.radius_scale)),
+            ("cornerCurve", Json::string(s.corner_curve.name())),
+            ("borderWidth", Json::number(s.border_width)),
+            ("shadowStrength", Json::number(s.shadow_strength)),
+            ("fontSans", Json::string(s.font_sans)),
+            ("fontMono", Json::string(s.font_mono)),
+            ("surface", Json::string(s.surface.name())),
+            ("depth", Json::number(s.depth)),
+            ("texture", Json::string(s.texture.name())),
+            ("textureStrength", Json::number(s.texture_strength)),
+          ]),
+        ),
+      ),
+      (
+        "type",
+        Json::object(
+          Map([
+            ("scale", Json::number(r.type_scale)),
+            ("leading", Json::number(r.type_leading)),
+          ]),
+        ),
+      ),
+      (
+        "motion",
+        Json::object(
+          Map([
+            ("durations", Json::object(durations)),
+            ("springs", Json::object(springs)),
+          ]),
+        ),
+      ),
+    ])
+    out.push(
+      Json::object(
+        Map([
+          ("id", Json::string(r.id)),
+          ("name", Json::string(r.name)),
+          ("tagline", Json::string(r.tagline)),
+          ("config", Json::object(config)),
+        ]),
+      ),
+    )
+  }
+  Json::array(out).stringify()
 }
 
 ///|

@@ -10,6 +10,8 @@ pub fn family_presets_json() -> String
 
 pub fn inspect_color_json(String, String, String, Double) -> String
 
+pub fn style_presets_json() -> String
+
 // Errors
 
 // Types and methods

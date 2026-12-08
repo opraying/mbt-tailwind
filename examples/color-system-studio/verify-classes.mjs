@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(join(here, "index.html"), "utf8");
-const { compile_tailwind_css_json } = await import(join(here, "studio.mjs"));
+const { compile_tailwind_css_json, style_presets_json } = await import(join(here, "studio.mjs"));
 
 const errors = [];
 
@@ -82,6 +82,14 @@ const extremes = [
     type: { scale: 1.5, leading: 1.4 }, motion: { durations: { fast: 1000, normal: 1000, slow: 1000 }, springs: { snappy: [20, 1, 5], bouncy: [20, 80, 5], gentle: [1000, 80, 0.2], smooth: [100, 20, 1], interactive: [300, 30, 2] } } },
 ];
 for (const x of extremes) check(x.label, JSON.stringify({ shape: x.shape, type: x.type, motion: x.motion }), "[data-ds-preview]");
+// Built-in style recipes (hard-edge lips, pixel offsets, textures, stage curtain) in both appearances.
+for (const p of JSON.parse(style_presets_json())) {
+  for (const isDark of [false, true]) {
+    check("style " + p.id + (isDark ? " dark" : " light"), JSON.stringify({ ...p.config, isDark }), "[data-ds-preview]");
+  }
+}
+check("preview pixel depth=12 grid", JSON.stringify({ shape: { ...shapes[1], surface: "pixel", depth: 12, texture: "grid", textureStrength: 3 }, motion: { durations: { curtain: 1000 } } }), "[data-ds-preview]");
+check("preview tactile depth=0", JSON.stringify({ shape: { ...shapes[2], surface: "tactile", depth: 0, texture: "halftone", textureStrength: 0 } }), "[data-ds-preview]");
 
 if (errors.length) {
   console.error("\nFAIL (" + errors.length + "):\n  " + errors.join("\n  "));

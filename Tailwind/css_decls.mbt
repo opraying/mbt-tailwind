@@ -42,7 +42,7 @@ fn css_shadow_layers_var(
   let parts : Array[String] = []
   for l in layers {
     let inset_kw = if l.inset || default_inset { "inset " } else { "" }
-    let rgba = @tokens.rgba_u32_to_css(l.color)
+    let rgba = l.color_css()
     parts.push(
       "\{inset_kw}\{l.dx}px \{l.dy}px \{l.blur}px \{l.spread}px var(\{color_var}, \{rgba})",
     )

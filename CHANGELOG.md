@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Features (`TailwindTokens` · style personality)
+- **Token-painted shadows**: `BoxShadowSpec` gains `token` (`BoxShadowSpec::new(token="edge")`). A layer with a token compiles to `var(--color-<token>)` (inside `var(--tw-shadow-color, …)` for utilities), so one hard-edge shadow follows the light and dark palettes; `color` stays as the fallback and `DesignSystemSpec::resolve_shadow_layers(layers, dark~)` bakes it for native renderers (`TailwindRules::apply` does this automatically). JSON (`"token"`), `to_moonbit_source`, `parse_box_shadow`, and the cache key all carry it.
+- **`DesignTokens.vars`** (`Map[String, String]`, patchable): free-form, sanitized CSS custom properties for style personality without a typed dimension. Emitted by `to_css_variables_stylesheet`, `to_tailwind_v4_theme_css`, JSON, and `to_moonbit_source`; read with `DesignSystemSpec::resolve_var` / `write_vars_css`.
+- **`ThemeShape` surface styles**: `surface` (`SurfaceStyle::Soft` / `Tactile` / `Pixel`), `depth`, `texture` (`SurfaceTexture::Plain` / `Halftone` / `Scanlines` / `Grid`), `texture_strength`. `shadows()` now also returns the role tokens `control-hover`, `control-pressed`, `card-hover`; `Tactile` is a solid bottom lip, `Pixel` a zero-blur diagonal offset with a second `edge-accent` layer. `press_numbers()` (`lift-x/y`, `press-x/y`) and `style_vars()` (`press-scale`, `texture-*`, `display-shadow`, `label-case`, `label-tracking`, `ease-stage`, `stage-stagger`, `stage-clip`) describe pointer feedback, surface texture, and stage transitions.
+- **Edge color tokens**: `surface_edge_tokens(scheme, shape)` adds `edge`, `edge-accent`, and `primary-` / `secondary-` / `success-` / `warning-` / `destructive-` / `info-edge` to both palettes of `generate_tailwind_theme` and `semantic_design_system` (which gains `shape?`).
+- **Style recipes** (`style_recipes.mbt`): `StyleRecipe` (seeds + target + shape + type + motion) with `design_system()` / `semantic_design_system()`; built-ins `joyful_tactile_recipe()` and `vaporwave_pixel_recipe()`, cached presets `joyful_tactile_design_system()` and `vaporwave_pixel_design_system()`, `style_recipes()`, and `spring_from_response(response, bounce~)`.
+- `to_tailwind_v4_theme_css` now also emits `--duration-*`, the press offsets, and the style vars.
+
+### Breaking (struct literals only)
+- `BoxShadowSpec`, `DesignTokens`, `DesignTokensPatch`, and `ThemeShape` gained fields. Code that builds them with `::new` / `::empty()` / `{ ..base, … }` is unaffected; full struct literals must add `token`, `vars`, or the surface fields.
+
+### Color System Studio
+- Two signature styles from the library recipes, applied in one click and fully tunable: **Cartridge · Joyful Tactile** and **Tokyo 90s · Vaporwave Pixel**. New rail controls: surface style, edge depth, canvas texture + strength, and `duration-curtain`.
+- Buttons, badges, and cards keep one set of classes; lips, pixel offsets, press travel, label casing, textures, and the stage curtain all come from tokens (`shadow-(--shadow-control-hover)`, `[--tw-shadow-color:var(--color-primary-edge)]`, `active:[translate:var(--press-x)_var(--press-y)]`, …).
+
 ### Features (`TailwindTokens`)
 - `ContrastTarget` (`Soft` / `Standard` AA / `High` AAA) with `ContrastThresholds`, `apply_contrast_target`, and `audit_for_target`; enforced schemes now pass every audited pair (the floor check runs after 8-bit quantization, fixing pairs that landed at e.g. 6.98:1 or 2.98:1).
 - `ThemeShape` + `RadiusStyle`: spacing unit, radius style/scale, corner curve, border width, sans/mono font stacks (sanitized), and shadow strength, applied via `ThemeShape::to_patch`.
