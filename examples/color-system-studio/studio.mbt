@@ -33,6 +33,8 @@ priv struct StudioConfig {
   /// Pinned app-shell palette slots per appearance (slot name -> color).
   pins_light : Map[String, @Colors.Color]
   pins_dark : Map[String, @Colors.Color]
+  /// Dark-appearance replacements for the shared `accent` / semantic seeds.
+  dark_seeds : Map[String, @Colors.Color]
 }
 
 ///|
@@ -169,6 +171,27 @@ fn parse_pins(m : Map[String, Json]) -> Map[String, @Colors.Color] {
       Some(String(s)) =>
         match @Colors.Color::parse(s) {
           Some(c) => out[slot] = c
+          None => ()
+        }
+      _ => ()
+    }
+  }
+  out
+}
+
+///|
+let shared_seed_names : Array[String] = [
+  "accent", "success", "warning", "danger", "info",
+]
+
+///|
+fn parse_dark_seeds(dark : Map[String, Json]) -> Map[String, @Colors.Color] {
+  let out : Map[String, @Colors.Color] = Map([])
+  for k in shared_seed_names {
+    match dark.get(k) {
+      Some(String(s)) =>
+        match @Colors.Color::parse(s) {
+          Some(c) => out[k] = c
           None => ()
         }
       _ => ()
@@ -326,6 +349,7 @@ fn parse_config(config_json : String) -> StudioConfig {
     springs: parse_springs(obj_get_obj(motion, "springs")),
     pins_light: parse_pins(obj_get_obj(semantic, "light")),
     pins_dark: parse_pins(obj_get_obj(semantic, "dark")),
+    dark_seeds: parse_dark_seeds(dark),
   }
 }
 
@@ -335,8 +359,15 @@ fn StudioConfig::seed(
   dark : Bool,
   enforce_wcag : Bool,
 ) -> @ColorsDesign.ThemeSeed {
+  let shared = fn(k : String, light : @Colors.Color) -> @Colors.Color {
+    if dark {
+      self.dark_seeds.get(k).unwrap_or(light)
+    } else {
+      light
+    }
+  }
   {
-    accent: self.accent,
+    accent: shared("accent", self.accent),
     surface: if dark {
       self.dark_surface
     } else {
@@ -349,10 +380,10 @@ fn StudioConfig::seed(
     },
     contrast: self.contrast,
     is_dark: dark,
-    success: self.success,
-    warning: self.warning,
-    danger: self.danger,
-    info: self.info,
+    success: shared("success", self.success),
+    warning: shared("warning", self.warning),
+    danger: shared("danger", self.danger),
+    info: shared("info", self.info),
     enforce_wcag,
   }
 }
@@ -377,9 +408,10 @@ fn StudioConfig::scheme(
   dark : Bool,
   enforce_wcag : Bool,
 ) -> @ColorsDesign.SurfaceScheme {
-  let s = @TailwindTokens.apply_contrast_target(
-    @ColorsDesign.generate_surface_scheme(self.seed(dark, enforce_wcag)),
-    self.target,
+  let s = @TailwindTokens.solve_surface_scheme(
+    self.seed(dark, enforce_wcag),
+    target=self.target,
+    surface=self.shape.surface,
   )
   let pins = self.pins(dark)
   if pins.length() == 0 {
@@ -446,6 +478,11 @@ fn StudioConfig::preview_tokens(
   m["panel"] = pal.panel
   m["raised"] = pal.raised
   m["inactive-accent"] = pal.inactive_accent
+  // Style materials (tonal roles, translucent glass, lifted layers) win over
+  // the derived ladder; explicit pins below still win over them.
+  @TailwindTokens.surface_material_tokens(scheme, self.shape).each(fn(k, v) {
+    m[k] = v
+  })
   if pins.contains("canvas") {
     m["canvas"] = pal.canvas
     m["background"] = pal.canvas
@@ -812,6 +849,10 @@ fn moonbit_snippet(cfg : StudioConfig) -> String {
   "    font_sans=\{mbt_string(sh.font_sans)},\n" +
   "    font_mono=\{mbt_string(sh.font_mono)},\n" +
   "    shadow_strength=\{mbt_double(sh.shadow_strength)},\n" +
+  "    surface=@TailwindTokens.SurfaceStyle::parse(\{mbt_string(sh.surface.name())}),\n" +
+  "    depth=\{mbt_double(sh.depth)},\n" +
+  "    texture=@TailwindTokens.SurfaceTexture::parse(\{mbt_string(sh.texture.name())}),\n" +
+  "    texture_strength=\{mbt_double(sh.texture_strength)},\n" +
   "  )\n" +
   "  @TailwindTokens.generate_tailwind_theme(\n" +
   "    light_seed~,\n" +
@@ -861,10 +902,15 @@ fn shadow_css_or_none(layers : Array[@TailwindTokens.BoxShadowSpec]) -> String {
 /// `cvd` + `cvdSeverity`, and `shape` tokens) and return it as JSON.
 pub fn compute_studio_json(config_json : String) -> String {
   let cfg = parse_config(config_json)
-  let active_seed = cfg.seed(cfg.is_dark, cfg.enforce_wcag)
+  let scheme = cfg.scheme(cfg.is_dark, cfg.enforce_wcag)
+  // A tonal style derives its own surface and ink; read them back.
+  let active_seed = {
+    ..cfg.seed(cfg.is_dark, cfg.enforce_wcag),
+    surface: scheme.seed.surface,
+    ink: scheme.seed.ink,
+  }
   let surface = active_seed.surface
   let ink = active_seed.ink
-  let scheme = cfg.scheme(cfg.is_dark, cfg.enforce_wcag)
   let spec = cfg.spec()
   let semantic_spec = cfg.semantic_spec()
 
@@ -874,7 +920,7 @@ pub fn compute_studio_json(config_json : String) -> String {
     _ => @TailwindTokens.ContrastTarget::Standard
   }
   let chrome_scheme = @TailwindTokens.apply_contrast_target(
-    @ColorsDesign.generate_surface_scheme(cfg.seed(cfg.is_dark, true)),
+    @ColorsDesign.generate_surface_scheme({ ..active_seed, enforce_wcag: true, }),
     chrome_target,
   )
   let chrome_tokens = @TailwindTokens.surface_scheme_to_token_map(chrome_scheme)
@@ -888,18 +934,18 @@ pub fn compute_studio_json(config_json : String) -> String {
       cfg.is_dark,
       fn(c) { cfg.display(c) },
     ) +
-    "[data-ds-preview] * { corner-shape: " +
+    "[data-ds-preview] *:not(.rounded-full) { corner-shape: " +
     corner_shape_css(cfg.shape.corner_curve) +
     "; }\n" +
     style_vars_css("[data-ds-preview]", spec)
 
   // Six-hue Stripe matrix
   let hues : Array[Json] = [
-    hue_row_json("Accent", cfg.accent, surface, cfg),
-    hue_row_json("Success", cfg.success, surface, cfg),
-    hue_row_json("Warning", cfg.warning, surface, cfg),
-    hue_row_json("Danger", cfg.danger, surface, cfg),
-    hue_row_json("Info", cfg.info, surface, cfg),
+    hue_row_json("Accent", active_seed.accent, surface, cfg),
+    hue_row_json("Success", active_seed.success, surface, cfg),
+    hue_row_json("Warning", active_seed.warning, surface, cfg),
+    hue_row_json("Danger", active_seed.danger, surface, cfg),
+    hue_row_json("Info", active_seed.info, surface, cfg),
     hue_row_json("Neutral", ink, surface, cfg),
   ]
 
@@ -1020,9 +1066,10 @@ pub fn compute_studio_json(config_json : String) -> String {
 
   // app-shell palette: derived vs pinned slots for the active appearance
   let auto_pal = @TailwindTokens.SemanticPalette::from_scheme(
-    @TailwindTokens.apply_contrast_target(
-      @ColorsDesign.generate_surface_scheme(active_seed),
-      cfg.target,
+    @TailwindTokens.solve_surface_scheme(
+      active_seed,
+      target=cfg.target,
+      surface=cfg.shape.surface,
     ),
   )
   let pal = cfg.semantic_palette(scheme, cfg.is_dark)
@@ -1416,6 +1463,29 @@ pub fn style_presets_json() -> String {
       ])
     })
     let s = r.shape
+    let radii : Map[String, Json] = Map([])
+    for k in ["control", "card", "panel"] {
+      match r.radii.get(k) {
+        Some(v) => radii[k] = Json::number(v)
+        None => ()
+      }
+    }
+    let dark : Map[String, Json] = Map([
+      ("surface", hex(r.dark_seed.surface)),
+      ("ink", hex(r.dark_seed.ink)),
+    ])
+    for
+      pair in [
+        ("accent", r.light_seed.accent, r.dark_seed.accent),
+        ("success", r.light_seed.success, r.dark_seed.success),
+        ("warning", r.light_seed.warning, r.dark_seed.warning),
+        ("danger", r.light_seed.danger, r.dark_seed.danger),
+        ("info", r.light_seed.info, r.dark_seed.info),
+      ] {
+      if pair.1 != pair.2 {
+        dark[pair.0] = hex(pair.2)
+      }
+    }
     let config : Map[String, Json] = Map([
       ("name", Json::string(r.name)),
       ("accent", hex(r.light_seed.accent)),
@@ -1425,6 +1495,7 @@ pub fn style_presets_json() -> String {
       ("info", hex(r.light_seed.info)),
       ("contrast", Json::number(r.light_seed.contrast)),
       ("isDark", Json::boolean(r.prefers_dark)),
+      ("target", Json::string(r.target.name())),
       (
         "light",
         Json::object(
@@ -1434,15 +1505,7 @@ pub fn style_presets_json() -> String {
           ]),
         ),
       ),
-      (
-        "dark",
-        Json::object(
-          Map([
-            ("surface", hex(r.dark_seed.surface)),
-            ("ink", hex(r.dark_seed.ink)),
-          ]),
-        ),
-      ),
+      ("dark", Json::object(dark)),
       (
         "shape",
         Json::object(
@@ -1459,6 +1522,7 @@ pub fn style_presets_json() -> String {
             ("depth", Json::number(s.depth)),
             ("texture", Json::string(s.texture.name())),
             ("textureStrength", Json::number(s.texture_strength)),
+            ("radii", Json::object(radii)),
           ]),
         ),
       ),

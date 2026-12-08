@@ -31,6 +31,10 @@ pub fn css_ident_safe(StringView) -> String
 
 pub fn css_value_safe(StringView) -> String
 
+pub fn cupertino_glass_design_system() -> DesignSystemSpec
+
+pub fn cupertino_glass_recipe() -> StyleRecipe
+
 pub fn default_design_parts() -> Map[String, String]
 
 pub fn default_design_system() -> DesignSystemSpec
@@ -49,6 +53,10 @@ pub fn ease_timing_css(StringView) -> String?
 
 pub fn eightbit_design_system() -> DesignSystemSpec
 
+pub fn fluent_mica_design_system() -> DesignSystemSpec
+
+pub fn fluent_mica_recipe() -> StyleRecipe
+
 pub fn font_slot_for(Int32, Bool, Bool) -> Int32?
 
 pub fn font_slot_for_weight(Int32, Int32, Bool) -> Int32?
@@ -66,6 +74,10 @@ pub fn joyful_tactile_design_system() -> DesignSystemSpec
 pub fn joyful_tactile_recipe() -> StyleRecipe
 
 pub fn leading_multiple(StringView) -> Double?
+
+pub fn material_tonal_design_system() -> DesignSystemSpec
+
+pub fn material_tonal_recipe(accent? : @Colors.Color) -> StyleRecipe
 
 pub fn normalize_font_family_stack(StringView) -> String
 
@@ -107,6 +119,8 @@ pub fn semantic_token_map(@ColorsDesign.SurfaceScheme, SemanticPalette) -> Map[S
 
 pub fn shadcn_design_system() -> DesignSystemSpec
 
+pub fn solve_surface_scheme(@ColorsDesign.ThemeSeed, target? : ContrastTarget, surface? : SurfaceStyle) -> @ColorsDesign.SurfaceScheme
+
 pub fn spacing_defaults() -> Array[(String, Double)]
 
 pub fn spacing_px(StringView) -> Double?
@@ -127,6 +141,8 @@ pub fn style_recipes() -> Array[StyleRecipe]
 
 pub fn surface_edge_tokens(@ColorsDesign.SurfaceScheme, ThemeShape) -> Map[String, UInt32]
 
+pub fn surface_material_tokens(@ColorsDesign.SurfaceScheme, ThemeShape) -> Map[String, UInt32]
+
 pub fn surface_scheme_to_token_map(@ColorsDesign.SurfaceScheme) -> Map[String, UInt32]
 
 pub fn text_scale_entry(StringView) -> (Double, Double)?
@@ -134,6 +150,10 @@ pub fn text_scale_entry(StringView) -> (Double, Double)?
 pub fn text_scale_v4_defaults() -> Array[(String, Double, Double)]
 
 pub fn text_size_px(StringView) -> Double?
+
+pub fn tonal_role_tokens(@Colors.Color, dark? : Bool) -> Map[String, UInt32]
+
+pub fn tonal_surface_scheme(@ColorsDesign.ThemeSeed, target? : ContrastTarget) -> @ColorsDesign.SurfaceScheme
 
 pub fn tracking_em(StringView) -> Double?
 
@@ -644,12 +664,14 @@ pub(all) struct StyleRecipe {
   prefers_dark : Bool
   target : ContrastTarget
   shape : ThemeShape
+  radii : Map[String, Double]
   type_scale : Double
   type_leading : Double
   durations : Map[String, Double]
   springs : Map[String, (Double, Double, Double)]
 }
 pub fn StyleRecipe::design_system(Self) -> DesignSystemSpec
+pub fn StyleRecipe::scheme(Self, dark? : Bool) -> @ColorsDesign.SurfaceScheme
 pub fn StyleRecipe::semantic_design_system(Self) -> DesignSystemSpec
 pub fn StyleRecipe::tokens_patch(Self) -> DesignTokensPatch
 
@@ -658,6 +680,9 @@ pub(all) enum SurfaceStyle {
   Soft
   Tactile
   Pixel
+  Tonal
+  Glass
+  Mica
 }
 pub fn SurfaceStyle::name(Self) -> String
 pub fn SurfaceStyle::parse(StringView) -> Self
@@ -735,6 +760,16 @@ pub fn ThemeShape::radii(Self) -> Map[String, Double]
 pub fn ThemeShape::shadows(Self) -> Map[String, Array[BoxShadowSpec]]
 pub fn ThemeShape::style_vars(Self) -> Map[String, String]
 pub fn ThemeShape::to_patch(Self) -> DesignTokensPatch
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TonalPalettes {
+  primary : @ColorsDesign.TonalPalette
+  secondary : @ColorsDesign.TonalPalette
+  tertiary : @ColorsDesign.TonalPalette
+  neutral : @ColorsDesign.TonalPalette
+  neutral_variant : @ColorsDesign.TonalPalette
+}
+pub fn TonalPalettes::from_seed(@Colors.Color) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum TransformOp {

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Features (`TailwindTokens` · platform surface styles)
+- **Three more `SurfaceStyle`s**: `Tonal`, `Glass`, `Mica` (keywords `tonal` / `glass` / `mica`), each with its own elevation ladder, press behavior, edge tokens, and style vars.
+- **HCT tonal engine** (`surface_materials.mbt`, on `opraying/colors` CAM16 + HCT): `TonalPalettes::from_seed` (primary / secondary / tertiary / neutral / neutral-variant), `tonal_role_tokens(seed, dark~)` (`surface-container-lowest`…`highest`, `on-surface`, `primary-container`, `outline`, …), and `tonal_surface_scheme(seed, target~)`, which solves a whole `SurfaceScheme` from the accent alone.
+- `solve_surface_scheme(seed, target~, surface~)` picks the scheme solver for a style, and `surface_material_tokens(scheme, shape)` adds the style's color tokens (tonal roles, translucent glass materials, lifted mica layers). `generate_tailwind_theme` and `StyleRecipe` use both.
+- New role shadows `field` / `field-focus`, color tokens `window`, `highlight`, `lowlight`, `field-edge`, `field-active`, `focus-halo`, and style vars `label-weight`, `hover-filter`, `state-hover`, `state-press`, `surface-backdrop`, `canvas-image`, `inactive-filter` — present in every style, so one class list works under all of them.
+- **Recipes**: `material_tonal_recipe(accent~)`, `cupertino_glass_recipe()`, `fluent_mica_recipe()` with cached presets `material_tonal_design_system()`, `cupertino_glass_design_system()`, `fluent_mica_design_system()`; `style_recipes()` now returns five. `StyleRecipe` gains `radii` (explicit overrides) and `scheme(dark~)`.
+
+### Changed (`Tailwind`)
+- An inset shadow layer painted by a token keeps that token when `--tw-shadow-color` recolors the shadow (`shadow-(--shadow-control)` on a filled button keeps its top highlight). Layers without a token, and `inset-shadow-*`, are unchanged.
+
+### Breaking (struct literals only)
+- `StyleRecipe` gained `radii`; `SurfaceStyle` gained three variants (exhaustive matches must handle them).
+
+### Color System Studio
+- Five signature styles side by side: Cartridge, Tokyo 90s, **Material 3**, **Apple HIG**, **WinUI 3**. Under Material 3 the Accent seed re-derives every surface through HCT live. `dark` may carry its own `accent` / semantic seeds (system colors differ by appearance), and style presets apply their own contrast target.
+- Preview classes gained token-driven state layers, field indicators, backdrop blur, a canvas backdrop, and the inactive-window filter; continuous corners no longer reshape `rounded-full` elements.
+
 ### Features (`TailwindTokens` · style personality)
 - **Token-painted shadows**: `BoxShadowSpec` gains `token` (`BoxShadowSpec::new(token="edge")`). A layer with a token compiles to `var(--color-<token>)` (inside `var(--tw-shadow-color, …)` for utilities), so one hard-edge shadow follows the light and dark palettes; `color` stays as the fallback and `DesignSystemSpec::resolve_shadow_layers(layers, dark~)` bakes it for native renderers (`TailwindRules::apply` does this automatically). JSON (`"token"`), `to_moonbit_source`, `parse_box_shadow`, and the cache key all carry it.
 - **`DesignTokens.vars`** (`Map[String, String]`, patchable): free-form, sanitized CSS custom properties for style personality without a typed dimension. Emitted by `to_css_variables_stylesheet`, `to_tailwind_v4_theme_css`, JSON, and `to_moonbit_source`; read with `DesignSystemSpec::resolve_var` / `write_vars_css`.

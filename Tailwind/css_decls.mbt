@@ -43,8 +43,15 @@ fn css_shadow_layers_var(
   for l in layers {
     let inset_kw = if l.inset || default_inset { "inset " } else { "" }
     let rgba = l.color_css()
+    // An inset layer painted by a token inside an outer shadow is a
+    // highlight or indicator: recoloring the shadow leaves it alone.
+    let color = if l.inset && !default_inset && l.token.length() > 0 {
+      rgba
+    } else {
+      "var(\{color_var}, \{rgba})"
+    }
     parts.push(
-      "\{inset_kw}\{l.dx}px \{l.dy}px \{l.blur}px \{l.spread}px var(\{color_var}, \{rgba})",
+      "\{inset_kw}\{l.dx}px \{l.dy}px \{l.blur}px \{l.spread}px \{color}",
     )
   }
   parts.join(", ")

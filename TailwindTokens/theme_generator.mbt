@@ -109,6 +109,8 @@ pub fn surface_scheme_to_token_map(
     ),
     ("inactive-accent", color_to_u32(scheme.text_tertiary)),
     ("field", color_to_u32(scheme.control)),
+    // Backdrop of a whole app window (translucent under `Glass` / `Mica`).
+    ("window", color_to_u32(scheme.surface)),
   ])
 }
 
@@ -117,11 +119,13 @@ pub fn surface_scheme_to_token_map(
 /// from light and dark `@ColorsDesign.ThemeSeed`s (combining Codex surface
 /// topology with Stripe OKLCH perceptual mixing and WCAG contrast guarantees).
 ///
-/// `target` re-solves both schemes with `apply_contrast_target` (the default
-/// `Standard` keeps the stock solver output) and `shape`, when supplied,
-/// overrides spacing, radii, corner curve, border widths, fonts, shadows,
-/// press offsets, and style vars. Both palettes always carry the
-/// `surface_edge_tokens` of the shape (the default `Soft` shape when none is given).
+/// Both schemes are solved by `solve_surface_scheme` for the shape's surface
+/// style under `target` (the default `Standard` keeps the stock solver
+/// output) and `shape`, when supplied, overrides spacing, radii, corner
+/// curve, border widths, fonts, shadows, press offsets, and style vars. Both
+/// palettes always carry the `surface_edge_tokens` and
+/// `surface_material_tokens` of the shape (the default `Soft` shape when
+/// none is given).
 /// `tokens_patch` is applied last, for dimensions `ThemeShape` does not model
 /// (type scale, durations, springs, individual radii or border widths).
 pub fn generate_tailwind_theme(
@@ -132,25 +136,21 @@ pub fn generate_tailwind_theme(
   shape? : ThemeShape,
   tokens_patch? : DesignTokensPatch,
 ) -> DesignSystemSpec {
-  let light_scheme = apply_contrast_target(
-    @ColorsDesign.generate_surface_scheme(light_seed),
-    target,
-  )
-  let dark_scheme = apply_contrast_target(
-    @ColorsDesign.generate_surface_scheme(dark_seed),
-    target,
-  )
-  let base = shadcn_design_system()
   let edge_shape = match shape {
     Some(s) => s
     None => ThemeShape::new()
   }
+  let surface = edge_shape.surface
+  let light_scheme = solve_surface_scheme(light_seed, target~, surface~)
+  let dark_scheme = solve_surface_scheme(dark_seed, target~, surface~)
+  let base = shadcn_design_system()
   let light_map = surface_scheme_to_token_map(light_scheme)
-  surface_edge_tokens(light_scheme, edge_shape).each(fn(k, v) {
-    light_map[k] = v
-  })
   let dark_map = surface_scheme_to_token_map(dark_scheme)
-  surface_edge_tokens(dark_scheme, edge_shape).each(fn(k, v) { dark_map[k] = v })
+  for pair in [(light_scheme, light_map), (dark_scheme, dark_map)] {
+    let (scheme, map) = pair
+    surface_edge_tokens(scheme, edge_shape).each(fn(k, v) { map[k] = v })
+    surface_material_tokens(scheme, edge_shape).each(fn(k, v) { map[k] = v })
+  }
   let colors = base.extend_spec(name~, tokens_patch={
     ..DesignTokensPatch::empty(),
     light: Some(light_map),
@@ -566,15 +566,30 @@ pub(all) enum SurfaceStyle {
   /// Zero-blur diagonal offset shadows with a contrasting second layer;
   /// press slides the face into its shadow.
   Pixel
+  /// Tonal surface containers derived from the accent in HCT (CAM16 hue and
+  /// chroma, L* tone) replace borders; two-layer key + ambient elevation,
+  /// currentColor state layers on hover and press.
+  Tonal
+  /// Translucent materials over a blurred backdrop: hairline translucent
+  /// borders, a specular top highlight, layered contact + ambient shadows,
+  /// and controls that desaturate when their window is inactive.
+  Glass
+  /// Quiet neutral layers lifted from the canvas: a 1px top highlight and a
+  /// darker bottom edge on every control, and a 2px accent indicator under
+  /// focused fields.
+  Mica
 }
 
 ///|
-/// Parse a surface style keyword (`soft`, `tactile`, `pixel`); unknown
-/// keywords fall back to `Soft`.
+/// Parse a surface style keyword (`soft`, `tactile`, `pixel`, `tonal`,
+/// `glass`, `mica`); unknown keywords fall back to `Soft`.
 pub fn SurfaceStyle::parse(s : StringView) -> SurfaceStyle {
   match s.to_owned().trim().to_lower() {
     "tactile" | "lip" | "raised" => Tactile
     "pixel" | "offset" | "hard" => Pixel
+    "tonal" | "hct" => Tonal
+    "glass" | "vibrancy" | "translucent" => Glass
+    "mica" | "acrylic" | "layered" => Mica
     _ => Soft
   }
 }
@@ -586,6 +601,9 @@ pub fn SurfaceStyle::name(self : SurfaceStyle) -> String {
     Soft => "soft"
     Tactile => "tactile"
     Pixel => "pixel"
+    Tonal => "tonal"
+    Glass => "glass"
+    Mica => "mica"
   }
 }
 
@@ -780,14 +798,24 @@ fn ambient_layer(
 
 ///|
 /// Resolve the elevation ladder (`2xs`..`2xl`) plus the role shadows
-/// `control`, `control-hover`, `control-pressed`, `card`, and `card-hover`
-/// for this shape's `surface` style.
+/// `control`, `control-hover`, `control-pressed`, `card`, `card-hover`,
+/// `field`, and `field-focus` for this shape's `surface` style.
 ///
 /// - `Soft`: the default Tailwind v4 ladder scaled by `shadow_strength`.
 /// - `Tactile`: a solid `depth`px bottom lip painted by the `edge` color
 ///   token, with a soft ambient shadow under the higher steps.
 /// - `Pixel`: zero-blur `depth`px diagonal offsets painted by `edge`, with a
 ///   second `edge-accent` layer on cards and the higher steps.
+/// - `Tonal`: two-layer key + ambient elevation levels; controls rest flat
+///   and gain level 1 on hover, focused fields thicken their outline.
+/// - `Glass`: an inset `highlight` on top of a tight contact shadow and a
+///   wide ambient one; focused fields get a soft `focus-halo`.
+/// - `Mica`: an inset `highlight` plus a 1px `edge` under every control,
+///   and an inset bottom indicator on fields (`field-edge`, 2px `primary`
+///   when focused).
+///
+/// Inset layers painted by a token keep their color when a utility recolors
+/// the shadow, so highlights and indicators survive on filled controls.
 pub fn ThemeShape::shadows(
   self : ThemeShape,
 ) -> Map[String, Array[BoxShadowSpec]] {
@@ -795,7 +823,23 @@ pub fn ThemeShape::shadows(
     Soft => self.soft_shadows()
     Tactile => self.tactile_shadows()
     Pixel => self.pixel_shadows()
+    Tonal => self.tonal_shadows()
+    Glass => self.glass_shadows()
+    Mica => self.mica_shadows()
   }
+}
+
+///|
+/// A 2px `ring`-colored halo: the focus treatment of fields in the styles
+/// that do not define their own.
+fn ring_focus_shadows() -> Array[(String, Array[BoxShadowSpec])] {
+  [
+    ("field", []),
+    (
+      "field-focus",
+      [BoxShadowSpec::new(spread=2.0, color=EDGE_FALLBACK, token="ring")],
+    ),
+  ]
 }
 
 ///|
@@ -811,20 +855,26 @@ fn ThemeShape::tactile_shadows(
       [edge_layer(0.0, round_px(n), "edge")]
     }
   }
-  Map([
-    ("2xs", lip((d * 0.25).max(1.0).min(d))),
-    ("xs", lip((d * 0.5).max(1.0).min(d))),
-    ("sm", lip(d * 0.75)),
-    ("md", lip(d) + ambient_layer(d + 4.0, 12.0, -2.0, 0.10 * a)),
-    ("lg", lip(d + 2.0) + ambient_layer(d + 12.0, 24.0, -6.0, 0.16 * a)),
-    ("xl", lip(d + 4.0) + ambient_layer(d + 20.0, 36.0, -8.0, 0.20 * a)),
-    ("2xl", lip(d + 6.0) + ambient_layer(d + 28.0, 56.0, -12.0, 0.28 * a)),
-    ("control", lip(d)),
-    ("control-hover", lip(d + 2.0)),
-    ("control-pressed", []),
-    ("card", lip(d)),
-    ("card-hover", lip(d + 2.0) + ambient_layer(d + 12.0, 24.0, -6.0, 0.14 * a)),
-  ])
+  Map(
+    [
+      ("2xs", lip((d * 0.25).max(1.0).min(d))),
+      ("xs", lip((d * 0.5).max(1.0).min(d))),
+      ("sm", lip(d * 0.75)),
+      ("md", lip(d) + ambient_layer(d + 4.0, 12.0, -2.0, 0.10 * a)),
+      ("lg", lip(d + 2.0) + ambient_layer(d + 12.0, 24.0, -6.0, 0.16 * a)),
+      ("xl", lip(d + 4.0) + ambient_layer(d + 20.0, 36.0, -8.0, 0.20 * a)),
+      ("2xl", lip(d + 6.0) + ambient_layer(d + 28.0, 56.0, -12.0, 0.28 * a)),
+      ("control", lip(d)),
+      ("control-hover", lip(d + 2.0)),
+      ("control-pressed", []),
+      ("card", lip(d)),
+      (
+        "card-hover",
+        lip(d + 2.0) + ambient_layer(d + 12.0, 24.0, -6.0, 0.14 * a),
+      ),
+      ..ring_focus_shadows(),
+    ],
+  )
 }
 
 ///|
@@ -849,20 +899,23 @@ fn ThemeShape::pixel_shadows(
       ]
     }
   }
-  Map([
-    ("2xs", one((d * 0.34).max(1.0).min(d))),
-    ("xs", one((d * 0.67).max(1.0).min(d))),
-    ("sm", one(d)),
-    ("md", one(d + 1.0)),
-    ("lg", two(d + 1.0)),
-    ("xl", two(d + 3.0)),
-    ("2xl", two(d + 5.0)),
-    ("control", one(d)),
-    ("control-hover", one(d + 2.0)),
-    ("control-pressed", []),
-    ("card", two(d + 1.0)),
-    ("card-hover", two(d + 3.0)),
-  ])
+  Map(
+    [
+      ("2xs", one((d * 0.34).max(1.0).min(d))),
+      ("xs", one((d * 0.67).max(1.0).min(d))),
+      ("sm", one(d)),
+      ("md", one(d + 1.0)),
+      ("lg", two(d + 1.0)),
+      ("xl", two(d + 3.0)),
+      ("2xl", two(d + 5.0)),
+      ("control", one(d)),
+      ("control-hover", one(d + 2.0)),
+      ("control-pressed", []),
+      ("card", two(d + 1.0)),
+      ("card-hover", two(d + 3.0)),
+      ..ring_focus_shadows(),
+    ],
+  )
 }
 
 ///|
@@ -893,6 +946,9 @@ fn ThemeShape::soft_shadows(
   out["control-hover"] = out.get("sm").unwrap_or([])
   out["control-pressed"] = out.get("2xs").unwrap_or([])
   out["card-hover"] = out.get("lg").unwrap_or([])
+  for pair in ring_focus_shadows() {
+    out[pair.0] = pair.1
+  }
   out
 }
 
@@ -907,6 +963,8 @@ pub fn ThemeShape::press_numbers(self : ThemeShape) -> Map[String, Double] {
     Soft => (0.0, -1.0, 0.0, 0.0)
     Tactile => (0.0, -2.0, 0.0, d)
     Pixel => (-2.0, -2.0, d, d)
+    // Platform styles answer in place: state layers, scale, and shadow.
+    Tonal | Glass | Mica => (0.0, 0.0, 0.0, 0.0)
   }
   Map([("lift-x", lx), ("lift-y", ly), ("press-x", px), ("press-y", py)])
 }
@@ -929,9 +987,75 @@ fn css_num(x : Double) -> String {
 /// - `ease-stage` / `stage-stagger`: easing and per-panel delay of stage
 ///   (curtain) transitions; pair with the `curtain` duration token.
 /// - `stage-clip`: the closed `clip-path` an overlay wipes open from.
+/// - `label-weight`: `font-weight` of button and chip labels.
+/// - `hover-filter`: `filter` of a hovered filled control.
+/// - `state-hover` / `state-press`: a `background-image` state layer drawn
+///   over a hovered / pressed control (`none` when the style has no layer).
+/// - `surface-backdrop`: `backdrop-filter` of cards, popovers, and windows.
+/// - `canvas-image`: ambient `background-image` behind the whole canvas,
+///   which translucent surfaces pick up.
+/// - `inactive-filter`: `filter` of a window that lost focus.
 pub fn ThemeShape::style_vars(self : ThemeShape) -> Map[String, String] {
-  let out : Map[String, String] = Map([])
+  let out : Map[String, String] = Map([
+    ("label-weight", "600"),
+    ("hover-filter", "brightness(1.1)"),
+    ("state-hover", "none"),
+    ("state-press", "none"),
+    ("surface-backdrop", "none"),
+    ("canvas-image", "none"),
+    ("inactive-filter", "none"),
+  ])
+  let layer = fn(color : String) -> String {
+    "linear-gradient(\{color}, \{color})"
+  }
+  let soft_stage = fn(ease : String) {
+    out["display-shadow"] = "none"
+    out["label-case"] = "none"
+    out["ease-stage"] = ease
+    out["stage-stagger"] = "0ms"
+    out["stage-clip"] = "inset(-200px)"
+  }
   match self.surface {
+    Tonal => {
+      soft_stage("cubic-bezier(0.2, 0, 0, 1)")
+      out["press-scale"] = "0.96"
+      out["label-tracking"] = "0.01em"
+      out["label-weight"] = "500"
+      out["hover-filter"] = "none"
+      out["state-hover"] = layer(
+        "color-mix(in srgb, currentColor 8%, transparent)",
+      )
+      out["state-press"] = layer(
+        "color-mix(in srgb, currentColor 12%, transparent)",
+      )
+    }
+    Glass => {
+      soft_stage("cubic-bezier(0.32, 0.72, 0, 1)")
+      out["press-scale"] = "0.97"
+      out["label-tracking"] = "-0.01em"
+      out["label-weight"] = "500"
+      out["hover-filter"] = "brightness(1.05)"
+      out["state-press"] = layer("rgba(0, 0, 0, 0.12)")
+      out["surface-backdrop"] = "blur(28px) saturate(180%)"
+      out["canvas-image"] = "radial-gradient(42% 36% at 14% 16%, color-mix(in oklab, var(--color-primary) 46%, transparent), transparent 100%), radial-gradient(38% 34% at 88% 24%, color-mix(in oklab, var(--color-info) 40%, transparent), transparent 100%), radial-gradient(44% 38% at 72% 90%, color-mix(in oklab, var(--color-destructive) 16%, transparent), transparent 100%), radial-gradient(36% 32% at 20% 86%, color-mix(in oklab, var(--color-success) 18%, transparent), transparent 100%)"
+      out["inactive-filter"] = "saturate(0.3)"
+    }
+    Mica => {
+      soft_stage("cubic-bezier(0, 0, 0, 1)")
+      out["press-scale"] = "1"
+      out["label-tracking"] = "normal"
+      out["label-weight"] = "400"
+      out["hover-filter"] = "none"
+      out["state-hover"] = layer(
+        "color-mix(in srgb, var(--color-background) 10%, transparent)",
+      )
+      out["state-press"] = layer(
+        "color-mix(in srgb, var(--color-background) 20%, transparent)",
+      )
+      out["surface-backdrop"] = "blur(30px) saturate(125%)"
+      out["canvas-image"] = "linear-gradient(120deg, color-mix(in oklab, var(--color-primary) 13%, transparent), transparent 46%), linear-gradient(300deg, color-mix(in oklab, var(--color-info) 10%, transparent), transparent 52%)"
+      out["inactive-filter"] = "saturate(0.6)"
+    }
     Soft => {
       out["press-scale"] = "0.97"
       out["display-shadow"] = "none"
@@ -1013,6 +1137,14 @@ fn u32_alpha(c : @Colors.Color, alpha : Double) -> UInt32 {
 ///   the border (light) or sink below the canvas (dark).
 /// - `Pixel`: ink in light mode; in dark mode the accent and info fills
 ///   trade places for a neon clash.
+/// - `Tonal`: key (`edge`) and ambient (`edge-accent`) elevation tints.
+/// - `Glass`: a faint contact tint; fills cast a colored glow.
+/// - `Mica`: the darker bottom edge of a control, opaque under fills.
+///
+/// Every style also carries `highlight` and `lowlight` (inset top and
+/// pressed-in tints, transparent unless the style uses them), `field-edge`
+/// (the resting indicator of a field), `field-active` (the border of a
+/// focused field), and `focus-halo`.
 pub fn surface_edge_tokens(
   scheme : @ColorsDesign.SurfaceScheme,
   shape : ThemeShape,
@@ -1079,7 +1211,75 @@ pub fn surface_edge_tokens(
           out[k] = ink
         }
       }
+    Tonal => {
+      let s = shape.shadow_strength
+      let key = u32_alpha(black, (if dark { 0.40 } else { 0.20 }) * s)
+      out["edge"] = key
+      out["edge-accent"] = u32_alpha(
+        black,
+        (if dark { 0.22 } else { 0.10 }) * s,
+      )
+      out["secondary-edge"] = key
+      for pair in fills {
+        let (k, c) = pair
+        out[k] = u32_alpha(c.lerp_oklab(black, 0.4), 0.32 * s)
+      }
+    }
+    Glass => {
+      let s = shape.shadow_strength
+      let contact = u32_alpha(black, (if dark { 0.42 } else { 0.10 }) * s)
+      out["edge"] = contact
+      out["edge-accent"] = contact
+      out["secondary-edge"] = contact
+      for pair in fills {
+        let (k, c) = pair
+        out[k] = u32_alpha(c.lerp_oklab(black, 0.2), 0.34 * s)
+      }
+    }
+    Mica => {
+      let s = shape.shadow_strength
+      let lip = u32_alpha(black, (if dark { 0.22 } else { 0.16 }) * s)
+      out["edge"] = lip
+      out["edge-accent"] = lip
+      out["secondary-edge"] = lip
+      for pair in fills {
+        let (k, c) = pair
+        out[k] = color_to_u32(
+          c.lerp_oklab(black, if dark { 0.30 } else { 0.38 }),
+        )
+      }
+    }
   }
+  let white = @Colors.Color::rgb(r=255, g=255, b=255)
+  let clear : UInt32 = 0x00000000U
+  let (highlight, lowlight, field_edge, halo) = match shape.surface {
+    Glass =>
+      (
+        u32_alpha(white, if dark { 0.16 } else { 0.5 }),
+        u32_alpha(black, if dark { 0.32 } else { 0.06 }),
+        color_to_u32(scheme.border),
+        0.45,
+      )
+    Mica =>
+      (
+        u32_alpha(white, if dark { 0.09 } else { 0.08 }),
+        clear,
+        u32_alpha(scheme.text_primary, if dark { 0.54 } else { 0.45 }),
+        0.3,
+      )
+    Tonal => (clear, clear, color_to_u32(scheme.border_heavy), 0.3)
+    Soft | Tactile | Pixel => (clear, clear, color_to_u32(scheme.border), 0.3)
+  }
+  out["highlight"] = highlight
+  out["lowlight"] = lowlight
+  out["field-edge"] = field_edge
+  // Border of a focused field: the ring color, except where the indicator
+  // alone marks focus.
+  out["field-active"] = match shape.surface {
+    Mica => color_to_u32(scheme.border)
+    _ => color_to_u32(scheme.border_focus)
+  }
+  out["focus-halo"] = u32_alpha(scheme.accent, halo)
   out
 }
 
