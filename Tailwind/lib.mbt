@@ -66,7 +66,7 @@ pub using @tokens {
 ///|
 /// Return the semantic version string of `opraying/tailwind`.
 pub fn version() -> String {
-  "0.5.0"
+  "0.5.1"
 }
 
 ///|

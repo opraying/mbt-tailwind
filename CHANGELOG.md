@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1 (2026-12-09)
+
+### Fixes & Token Parity
+- **`default_design_tokens` complete semantic keys**: Added `field`, `panel`, `raised`, `surface-under`, `sidebar`, `border-soft`, `success-foreground`, `warning-foreground`, `info-foreground`, `success-soft`, `warning-soft`, `destructive-soft`, `info-soft`, `text-accent`, and `control` to `default_design_tokens` light/dark maps.
+- **`semantic_token_map` unified aliases**: Added `success-foreground`, `warning-foreground`, `info-foreground`, `success-soft`, `warning-soft`, `destructive-soft`, `info-soft`, `border-soft`, `border-heavy`, `text-accent`, `surface-under`, `control`, `tertiary-foreground`, and `sidebar-foreground` so HOLT `semantic_design_system()` specs share the same unambiguous component-recipe token vocabulary as shadcn/Tailwind v4 specs.
+- **`default_design_parts` fidelity**: Switched base parts to unambiguous `bg-primary` / `text-primary-foreground` / `bg-secondary` / `text-secondary-foreground` / `bg-card` / `border-border` / `text-foreground` / `text-muted-foreground` tokens with `shadow-(--shadow-control)`, `shadow-(--shadow-field)`, and added `success`/`warning`/`info` button variants (`sm`/`md`) and labels.
+
 ## 0.5.0 (2026-12-09)
 
 ### Fixes & Re-exports
