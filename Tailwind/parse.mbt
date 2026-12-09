@@ -634,12 +634,14 @@ fn parse_line_height_decl(design : DesignSystemSpec, v : StringView) -> TwDecl? 
           return parse_double_opt(e).map(fn(em) { SetLineHeightEm(em) })
         _ => ()
       }
-      match parse_css_length_px(t) {
-        Some(px) => return Some(SetLineHeightPoints(px))
-        None => ()
-      }
+      // A bare number is a unitless multiplier (`leading-[1.3333]` ->
+      // `line-height: 1.3333`), not a pixel length.
       match parse_double_opt(t) {
         Some(m) => return Some(SetLineHeightMult(m))
+        None => ()
+      }
+      match parse_css_length_px(t) {
+        Some(px) => return Some(SetLineHeightPoints(px))
         None => ()
       }
     }

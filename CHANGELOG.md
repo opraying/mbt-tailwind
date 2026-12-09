@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.5 (2026-12-09)
+
+### Fixes (Web ↔ native parity)
+- **Unitless arbitrary leading**: `leading-[1.3333]` is `line-height: 1.3333` (a multiplier), no longer `1.3333px`.
+- `text-*` keeps resolving its paired line-height as a length (`line_height_points`), matching the emitted `line-height: var(--tw-leading, 16px)`; 0.5.4 briefly resolved it as a ratio and is superseded.
+
 ## 0.5.3 (2026-12-09)
 
 ### Fixes (Web ↔ native parity)
