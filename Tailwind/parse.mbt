@@ -1098,6 +1098,12 @@ fn decl_deps(d : TwDecl) -> UInt32 {
     SetGradientCss(_, d) => d
     SetSafeAreaPadding(Start | End, _) => TW_DEP_SAFE_AREA | TW_DEP_RTL
     SetSafeAreaPadding(_, _) => TW_DEP_SAFE_AREA
+    SetCssProp(_, v) =>
+      if v.contains("var(") {
+        TW_DEP_THEME | TW_DEP_DARK
+      } else {
+        0U
+      }
     _ => 0U
   }
 }
@@ -1233,7 +1239,14 @@ pub fn parse_tw_classes(
             | SetTransformNone
             | SetTransition(_, _, _)
             | SetTransitionDuration(_)
-            | SetTransitionDelay(_) => has_parts = true
+            | SetTransitionDelay(_)
+            | SetCssProp(
+              "backdrop-filter"
+              | "filter"
+              | "scale"
+              | "translate",
+              _,
+            ) => has_parts = true
             _ => ()
           }
         }

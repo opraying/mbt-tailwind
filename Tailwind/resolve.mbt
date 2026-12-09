@@ -418,22 +418,7 @@ fn apply_one_decl(
     SetWillChange(v) => style.will_change = Some(v)
     SetCssProp(k, v) => {
       style.custom_props[k] = v
-      if k == "user-select" {
-        match UserSelect::parse(v) {
-          Some(mode) => {
-            let legacy : Bool? = match mode {
-              None_ => Some(false)
-              Text => Some(true)
-              Auto | All => None
-            }
-            props.user_select = legacy
-            style.user_select = legacy
-            props.user_select_mode = Some(mode)
-            style.user_select_mode = Some(mode)
-          }
-          None => ()
-        }
-      }
+      apply_arbitrary_css_prop_typed(k, v, design, style, props, parts_opt)
     }
     SetSpaceX(l) => props.space_x = Some(l)
     SetSpaceY(l) => props.space_y = Some(l)
@@ -923,11 +908,289 @@ pub fn CompiledClassList::own_text_mask(
           mask = mask | OWN_TEXT_MAX_LINES
         SetTruncate(false) => mask = mask & OWN_TEXT_MAX_LINES.lnot()
         SetTextDecoration(_) => mask = mask | OWN_TEXT_DECORATION
+        SetCssProp("font-weight", _) => mask = mask | OWN_TEXT_FONT_WEIGHT
+        SetCssProp("letter-spacing", _) => mask = mask | OWN_TEXT_LETTER_SPACING
         _ => ()
       }
     }
   }
   mask
+}
+
+///|
+/// Resolve a CSS atom, expanding `var(--name[, fallback])` against `design`.
+fn resolve_css_var_atom(design : DesignSystemSpec, raw : StringView) -> String {
+  let t = raw.trim()
+  match t.strip_prefix("var(") {
+    Some(rest) =>
+      match rest.strip_suffix(")") {
+        Some(inner) =>
+          match inner.split_once(",") {
+            Some((lhs, rhs)) => {
+              let name = lhs.trim()
+              if starts_with(name, "--") {
+                match design.resolve_var(name) {
+                  Some(v) => v
+                  None => rhs.trim().to_owned()
+                }
+              } else {
+                rhs.trim().to_owned()
+              }
+            }
+            None => {
+              let name = inner.trim()
+              if starts_with(name, "--") {
+                design.resolve_var(name).unwrap_or("")
+              } else {
+                ""
+              }
+            }
+          }
+        None => t.to_owned()
+      }
+    None => t.to_owned()
+  }
+}
+
+///|
+/// Split a CSS value on top-level ASCII whitespace and `_` separators outside `(...)`.
+fn split_top_level_css_atoms(s : StringView) -> Array[StringView] {
+  let out : Array[StringView] = []
+  let len = s.length()
+  let mut i = 0
+  let mut depth = 0
+  let is_sep = fn(cu : UInt16, d : Int32) -> Bool {
+    d == 0 && (is_ws_cu(cu) || cu == 95)
+  }
+  while i < len {
+    while i < len && is_sep(s.unsafe_get(i), depth) {
+      i = i + 1
+    }
+    if i >= len {
+      break
+    }
+    let start = i
+    while i < len {
+      let cu = s.unsafe_get(i)
+      if cu == 40 {
+        depth = depth + 1
+      } else if cu == 41 && depth > 0 {
+        depth = depth - 1
+      } else if is_sep(cu, depth) {
+        break
+      }
+      i = i + 1
+    }
+    out.push(s.clamped_view(start~, end=i))
+  }
+  out
+}
+
+///|
+/// Parse a unitless multiplier or `%` factor (e.g. `"1.25"` -> `1.25`, `"180%"` -> `1.8`).
+fn parse_css_factor_num(raw : StringView) -> Double? {
+  let t = raw.trim()
+  match t.strip_suffix("%") {
+    Some(p) => parse_double_opt(p).map(fn(v) { v / 100.0 })
+    None => parse_double_opt(t)
+  }
+}
+
+///|
+/// Parse space-separated CSS filter functions into a `FilterSpec`.
+fn parse_css_filter_into(rv : StringView, target : FilterSpec) -> Unit {
+  for tok in split_top_level_css_atoms(rv) {
+    match tok.split_once("(") {
+      Some((fn_name, rest)) =>
+        match rest.strip_suffix(")") {
+          Some(arg) =>
+            match fn_name.trim() {
+              "blur" =>
+                if parse_css_length_px(arg) is Some(px) {
+                  target.blur_px = Some(px)
+                }
+              "brightness" =>
+                if parse_css_factor_num(arg) is Some(v) {
+                  target.brightness = Some(v)
+                }
+              "saturate" =>
+                if parse_css_factor_num(arg) is Some(v) {
+                  target.saturate = Some(v)
+                }
+              "contrast" =>
+                if parse_css_factor_num(arg) is Some(v) {
+                  target.contrast = Some(v)
+                }
+              "opacity" =>
+                if parse_css_factor_num(arg) is Some(v) {
+                  target.opacity = Some(v)
+                }
+              "grayscale" =>
+                if parse_css_factor_num(arg) is Some(v) {
+                  target.grayscale = Some(v)
+                }
+              _ => ()
+            }
+          None => ()
+        }
+      None => ()
+    }
+  }
+}
+
+///|
+fn parse_translate_atom(raw : StringView, is_y : Bool) -> TransformOp? {
+  let t = raw.trim()
+  if t.is_empty() || t == "none" {
+    return None
+  }
+  match t.strip_suffix("%") {
+    Some(p) =>
+      return match parse_double_opt(p) {
+        Some(pct) =>
+          Some(
+            if is_y {
+              TranslateYPercent(pct)
+            } else {
+              TranslateXPercent(pct)
+            },
+          )
+        None => None
+      }
+    None => ()
+  }
+  match parse_css_length_px(t) {
+    Some(px) => Some(if is_y { TranslateY(px) } else { TranslateX(px) })
+    None => None
+  }
+}
+
+///|
+/// Project arbitrary `[prop:val]` / `var(--...)` declarations into typed
+/// `ResolvedStyle` & `ClassProps` fields so native backends receive design tokens.
+fn apply_arbitrary_css_prop_typed(
+  k : String,
+  v : String,
+  design : DesignSystemSpec,
+  style : ResolvedStyle,
+  props : ClassProps,
+  parts_opt : AccumParts?,
+) -> Unit {
+  match k {
+    "user-select" =>
+      match UserSelect::parse(v) {
+        Some(mode) => {
+          let legacy : Bool? = match mode {
+            None_ => Some(false)
+            Text => Some(true)
+            Auto | All => None
+          }
+          props.user_select = legacy
+          style.user_select = legacy
+          props.user_select_mode = Some(mode)
+          style.user_select_mode = Some(mode)
+        }
+        None => ()
+      }
+    "text-transform" => {
+      let rv = resolve_css_var_atom(design, v)
+      match rv.trim() {
+        "uppercase" => style.text_transform = Some(TextTransform::Uppercase)
+        "lowercase" => style.text_transform = Some(TextTransform::Lowercase)
+        "capitalize" => style.text_transform = Some(TextTransform::Capitalize)
+        "none" => style.text_transform = Some(TextTransform::None_)
+        _ => ()
+      }
+    }
+    "font-weight" => {
+      let rv = resolve_css_var_atom(design, v)
+      let trimmed = rv.trim()
+      let w_opt = match @tokens.font_weight_value(trimmed) {
+        Some(w) => Some(w)
+        None =>
+          match parse_int_opt(trimmed) {
+            Some(n) if n >= 100 && n <= 1000 => Some(n)
+            _ => None
+          }
+      }
+      if w_opt is Some(w) {
+        style.font_weight = Some(w)
+        style.own_text_mask = style.own_text_mask | OWN_TEXT_FONT_WEIGHT
+      }
+    }
+    "letter-spacing" => {
+      let rv = resolve_css_var_atom(design, v)
+      let trimmed = rv.trim()
+      if trimmed == "normal" {
+        style.letter_spacing = Some(0.0)
+        style.letter_spacing_em = None
+        style.own_text_mask = style.own_text_mask | OWN_TEXT_LETTER_SPACING
+      } else {
+        match trimmed.strip_suffix("em") {
+          Some(e) if !trimmed.has_suffix("rem") =>
+            if parse_double_opt(e) is Some(em) {
+              style.letter_spacing_em = Some(em)
+              style.own_text_mask = style.own_text_mask |
+                OWN_TEXT_LETTER_SPACING
+            }
+          _ =>
+            if parse_css_length_px(trimmed) is Some(px) {
+              style.letter_spacing = Some(px)
+              style.letter_spacing_em = None
+              style.own_text_mask = style.own_text_mask |
+                OWN_TEXT_LETTER_SPACING
+            }
+        }
+      }
+    }
+    "text-shadow" => {
+      let rv = resolve_css_var_atom(design, v)
+      let trimmed = rv.trim()
+      if trimmed.is_empty() || trimmed == "none" {
+        style.text_shadow = None
+      } else {
+        style.text_shadow = Some(trimmed.to_owned())
+      }
+    }
+    "backdrop-filter" => {
+      let rv = resolve_css_var_atom(design, v)
+      let trimmed = rv.trim()
+      if !trimmed.is_empty() && trimmed != "none" && parts_opt is Some(parts) {
+        parse_css_filter_into(trimmed, ensure_backdrop_filter(parts))
+      }
+    }
+    "filter" => {
+      let rv = resolve_css_var_atom(design, v)
+      let trimmed = rv.trim()
+      if !trimmed.is_empty() && trimmed != "none" && parts_opt is Some(parts) {
+        parse_css_filter_into(trimmed, ensure_filter(parts))
+      }
+    }
+    "scale" => {
+      let rv = resolve_css_var_atom(design, v)
+      if parts_opt is Some(parts) && parse_double_opt(rv.trim()) is Some(s) {
+        parts.transforms.push(ScaleX(s))
+        parts.transforms.push(ScaleY(s))
+      }
+    }
+    "translate" =>
+      if parts_opt is Some(parts) {
+        let atoms = split_top_level_css_atoms(v)
+        if atoms.length() >= 1 {
+          let x_rv = resolve_css_var_atom(design, atoms[0])
+          if parse_translate_atom(x_rv, false) is Some(op_x) {
+            parts.transforms.push(op_x)
+          }
+        }
+        if atoms.length() >= 2 {
+          let y_rv = resolve_css_var_atom(design, atoms[1])
+          if parse_translate_atom(y_rv, true) is Some(op_y) {
+            parts.transforms.push(op_y)
+          }
+        }
+      }
+    _ => ()
+  }
 }
 
 ///|

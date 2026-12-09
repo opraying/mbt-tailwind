@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.7 (2026-12-09)
+
+### Fixes (Web ↔ native parity)
+- **Typed `DesignSystemSpec` `var(--...)` evaluation for arbitrary CSS properties**: `SetCssProp` now evaluates `var(--...)` tokens (`--label-case`, `--label-weight`, `--label-tracking`, `--display-shadow`, `--surface-backdrop`, `--hover-filter`, `--press-scale`, `--lift-x`/`--lift-y`) against `DesignSystemSpec` and writes typed `ResolvedStyle` fields (`text_transform`, `font_weight`, `letter_spacing`, `letter_spacing_em`, `text_shadow`, `filter`, `backdrop_filter`, `transforms`), marks `TW_DEP_THEME | TW_DEP_DARK` dependencies, and keeps CSS output (`TailwindSheet`) unchanged.
+
 ## Unreleased
 
 ### Performance (no output changes)

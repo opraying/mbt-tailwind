@@ -349,7 +349,7 @@ pub fn semantic_design_system(
     let (scheme, map) = pair
     surface_edge_tokens(scheme, edge_shape).each(fn(k, v) { map[k] = v })
     // Merge platform surface material tokens (Tonal roles, translucent Glass
-    // surfaces, lifted Mica layers), preserving the two HOLT app-shell keys
+    // surfaces, lifted Mica layers), preserving the two app-shell keys
     // whose semantics differ from shadcn (`accent` = brand fill, `muted` =
     // secondary text).
     surface_material_tokens(scheme, edge_shape).each(fn(k, v) {
