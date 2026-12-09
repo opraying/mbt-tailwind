@@ -7,6 +7,9 @@
 
 ## Unreleased
 
+### Moved
+- The browser color studio (`examples/color-system-studio`) now lives at `ColorStudio/` in `opraying/design-studio`. Entries below keep the path it had in that release.
+
 ### Performance (no output changes)
 - `cn_merge` / `cn_merge_all`: no per-token conflict-key strings, `Map` entries or tuples. Conflicts are tracked in a small chained hash table over the kept tokens, keyed by the virtual `prefix:family` key (hashed and compared in place); dropped tokens are flagged instead of `Map::remove`d; supersede (shorthand → longhand) lists are shared static tables; border-side families are static literals; a single class with no whitespace returns immediately.
 

@@ -34,6 +34,8 @@ fn main {
 
 Run it with `moon run examples/hello` on `native` or `js`.
 
+The interactive color studio that used to live in `examples/color-system-studio` is now `ColorStudio` in `opraying/design-studio`.
+
 ## What it emits
 
 `cn_merge` returns one class string. `TailwindCompiler` turns that string into rules. `resolve` applies a context, such as hover or a dark scheme, and returns concrete lengths and colors. `TailwindSheet` collects those rules into a stylesheet.
