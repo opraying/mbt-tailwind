@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Performance (no output changes)
+- `cn_merge` / `cn_merge_all`: no per-token conflict-key strings, `Map` entries or tuples. Conflicts are tracked in a small chained hash table over the kept tokens, keyed by the virtual `prefix:family` key (hashed and compared in place); dropped tokens are flagged instead of `Map::remove`d; supersede (shorthand → longhand) lists are shared static tables; border-side families are static literals; a single class with no whitespace returns immediately.
+
+### Cleanup
+- Removed tuple-returning `TailwindMerge` helpers superseded by the rewrite (`split_prefix_body_view`, `strip_important_view`, `body_family_view`'s unused line-height flag) and the stale, unreferenced `bench/results/*.json` snapshots (0.1.0–0.3.0 checksums no longer match `bench/`).
+
 ## 0.5.7 (2026-12-09)
 
 ### Fixes (Web ↔ native parity)

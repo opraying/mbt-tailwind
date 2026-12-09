@@ -182,106 +182,231 @@ fn is_text_size_base(base : StringView) -> Bool {
 }
 
 ///|
-/// Return `(family, has_line_height_modifier)`.
-fn classify_text_body(rest : StringView) -> (String, Bool) {
+/// Conflict family of a `text-*` body (`rest` excludes `text-`).
+fn classify_text_body(rest : StringView) -> String {
   match rest {
     "left" | "center" | "right" | "start" | "end" | "justify" =>
-      return ("text-align", false)
-    "wrap" | "nowrap" | "balance" | "pretty" => return ("text-wrap", false)
-    "ellipsis" | "clip" => return ("truncate", false)
+      return "text-align"
+    "wrap" | "nowrap" | "balance" | "pretty" => return "text-wrap"
+    "ellipsis" | "clip" => return "truncate"
     _ => ()
   }
   let slash = find_top_level_slash_cu(rest)
   if slash >= 0 {
     let base = rest.clamped_view(end=slash)
     if is_text_size_base(base) {
-      return ("text-size", true)
+      return "text-size"
     }
-    return ("text-color", false)
+    return "text-color"
   }
   if is_text_size_base(rest) {
-    ("text-size", false)
+    "text-size"
   } else {
-    ("text-color", false)
+    "text-color"
   }
 }
 
 ///|
-fn supersede(family : String, has_text_lh : Bool) -> Array[String] {
+/// Families a utility of `family` supersedes (shorthand-before-longhand), as
+/// shared static tables so the hot merge loop allocates nothing here.
+fn supersede(family : String, has_text_lh : Bool) -> ReadOnlyArray[String] {
   if has_text_lh && family == "text-size" {
-    return ["leading"]
+    return sup_text_size_lh
   }
   match family {
-    "size" => ["w", "h"]
-    "p" => ["px", "py", "pt", "pr", "pb", "pl", "ps", "pe"]
-    "px" => ["pr", "pl"]
-    "py" => ["pt", "pb"]
-    "p-safe" =>
-      [
-        "px-safe", "py-safe", "pt-safe", "pr-safe", "pb-safe", "pl-safe", "ps-safe",
-        "pe-safe",
-      ]
-    "px-safe" => ["pr-safe", "pl-safe"]
-    "py-safe" => ["pt-safe", "pb-safe"]
-    "m" => ["mx", "my", "mt", "mr", "mb", "ml", "ms", "me"]
-    "mx" => ["mr", "ml"]
-    "my" => ["mt", "mb"]
-    "gap" => ["gap-x", "gap-y"]
-    "overflow" => ["overflow-x", "overflow-y"]
-    "inset" =>
-      ["inset-x", "inset-y", "top", "right", "bottom", "left", "start", "end"]
-    "inset-x" => ["right", "left"]
-    "inset-y" => ["top", "bottom"]
-    "border" =>
-      [
-        "border-x", "border-y", "border-t", "border-r", "border-b", "border-l", "border-s",
-        "border-e",
-      ]
-    "border-x" => ["border-r", "border-l"]
-    "border-y" => ["border-t", "border-b"]
-    "border-color" =>
-      [
-        "border-x-color", "border-y-color", "border-t-color", "border-r-color", "border-b-color",
-        "border-l-color", "border-s-color", "border-e-color",
-      ]
-    "border-x-color" => ["border-r-color", "border-l-color"]
-    "border-y-color" => ["border-t-color", "border-b-color"]
-    "rounded" =>
-      [
-        "rounded-t", "rounded-r", "rounded-b", "rounded-l", "rounded-tl", "rounded-tr",
-        "rounded-br", "rounded-bl", "rounded-s", "rounded-e", "rounded-ss", "rounded-se",
-        "rounded-es", "rounded-ee",
-      ]
-    "rounded-t" => ["rounded-tl", "rounded-tr"]
-    "rounded-r" => ["rounded-tr", "rounded-br"]
-    "rounded-b" => ["rounded-br", "rounded-bl"]
-    "rounded-l" => ["rounded-tl", "rounded-bl"]
-    "rounded-s" => ["rounded-ss", "rounded-es"]
-    "rounded-e" => ["rounded-se", "rounded-ee"]
-    "break-normal" => ["overflow-wrap", "word-break"]
-    "fvn-normal" =>
-      [
-        "fvn-ordinal", "fvn-slashed", "fvn-figure", "fvn-spacing", "fvn-fraction",
-      ]
-    "scroll-m" =>
-      [
-        "scroll-mx", "scroll-my", "scroll-mt", "scroll-mr", "scroll-mb", "scroll-ml",
-        "scroll-ms", "scroll-me",
-      ]
-    "scroll-mx" => ["scroll-mr", "scroll-ml"]
-    "scroll-my" => ["scroll-mt", "scroll-mb"]
-    "scroll-p" =>
-      [
-        "scroll-px", "scroll-py", "scroll-pt", "scroll-pr", "scroll-pb", "scroll-pl",
-        "scroll-ps", "scroll-pe",
-      ]
-    "scroll-px" => ["scroll-pr", "scroll-pl"]
-    "scroll-py" => ["scroll-pt", "scroll-pb"]
-    "overscroll" => ["overscroll-x", "overscroll-y"]
-    "border-spacing" => ["border-spacing-x", "border-spacing-y"]
-    _ => []
+    "size" => sup_size
+    "p" => sup_p
+    "px" => sup_px
+    "py" => sup_py
+    "p-safe" => sup_p_safe
+    "px-safe" => sup_px_safe
+    "py-safe" => sup_py_safe
+    "m" => sup_m
+    "mx" => sup_mx
+    "my" => sup_my
+    "gap" => sup_gap
+    "overflow" => sup_overflow
+    "inset" => sup_inset
+    "inset-x" => sup_inset_x
+    "inset-y" => sup_inset_y
+    "border" => sup_border
+    "border-x" => sup_border_x
+    "border-y" => sup_border_y
+    "border-color" => sup_border_color
+    "border-x-color" => sup_border_x_color
+    "border-y-color" => sup_border_y_color
+    "rounded" => sup_rounded
+    "rounded-t" => sup_rounded_t
+    "rounded-r" => sup_rounded_r
+    "rounded-b" => sup_rounded_b
+    "rounded-l" => sup_rounded_l
+    "rounded-s" => sup_rounded_s
+    "rounded-e" => sup_rounded_e
+    "break-normal" => sup_break_normal
+    "fvn-normal" => sup_fvn_normal
+    "scroll-m" => sup_scroll_m
+    "scroll-mx" => sup_scroll_mx
+    "scroll-my" => sup_scroll_my
+    "scroll-p" => sup_scroll_p
+    "scroll-px" => sup_scroll_px
+    "scroll-py" => sup_scroll_py
+    "overscroll" => sup_overscroll
+    "border-spacing" => sup_border_spacing
+    _ => sup_none
   }
 }
+
+///|
+let sup_size : ReadOnlyArray[String] = ["w", "h"]
+
+///|
+let sup_p : ReadOnlyArray[String] = [
+  "px", "py", "pt", "pr", "pb", "pl", "ps", "pe",
+]
+
+///|
+let sup_px : ReadOnlyArray[String] = ["pr", "pl"]
+
+///|
+let sup_py : ReadOnlyArray[String] = ["pt", "pb"]
+
+///|
+let sup_p_safe : ReadOnlyArray[String] = [
+  "px-safe", "py-safe", "pt-safe", "pr-safe", "pb-safe", "pl-safe", "ps-safe", "pe-safe",
+]
+
+///|
+let sup_px_safe : ReadOnlyArray[String] = ["pr-safe", "pl-safe"]
+
+///|
+let sup_py_safe : ReadOnlyArray[String] = ["pt-safe", "pb-safe"]
+
+///|
+let sup_m : ReadOnlyArray[String] = [
+  "mx", "my", "mt", "mr", "mb", "ml", "ms", "me",
+]
+
+///|
+let sup_mx : ReadOnlyArray[String] = ["mr", "ml"]
+
+///|
+let sup_my : ReadOnlyArray[String] = ["mt", "mb"]
+
+///|
+let sup_gap : ReadOnlyArray[String] = ["gap-x", "gap-y"]
+
+///|
+let sup_overflow : ReadOnlyArray[String] = ["overflow-x", "overflow-y"]
+
+///|
+let sup_inset : ReadOnlyArray[String] = [
+  "inset-x", "inset-y", "top", "right", "bottom", "left", "start", "end",
+]
+
+///|
+let sup_inset_x : ReadOnlyArray[String] = ["right", "left"]
+
+///|
+let sup_inset_y : ReadOnlyArray[String] = ["top", "bottom"]
+
+///|
+let sup_border : ReadOnlyArray[String] = [
+  "border-x", "border-y", "border-t", "border-r", "border-b", "border-l", "border-s",
+  "border-e",
+]
+
+///|
+let sup_border_x : ReadOnlyArray[String] = ["border-r", "border-l"]
+
+///|
+let sup_border_y : ReadOnlyArray[String] = ["border-t", "border-b"]
+
+///|
+let sup_border_color : ReadOnlyArray[String] = [
+  "border-x-color", "border-y-color", "border-t-color", "border-r-color", "border-b-color",
+  "border-l-color", "border-s-color", "border-e-color",
+]
+
+///|
+let sup_border_x_color : ReadOnlyArray[String] = [
+  "border-r-color", "border-l-color",
+]
+
+///|
+let sup_border_y_color : ReadOnlyArray[String] = [
+  "border-t-color", "border-b-color",
+]
+
+///|
+let sup_rounded : ReadOnlyArray[String] = [
+  "rounded-t", "rounded-r", "rounded-b", "rounded-l", "rounded-tl", "rounded-tr",
+  "rounded-br", "rounded-bl", "rounded-s", "rounded-e", "rounded-ss", "rounded-se",
+  "rounded-es", "rounded-ee",
+]
+
+///|
+let sup_rounded_t : ReadOnlyArray[String] = ["rounded-tl", "rounded-tr"]
+
+///|
+let sup_rounded_r : ReadOnlyArray[String] = ["rounded-tr", "rounded-br"]
+
+///|
+let sup_rounded_b : ReadOnlyArray[String] = ["rounded-br", "rounded-bl"]
+
+///|
+let sup_rounded_l : ReadOnlyArray[String] = ["rounded-tl", "rounded-bl"]
+
+///|
+let sup_rounded_s : ReadOnlyArray[String] = ["rounded-ss", "rounded-es"]
+
+///|
+let sup_rounded_e : ReadOnlyArray[String] = ["rounded-se", "rounded-ee"]
+
+///|
+let sup_break_normal : ReadOnlyArray[String] = ["overflow-wrap", "word-break"]
+
+///|
+let sup_fvn_normal : ReadOnlyArray[String] = [
+  "fvn-ordinal", "fvn-slashed", "fvn-figure", "fvn-spacing", "fvn-fraction",
+]
+
+///|
+let sup_scroll_m : ReadOnlyArray[String] = [
+  "scroll-mx", "scroll-my", "scroll-mt", "scroll-mr", "scroll-mb", "scroll-ml", "scroll-ms",
+  "scroll-me",
+]
+
+///|
+let sup_scroll_mx : ReadOnlyArray[String] = ["scroll-mr", "scroll-ml"]
+
+///|
+let sup_scroll_my : ReadOnlyArray[String] = ["scroll-mt", "scroll-mb"]
+
+///|
+let sup_scroll_p : ReadOnlyArray[String] = [
+  "scroll-px", "scroll-py", "scroll-pt", "scroll-pr", "scroll-pb", "scroll-pl", "scroll-ps",
+  "scroll-pe",
+]
+
+///|
+let sup_scroll_px : ReadOnlyArray[String] = ["scroll-pr", "scroll-pl"]
+
+///|
+let sup_scroll_py : ReadOnlyArray[String] = ["scroll-pt", "scroll-pb"]
+
+///|
+let sup_overscroll : ReadOnlyArray[String] = ["overscroll-x", "overscroll-y"]
+
+///|
+let sup_border_spacing : ReadOnlyArray[String] = [
+  "border-spacing-x", "border-spacing-y",
+]
+
+///|
+let sup_text_size_lh : ReadOnlyArray[String] = ["leading"]
+
+///|
+let sup_none : ReadOnlyArray[String] = []
 
 ///|
 fn is_ring_width_rest(rest : StringView) -> Bool {
@@ -370,13 +495,21 @@ fn is_inset_shadow_size_rest(rest : StringView) -> Bool {
 }
 
 ///|
-fn strip_important_view(body : StringView) -> (StringView, Bool) {
+/// `body` without its leading or trailing `!` important marker (if any).
+fn unmark_important_view(body : StringView) -> StringView {
   let len = body.length()
   if len > 1 && body.unsafe_get(0) == 33 {
-    (body.clamped_view(start=1), true)
+    body.clamped_view(start=1)
   } else if len > 1 && body.unsafe_get(len - 1) == 33 {
-    (body.clamped_view(end=len - 1), true)
+    body.clamped_view(end=len - 1)
   } else {
-    (body, false)
+    body
   }
+}
+
+///|
+/// `true` when `body` carries a leading or trailing `!` important marker.
+fn is_important_view(body : StringView) -> Bool {
+  let len = body.length()
+  len > 1 && (body.unsafe_get(0) == 33 || body.unsafe_get(len - 1) == 33)
 }
