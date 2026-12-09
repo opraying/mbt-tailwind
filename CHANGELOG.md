@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.3 (2026-12-09)
+
+### Fixes (Web ↔ native parity)
+- **Arbitrary `box-shadow` values keep function commas**: `parse_box_shadows` now splits layers on top-level commas only and tokenises whitespace outside parentheses, so `shadow-[0_4px_8px_rgba(0,0,0,0.2)]` and multi-layer `shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_1px_2px_rgba(0,0,0,0.3)]` resolve instead of being dropped.
+- **`line-clamp-*` emits the full clamp recipe**: `overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: N` (and the matching reset for `line-clamp-none`). Previously only `-webkit-line-clamp` was emitted, which browsers ignore on its own.
+
+## 0.5.2 (2026-12-09)
+
+### Fixes (native font fidelity)
+- **`normalize_font_family_stack` preserves named families**: the stack is walked in CSS priority order up to the first generic / system keyword. A stack that starts with a generic keyword still collapses to the canonical token (`ui-monospace, Menlo, monospace` → `mono`), but named families listed before it are now kept as an unquoted candidate list ending in the token (`"Google Sans Text", Roboto, "Noto Sans", system-ui, sans-serif` → `Google Sans Text, Roboto, Noto Sans, sans`; `Nunito, ui-rounded, system-ui` → `Nunito, rounded`). Previously every such stack collapsed to `sans` / `mono`, so design-system fonts (Material's Noto Sans / Roboto, custom brand faces) never reached native text backends. Backends that only understand the short tokens should use the last list entry.
+
 ## 0.5.1 (2026-12-09)
 
 ### Fixes & Token Parity

@@ -301,9 +301,19 @@ fn css_decl_lines(
     SetWhiteSpace(ws) => ["white-space: \{ws.name()}\{imp};"]
     SetNumberOfLines(n) =>
       if n <= 0 {
-        ["-webkit-line-clamp: none\{imp};"]
+        [
+          "overflow: visible\{imp};",
+          "display: block\{imp};",
+          "-webkit-box-orient: horizontal\{imp};",
+          "-webkit-line-clamp: unset\{imp};",
+        ]
       } else {
-        ["-webkit-line-clamp: \{n}\{imp};"]
+        [
+          "overflow: hidden\{imp};",
+          "display: -webkit-box\{imp};",
+          "-webkit-box-orient: vertical\{imp};",
+          "-webkit-line-clamp: \{n}\{imp};",
+        ]
       }
     SetOpacity(o) => ["opacity: \{o}\{imp};"]
     SetCornerRadius(mask, r) => {

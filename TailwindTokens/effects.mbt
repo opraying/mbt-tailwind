@@ -346,8 +346,14 @@ fn split_ws_tokens(s : String) -> Array[String] {
   let out : Array[String] = []
   let mut start = -1
   let mut i = 0
+  let mut depth = 0
   for c in s {
-    if c == ' ' || c == '\t' || c == '\n' || c == '\r' {
+    if c == '(' {
+      depth += 1
+    } else if c == ')' && depth > 0 {
+      depth -= 1
+    }
+    if depth == 0 && (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
       if start >= 0 {
         out.push(s.clamped_view(start~, end=i).to_owned())
         start = -1
@@ -368,8 +374,10 @@ fn split_ws_tokens(s : String) -> Array[String] {
 pub fn parse_box_shadows(raw : StringView) -> Array[BoxShadowSpec]? {
   let s = raw.to_owned()
   let out : Array[BoxShadowSpec] = []
-  for part_view in s.split(",") {
-    let tokens = split_ws_tokens(part_view.to_owned().trim().to_owned())
+  // Layers are separated by *top-level* commas only: `rgba(0,0,0,.3)` /
+  // `color-mix(...)` arguments keep their commas and inner spaces.
+  for part in grad_split_top_level_commas(s) {
+    let tokens = split_ws_tokens(part.trim().to_owned())
     if tokens.length() == 0 {
       continue
     }

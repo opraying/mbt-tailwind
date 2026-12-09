@@ -733,17 +733,37 @@ pub fn DesignSystemSpec::write_vars_css(
 }
 
 ///|
-/// Normalize CSS font-family stacks into canonical short names (`mono`, `serif`, `rounded`, `sans`) or preserve custom families.
-pub fn normalize_font_family_stack(raw : StringView) -> String {
-  let trimmed = raw.trim()
-  match trimmed {
-    "mono" => return "mono"
-    "serif" => return "serif"
-    "rounded" => return "rounded"
-    "sans" | "system" => return "sans"
-    _ => ()
+/// Canonical short token for a CSS generic / system font keyword (lower-cased).
+fn font_family_generic_token(low : String) -> String? {
+  match low {
+    "mono" | "monospace" | "ui-monospace" => Some("mono")
+    "serif" | "ui-serif" => Some("serif")
+    "rounded" | "ui-rounded" => Some("rounded")
+    "sans"
+    | "system"
+    | "sans-serif"
+    | "ui-sans-serif"
+    | "system-ui"
+    | "-apple-system"
+    | "blinkmacsystemfont" => Some("sans")
+    _ => None
   }
-  let owned = trimmed.to_owned()
+}
+
+///|
+fn strip_font_family_quotes(part : StringView) -> String {
+  let buf = StringBuilder()
+  for c in part {
+    if c != '"' && c != '\'' {
+      buf.write_char(c)
+    }
+  }
+  buf.to_string().trim().to_owned()
+}
+
+///|
+/// Legacy keyword heuristics for a stack with no recognised generic keyword.
+fn classify_font_family_keywords(owned : String) -> String {
   let low = owned.to_lower()
   if low == "mono" ||
     low.contains("monospace") ||
@@ -765,6 +785,59 @@ pub fn normalize_font_family_stack(raw : StringView) -> String {
   } else {
     owned
   }
+}
+
+///|
+/// Normalize a CSS `font-family` stack for native text backends.
+///
+/// The stack is walked in CSS priority order up to the first generic / system
+/// keyword (`system-ui`, `ui-monospace`, `sans-serif`, ...), which becomes a
+/// canonical short token (`sans`, `mono`, `serif`, `rounded`):
+///
+/// - a stack that starts with a generic keyword collapses to that token
+///   (`ui-monospace, Menlo, monospace` -> `mono`);
+/// - named families listed *before* it are preserved, unquoted, as a
+///   comma-separated candidate list ending in the token
+///   (`"Noto Sans", Roboto, system-ui, sans-serif` -> `Noto Sans, Roboto, sans`),
+///   so a backend can try each installed family before the platform font,
+///   exactly as a browser does;
+/// - a single custom family with no generic keyword is preserved as is.
+pub fn normalize_font_family_stack(raw : StringView) -> String {
+  let trimmed = raw.trim()
+  match trimmed {
+    "mono" => return "mono"
+    "serif" => return "serif"
+    "rounded" => return "rounded"
+    "sans" | "system" => return "sans"
+    _ => ()
+  }
+  let named : Array[String] = []
+  let mut generic = ""
+  for part in trimmed.split(",") {
+    let name = strip_font_family_quotes(part)
+    if name == "" {
+      continue
+    }
+    match font_family_generic_token(name.to_lower()) {
+      Some(g) => {
+        generic = g
+        break
+      }
+      None => named.push(name)
+    }
+  }
+  if named.is_empty() {
+    return if generic != "" { generic } else { trimmed.to_owned() }
+  }
+  if generic == "" {
+    return if named.length() == 1 {
+      classify_font_family_keywords(named[0])
+    } else {
+      named.join(", ")
+    }
+  }
+  named.push(generic)
+  named.join(", ")
 }
 
 ///|
