@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.9 (2026-12-09)
+
+### Fixes (Web ↔ native parity)
+- **`var(--...)` numeric token fallback**: `resolve_css_var_atom` now falls back to `DesignSystemSpec::resolve_number` (`<num>px`) when `resolve_var` returns `None`, so arbitrary classes like `[translate:var(--lift-x)_var(--lift-y)]` and `[translate:var(--press-x)_var(--press-y)]` evaluate directly against `tokens.numbers`.
+
 ## Unreleased
 
 ### Performance (no output changes)

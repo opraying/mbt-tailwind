@@ -918,6 +918,19 @@ pub fn CompiledClassList::own_text_mask(
 }
 
 ///|
+/// Resolve a CSS custom property name against `design.tokens.vars`, falling back
+/// to `design.resolve_number` (`<num>px`) for numeric tokens like `--lift-x`/`--press-y`.
+fn lookup_design_var_or_num(
+  design : DesignSystemSpec,
+  name : StringView,
+) -> String? {
+  match design.resolve_var(name) {
+    Some(v) => Some(v)
+    None => design.resolve_number(name).map(fn(n) { "\{n}px" })
+  }
+}
+
+///|
 /// Resolve a CSS atom, expanding `var(--name[, fallback])` against `design`.
 fn resolve_css_var_atom(design : DesignSystemSpec, raw : StringView) -> String {
   let t = raw.trim()
@@ -929,7 +942,7 @@ fn resolve_css_var_atom(design : DesignSystemSpec, raw : StringView) -> String {
             Some((lhs, rhs)) => {
               let name = lhs.trim()
               if starts_with(name, "--") {
-                match design.resolve_var(name) {
+                match lookup_design_var_or_num(design, name) {
                   Some(v) => v
                   None => rhs.trim().to_owned()
                 }
@@ -940,7 +953,7 @@ fn resolve_css_var_atom(design : DesignSystemSpec, raw : StringView) -> String {
             None => {
               let name = inner.trim()
               if starts_with(name, "--") {
-                design.resolve_var(name).unwrap_or("")
+                lookup_design_var_or_num(design, name).unwrap_or("")
               } else {
                 ""
               }

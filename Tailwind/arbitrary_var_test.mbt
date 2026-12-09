@@ -52,6 +52,41 @@ test "DesignSystemSpec var(--...) arbitrary CSS properties resolve into typed Re
   assert_eq(mica_bf.blur_px, Some(30.0))
   assert_eq(mica_bf.saturate, Some(1.25))
 
+  // Numeric token var(--...) fallback (`--lift-x`, `--lift-y`, `--press-x`, `--press-y`).
+  let s_px_lift = @Tailwind.parse_tw_classes(
+    "[translate:var(--lift-x)_var(--lift-y)]",
+    design=pixel,
+  ).resolve(ctx, design=pixel)
+  assert_eq(s_px_lift.transforms, [
+    @Tailwind.TransformOp::TranslateX(-2.0),
+    @Tailwind.TransformOp::TranslateY(-2.0),
+  ])
+  let s_px_press = @Tailwind.parse_tw_classes(
+    "[translate:var(--press-x)_var(--press-y)]",
+    design=pixel,
+  ).resolve(ctx, design=pixel)
+  assert_eq(s_px_press.transforms, [
+    @Tailwind.TransformOp::TranslateX(3.0),
+    @Tailwind.TransformOp::TranslateY(3.0),
+  ])
+  let cart = @Tailwind.joyful_tactile_design_system()
+  let s_cart_lift = @Tailwind.parse_tw_classes(
+    "[translate:var(--lift-x)_var(--lift-y)]",
+    design=cart,
+  ).resolve(ctx, design=cart)
+  assert_eq(s_cart_lift.transforms, [
+    @Tailwind.TransformOp::TranslateX(0.0),
+    @Tailwind.TransformOp::TranslateY(-2.0),
+  ])
+  let s_cart_press = @Tailwind.parse_tw_classes(
+    "[translate:var(--press-x)_var(--press-y)]",
+    design=cart,
+  ).resolve(ctx, design=cart)
+  assert_eq(s_cart_press.transforms, [
+    @Tailwind.TransformOp::TranslateX(0.0),
+    @Tailwind.TransformOp::TranslateY(4.0),
+  ])
+
   // CSS sheet output stays unchanged (`text-transform: var(--label-case);`).
   let sheet = @Tailwind.TailwindSheet::new()
   sheet.add_classes("[text-transform:var(--label-case)]")
