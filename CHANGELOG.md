@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-09)
+
+### Fixes & Re-exports
+- **`semantic_design_system` material token parity**: `semantic_design_system` now merges `surface_material_tokens` alongside `surface_edge_tokens` (preserving HOLT app-shell `accent` and `muted` slots), so `StyleRecipe::semantic_design_system()` for `Tonal` / `Glass` / `Mica` includes `window`, `surface-container-*`, translucent surfaces, and lifted layers.
+- **`Tailwind` convenience re-exports**: Re-exported `ContrastTarget`, `ContrastThresholds`, `RadiusStyle`, `SurfaceStyle`, `SurfaceTexture`, `ThemeShape`, `StyleRecipe`, `SemanticFamily`, `SemanticPalette`, the 5 signature `*_design_system()` presets, `style_recipes`, `semantic_family_palette`, and `semantic_design_system` from `opraying/tailwind/Tailwind`.
 
 ### Features (`TailwindTokens` · platform surface styles)
 - **Three more `SurfaceStyle`s**: `Tonal`, `Glass`, `Mica` (keywords `tonal` / `glass` / `mica`), each with its own elevation ladder, press behavior, edge tokens, and style vars.

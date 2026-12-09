@@ -330,11 +330,20 @@ pub fn semantic_design_system(
     None => SemanticPalette::from_scheme(dark_scheme)
   }
   let light_map = semantic_token_map(light_scheme, lp)
-  surface_edge_tokens(light_scheme, edge_shape).each(fn(k, v) {
-    light_map[k] = v
-  })
   let dark_map = semantic_token_map(dark_scheme, dp)
-  surface_edge_tokens(dark_scheme, edge_shape).each(fn(k, v) { dark_map[k] = v })
+  for pair in [(light_scheme, light_map), (dark_scheme, dark_map)] {
+    let (scheme, map) = pair
+    surface_edge_tokens(scheme, edge_shape).each(fn(k, v) { map[k] = v })
+    // Merge platform surface material tokens (Tonal roles, translucent Glass
+    // surfaces, lifted Mica layers), preserving the two HOLT app-shell keys
+    // whose semantics differ from shadcn (`accent` = brand fill, `muted` =
+    // secondary text).
+    surface_material_tokens(scheme, edge_shape).each(fn(k, v) {
+      if k != "accent" && k != "muted" {
+        map[k] = v
+      }
+    })
+  }
   let colored = default_design_system().extend_spec(name~, tokens_patch={
     ..DesignTokensPatch::empty(),
     light: Some(light_map),

@@ -3,6 +3,7 @@ package "opraying/tailwind/Tailwind"
 
 import {
   "moonbitlang/core/debug",
+  "opraying/colors/ColorsDesign",
   "opraying/tailwind/TailwindTokens",
 }
 
@@ -121,15 +122,31 @@ pub fn compile_tw_classes(StringView, design? : @TailwindTokens.DesignSystemSpec
 
 pub fn css_escape_class(StringView) -> String
 
+pub fn cupertino_glass_design_system() -> @TailwindTokens.DesignSystemSpec
+
 pub fn default_design_system() -> @TailwindTokens.DesignSystemSpec
 
 pub fn eightbit_design_system() -> @TailwindTokens.DesignSystemSpec
+
+pub fn fluent_mica_design_system() -> @TailwindTokens.DesignSystemSpec
+
+pub fn joyful_tactile_design_system() -> @TailwindTokens.DesignSystemSpec
+
+pub fn material_tonal_design_system() -> @TailwindTokens.DesignSystemSpec
 
 pub fn parse_css_gradient_spec(StringView, design? : @TailwindTokens.DesignSystemSpec, dark? : Bool, current_color? : UInt32) -> @TailwindTokens.GradientSpec?
 
 pub fn parse_tw_classes(StringView, design? : @TailwindTokens.DesignSystemSpec) -> CompiledClassList
 
+pub fn semantic_design_system(light_scheme~ : @ColorsDesign.SurfaceScheme, dark_scheme~ : @ColorsDesign.SurfaceScheme, light? : @TailwindTokens.SemanticPalette, dark? : @TailwindTokens.SemanticPalette, name? : String, tokens_patch? : @TailwindTokens.DesignTokensPatch, shape? : @TailwindTokens.ThemeShape) -> @TailwindTokens.DesignSystemSpec
+
+pub fn semantic_family_palette(@TailwindTokens.SemanticFamily, dark~ : Bool) -> @TailwindTokens.SemanticPalette
+
 pub fn shadcn_design_system() -> @TailwindTokens.DesignSystemSpec
+
+pub fn style_recipes() -> Array[@TailwindTokens.StyleRecipe]
+
+pub fn vaporwave_pixel_design_system() -> @TailwindTokens.DesignSystemSpec
 
 pub fn version() -> String
 
@@ -732,6 +749,10 @@ pub using @TailwindTokens {type BoxShadowSpec}
 
 pub using @TailwindTokens {type BoxSizing}
 
+pub using @TailwindTokens {type ContrastTarget}
+
+pub using @TailwindTokens {type ContrastThresholds}
+
 pub using @TailwindTokens {type CornerCurve}
 
 pub using @TailwindTokens {type CornerRadiiSpec}
@@ -780,7 +801,19 @@ pub using @TailwindTokens {type Position}
 
 pub using @TailwindTokens {type RadialGradientSpec}
 
+pub using @TailwindTokens {type RadiusStyle}
+
 pub using @TailwindTokens {type RgbaColor}
+
+pub using @TailwindTokens {type SemanticFamily}
+
+pub using @TailwindTokens {type SemanticPalette}
+
+pub using @TailwindTokens {type StyleRecipe}
+
+pub using @TailwindTokens {type SurfaceStyle}
+
+pub using @TailwindTokens {type SurfaceTexture}
 
 pub using @TailwindTokens {type TextAlign}
 
@@ -789,6 +822,8 @@ pub using @TailwindTokens {type TextDecoration}
 pub using @TailwindTokens {type TextScaleEntry}
 
 pub using @TailwindTokens {type TextTransform}
+
+pub using @TailwindTokens {type ThemeShape}
 
 pub using @TailwindTokens {type TransformOp}
 

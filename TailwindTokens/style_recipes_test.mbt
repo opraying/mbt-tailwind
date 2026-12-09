@@ -447,6 +447,31 @@ test "platform presets export to JSON, MoonBit source, and Tailwind v4 CSS" {
       spec.resolve_color("primary", dark=true),
     )
     assert_eq(shell.tokens.radii.get("card"), spec.tokens.radii.get("card"))
+    for
+      k in ["highlight", "lowlight", "field-edge", "field-active", "focus-halo"] {
+      assert_true(shell.resolve_color(k) is Some(_))
+      assert_true(shell.resolve_color(k, dark=true) is Some(_))
+    }
+    match r.shape.surface {
+      Tonal => {
+        assert_true(shell.resolve_color("surface-container-highest") is Some(_))
+        assert_true(
+          shell.resolve_color("surface-container-highest", dark=true) is Some(_),
+        )
+      }
+      Glass | Mica => {
+        assert_true(shell.resolve_color("window") is Some(_))
+        assert_true(shell.resolve_color("window", dark=true) is Some(_))
+      }
+      _ => ()
+    }
+    // HOLT app-shell `muted` stays readable secondary text even on Glass.
+    assert_eq(
+      shell.resolve_color("muted"),
+      Some(
+        @TailwindTokens.SemanticPalette::from_scheme(r.scheme(dark=false)).muted,
+      ),
+    )
   }
   assert_eq(@TailwindTokens.SurfaceStyle::parse(" Glass ").name(), "glass")
   assert_eq(@TailwindTokens.SurfaceStyle::parse("hct"), Tonal)
