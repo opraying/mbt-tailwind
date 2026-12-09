@@ -1,36 +1,28 @@
 /// - **Overlay**: builder-values — Standard Tailwind v4 CSS selector/at-rule emission (`to_css_rules`) and deduplicated `TailwindSheet` stylesheet collector.
 
 ///|
+/// Bit `cu` (`cu < 64`) set when `cu` must be escaped in a CSS class selector.
+const CSS_ESCAPE_MASK_LO : UInt64 = 0xFC00DFFF00000000UL
+
+///|
+/// Bit `cu - 64` (`64 <= cu < 128`) set when `cu` must be escaped.
+const CSS_ESCAPE_MASK_HI : UInt64 = 0x6800000078000001UL
+
+///|
+/// `true` for the ASCII punctuation / whitespace units that need a backslash
+/// escape in a CSS class selector:
+/// `: / [ ] ( ) # % . ! @ , = \ space " ' + * & > < ~ $ ^ { } ; ?`.
+/// One bitmask test instead of a 29-way comparison chain.
+#inline
 fn needs_css_escape(cu : UInt16) -> Bool {
-  cu == 58 || // ':'
-  cu == 47 || // '/'
-  cu == 91 || // '['
-  cu == 93 || // ']'
-  cu == 40 || // '('
-  cu == 41 || // ')'
-  cu == 35 || // '#'
-  cu == 37 || // '%'
-  cu == 46 || // '.'
-  cu == 33 || // '!'
-  cu == 64 || // '@'
-  cu == 44 || // ','
-  cu == 61 || // '='
-  cu == 92 || // '\\'
-  cu == 32 || // ' '
-  cu == 34 || // '"'
-  cu == 39 || // '\''
-  cu == 43 || // '+'
-  cu == 42 || // '*'
-  cu == 38 || // '&'
-  cu == 62 || // '>'
-  cu == 60 || // '<'
-  cu == 126 || // '~'
-  cu == 36 || // '$'
-  cu == 94 || // '^'
-  cu == 123 || // '{'
-  cu == 125 || // '}'
-  cu == 59 || // ';'
-  cu == 63 // '?'
+  let c = cu.to_int()
+  if c < 64 {
+    ((CSS_ESCAPE_MASK_LO >> c) & 1UL) != 0UL
+  } else if c < 128 {
+    ((CSS_ESCAPE_MASK_HI >> (c - 64)) & 1UL) != 0UL
+  } else {
+    false
+  }
 }
 
 ///|
@@ -667,7 +659,9 @@ pub fn TailwindSheet::to_css_with_options(
     }
   })
   let design = self.compiler.design()
-  let out = StringBuilder()
+  // Pre-size for the typical ~100 bytes per emitted rule (fewer grow + copy
+  // rounds on large sheets; the output is unchanged).
+  let out = StringBuilder(capacity=entries.length() * 128)
   if options.use_layers {
     out.write_string("@layer theme, base, components, utilities;\n")
   }

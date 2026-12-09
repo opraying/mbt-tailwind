@@ -331,8 +331,8 @@ fn parse_visual_effects_utility(
     return None
   }
   let c0 = u.unsafe_get(0)
-  for entry in pct_filter_table {
-    let (pre, kind, clamp01) = entry
+  for i in 0..<pct_filter_table.length() {
+    let (pre, kind, clamp01) = pct_filter_table[i]
     if pre.unsafe_get(0) == c0 && u.has_prefix(pre) {
       let vs = u.clamped_view(start=pre.length()).to_owned()
       return match parse_bare_nonneg_num(vs) {

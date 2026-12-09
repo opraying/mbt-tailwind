@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Performance (no output changes)
+- `parse_tw_classes`: one hashed `StringView` lookup over the four exact-match keyword tables instead of four binary searches per token; indexed (closure-free) prefix-table scans; no per-token `Option::map` closure.
+- `CompiledClassList::resolve`: memoize `normalize_font_family_stack` for the design's default `sans` stack and explicit `font-*` stacks (previously re-split and re-joined on every resolve).
+- `css_escape_class`: bitmask test instead of a 29-way comparison chain; `TailwindSheet::to_css_with_options` pre-sizes its output buffer.
+
 ## 0.5.5 (2026-12-09)
 
 ### Fixes (Web ↔ native parity)

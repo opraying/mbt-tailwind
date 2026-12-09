@@ -38,7 +38,9 @@ fn[V] match_prefix_table(
     return None
   }
   let c0 = u.unsafe_get(0)
-  for entry in table {
+  // Indexed scan: `for entry in table` goes through a closure-based iterator.
+  for i in 0..<table.length() {
+    let entry = table[i]
     let pre = entry.0
     if pre.unsafe_get(0) == c0 && u.has_prefix(pre) {
       return Some((entry.1, u.clamped_view(start=pre.length()).to_owned()))
@@ -262,8 +264,8 @@ fn parse_spacing_inset_transform(
     return None
   }
   let c0 = u.unsafe_get(0)
-  for entry in length_prop_table {
-    let (pre, prop, allow_neg, allow_auto, allow_pct) = entry
+  for i in 0..<length_prop_table.length() {
+    let (pre, prop, allow_neg, allow_auto, allow_pct) = length_prop_table[i]
     if pre.unsafe_get(0) == c0 && u.has_prefix(pre) {
       if neg && !allow_neg {
         return None

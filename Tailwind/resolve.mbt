@@ -209,7 +209,7 @@ fn apply_one_decl(
     SetFontFamily(f) =>
       match f {
         Some(raw) => {
-          style.font_family = Some(@tokens.normalize_font_family_stack(raw))
+          style.font_family = Some(explicit_font_memo.normalize(raw))
           style.own_text_mask = style.own_text_mask | OWN_TEXT_FONT_FAMILY
         }
         None => {
@@ -751,7 +751,7 @@ fn CompiledClassList::apply_with_props_core(
   if style.font_family is None {
     match design.tokens.fonts.get("sans") {
       Some(def_font) => {
-        let norm = @tokens.normalize_font_family_stack(def_font)
+        let norm = default_font_memo.normalize(def_font)
         if norm != "" && norm != "sans" {
           style.font_family = Some(norm)
         }
@@ -940,4 +940,33 @@ pub fn CompiledClassList::resolve(
   let style = ResolvedStyle::default()
   self.apply(ctx, style, design~)
   style
+}
+
+///|
+/// One-entry memo for `@tokens.normalize_font_family_stack`, a pure function of
+/// its input. Resolving a style normalizes the design's default `sans` stack
+/// (and any `font-*` stack) on every call; the input is almost always the same
+/// immutable string, so the split/trim/join work runs once per distinct stack.
+priv struct FontStackMemo {
+  mut key : String
+  mut value : String
+  mut valid : Bool
+}
+
+///|
+let default_font_memo : FontStackMemo = { key: "", value: "", valid: false, }
+
+///|
+let explicit_font_memo : FontStackMemo = { key: "", value: "", valid: false, }
+
+///|
+fn FontStackMemo::normalize(self : FontStackMemo, raw : String) -> String {
+  if self.valid && (physical_equal(self.key, raw) || self.key == raw) {
+    return self.value
+  }
+  let v = @tokens.normalize_font_family_stack(raw)
+  self.key = raw
+  self.value = v
+  self.valid = true
+  v
 }

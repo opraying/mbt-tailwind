@@ -7,4 +7,8 @@ import {
   "moonbitlang/core/string",
 }
 
+import {
+  "moonbitlang/core/bench",
+} for "test"
+
 supported_targets = "native+js"

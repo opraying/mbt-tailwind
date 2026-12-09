@@ -386,12 +386,12 @@ let keyword_multi_table : ReadOnlyArray[(String, MultiKeyword)] = [
 ]
 
 ///|
-fn parse_keyword_utility(u : StringView) -> Array[TwDecl]? {
-  match bsearch_sv_kv(keyword_utility_table, u) {
+fn parse_keyword_utility(u : StringView, head : Int32) -> Array[TwDecl]? {
+  match utility_head_lookup(head, HEAD_KEYWORD, keyword_utility_table) {
     Some(decl) => return Some([decl])
     None => ()
   }
-  match bsearch_sv_kv(special_keyword_table, u) {
+  match utility_head_lookup(head, HEAD_SPECIAL, special_keyword_table) {
     Some(sp) =>
       return Some([
         match sp {
@@ -410,7 +410,7 @@ fn parse_keyword_utility(u : StringView) -> Array[TwDecl]? {
       ])
     None => ()
   }
-  match bsearch_sv_kv(keyword_multi_table, u) {
+  match utility_head_lookup(head, HEAD_MULTI, keyword_multi_table) {
     Some(mk) =>
       return Some(
         match mk {
@@ -529,9 +529,9 @@ let bare_utility_table : ReadOnlyArray[(String, BareUtilityAction)] = [
 ///|
 fn parse_bare_utility(
   design : DesignSystemSpec,
-  u : StringView,
+  head : Int32,
 ) -> Array[TwDecl]? {
-  match bsearch_sv_kv(bare_utility_table, u) {
+  match utility_head_lookup(head, HEAD_BARE, bare_utility_table) {
     None => None
     Some(Fixed(decl)) => Some([decl])
     Some(Default(Outline)) => Some([SetOutlineWidth(1.0)])
@@ -825,6 +825,66 @@ fn parse_arbitrary_css_prop(u : StringView) -> Array[TwDecl]? {
 }
 
 ///|
+/// Table tags packed into `utility_head_index` values (`tag << 16 | index`).
+const HEAD_KEYWORD : Int32 = 0
+
+///|
+const HEAD_SPECIAL : Int32 = 1
+
+///|
+const HEAD_MULTI : Int32 = 2
+
+///|
+const HEAD_BARE : Int32 = 3
+
+///|
+/// Exact-match index over `keyword_utility_table`, `special_keyword_table`,
+/// `keyword_multi_table` and `bare_utility_table` (all strictly sorted, so
+/// keys are unique per table). Lower-priority tables are inserted first so a
+/// key present in several tables maps to the one the sequential lookups in
+/// `parse_keyword_utility` / `parse_bare_utility` would hit first.
+let utility_head_index : Map[StringView, Int32] = build_utility_head_index()
+
+///|
+fn build_utility_head_index() -> Map[StringView, Int32] {
+  let m : Map[StringView, Int32] = Map(
+    [],
+    capacity=keyword_utility_table.length() +
+      special_keyword_table.length() +
+      keyword_multi_table.length() +
+      bare_utility_table.length(),
+  )
+  for i in 0..<bare_utility_table.length() {
+    m[bare_utility_table[i].0] = (HEAD_BARE << 16) | i
+  }
+  for i in 0..<keyword_multi_table.length() {
+    m[keyword_multi_table[i].0] = (HEAD_MULTI << 16) | i
+  }
+  for i in 0..<special_keyword_table.length() {
+    m[special_keyword_table[i].0] = (HEAD_SPECIAL << 16) | i
+  }
+  for i in 0..<keyword_utility_table.length() {
+    m[keyword_utility_table[i].0] = (HEAD_KEYWORD << 16) | i
+  }
+  m
+}
+
+///|
+/// Value of `table` addressed by a `utility_head_index` entry, when that entry
+/// belongs to `tag` (`head < 0`: not an exact-match keyword).
+fn[V] utility_head_lookup(
+  head : Int32,
+  tag : Int32,
+  table : ReadOnlyArray[(String, V)],
+) -> V? {
+  if head >= 0 && head >> 16 == tag {
+    Some(table[head & 0xFFFF].1)
+  } else {
+    None
+  }
+}
+
+///|
 fn parse_utility_decls(
   design : DesignSystemSpec,
   utility_view : StringView,
@@ -835,11 +895,14 @@ fn parse_utility_decls(
   if utility_view.unsafe_get(0) == 91 {
     return parse_arbitrary_css_prop(utility_view)
   }
-  match parse_keyword_utility(utility_view) {
+  // One hashed lookup over the four exact-match tables replaces four binary
+  // searches per token.
+  let head = utility_head_index.get(utility_view).unwrap_or(-1)
+  match parse_keyword_utility(utility_view, head) {
     Some(d) => return Some(d)
     None => ()
   }
-  match parse_bare_utility(design, utility_view) {
+  match parse_bare_utility(design, head) {
     Some(d) => return Some(d)
     None => ()
   }
@@ -958,15 +1021,19 @@ fn parse_single_token_view(
         return Some(Peer(u_view.clamped_view(start=5).to_owned()))
       }
     }
-    return parse_utility_decls(design, u_view).map(fn(decls) {
-      Rule({
-        cond: VariantCondition::default(),
-        rank: VariantRank::empty(),
-        important,
-        decls,
-        raw_token: token_view.to_owned(),
-      })
-    })
+    return match parse_utility_decls(design, u_view) {
+      Some(decls) =>
+        Some(
+          Rule({
+            cond: VariantCondition::default(),
+            rank: VariantRank::empty(),
+            important,
+            decls,
+            raw_token: token_view.to_owned(),
+          }),
+        )
+      None => None
+    }
   }
   let colons = find_top_level_colons(token_view)
   let last_colon = colons[colons.length() - 1]
@@ -997,9 +1064,13 @@ fn parse_single_token_view(
   if (cond.states & TW_STATE_INTERACTION) != 0U {
     cond.not_states = cond.not_states | TW_STATE_DISABLED
   }
-  parse_utility_decls(design, u_view).map(fn(decls) {
-    Rule({ cond, rank, important, decls, raw_token: token_view.to_owned(), })
-  })
+  match parse_utility_decls(design, u_view) {
+    Some(decls) =>
+      Some(
+        Rule({ cond, rank, important, decls, raw_token: token_view.to_owned(), }),
+      )
+    None => None
+  }
 }
 
 ///|
