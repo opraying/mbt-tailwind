@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.11 (2026-12-10)
+
+### Fixes (TransformOp slot upsert & arbitrary transform cascade)
+- **Same-slot `TransformOp` upsert in `SetTransformOp` and arbitrary `translate`/`scale`/`rotate`**: Cascaded transform utilities (`hover:[translate:-2px_-2px] active:[translate:3px_3px]`, `translate-x-4 hover:translate-x-0`, `translate-x-1/2 hover:translate-x-0`, `scale-95 hover:scale-100`, `scale-95 hover:scale-x-100`, `rotate-90 open:rotate-180`, `rotate-90 hover:rotate-z-180`) now replace matching same-slot ops in-place (`TranslateX|TranslateXPercent`, `TranslateY|TranslateYPercent`, `TranslateZ`, `ScaleX`, `ScaleY`, `ScaleZ`, `RotateDeg|RotateZ`, `RotateX`, `RotateY`, `SkewX`, `SkewY`, `Perspective`) instead of pushing duplicates that compound under matrix composition, while preserving distinct-kind non-commutative ordering (`translate-x-4 rotate-45` vs `rotate-45 translate-x-4`).
+- **Arbitrary `[rotate:...]` and `[transform:...]` typed projection**: Added `[rotate:...]` (slot-upserting) and `[transform:...]` (preserving explicit multi-op sequences like `translateX(10px) rotate(45deg) translateX(-10px)` and overriding prior transforms, plus `none` clearing) to typed `ResolvedStyle` evaluation.
+
 ## 0.5.10 (2026-12-10)
 
 ### Fixes (W3C CSS conformance & ordered filter pipeline)

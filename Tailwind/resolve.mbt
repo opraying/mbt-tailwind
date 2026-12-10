@@ -1135,6 +1135,50 @@ fn parse_css_filter_into(rv : StringView, target : FilterSpec) -> Unit {
 }
 
 ///|
+fn expand_css_atoms(design : DesignSystemSpec, v : StringView) -> Array[String] {
+  let raw_atoms = split_top_level_css_atoms(v)
+  let out : Array[String] = []
+  for a in raw_atoms {
+    let rv = resolve_css_var_atom(design, a)
+    let sub = split_top_level_css_atoms(rv)
+    if sub.length() == 0 {
+      out.push("")
+    } else {
+      for s in sub {
+        out.push(s.to_owned())
+      }
+    }
+  }
+  out
+}
+
+///|
+fn split_top_level_css_commas(s : StringView) -> Array[StringView] {
+  let out : Array[StringView] = []
+  let len = s.length()
+  let mut start = 0
+  let mut depth = 0
+  for i in 0..<len {
+    let cu = s.unsafe_get(i)
+    if cu == 40 {
+      depth = depth + 1
+    } else if cu == 41 && depth > 0 {
+      depth = depth - 1
+    } else if cu == 44 && depth == 0 {
+      out.push(s.clamped_view(start~, end=i).trim())
+      start = i + 1
+    }
+  }
+  if start <= len {
+    let tail = s.clamped_view(start~, end=len).trim()
+    if !tail.is_empty() || out.length() > 0 {
+      out.push(tail)
+    }
+  }
+  out
+}
+
+///|
 fn parse_translate_atom(raw : StringView, is_y : Bool) -> TransformOp? {
   let t = raw.trim()
   if t.is_empty() || t == "none" {
@@ -1159,6 +1203,230 @@ fn parse_translate_atom(raw : StringView, is_y : Bool) -> TransformOp? {
     Some(px) => Some(if is_y { TranslateY(px) } else { TranslateX(px) })
     None => None
   }
+}
+
+///|
+fn parse_translate_z_atom(raw : StringView) -> TransformOp? {
+  let t = raw.trim()
+  if t.is_empty() || t == "none" || t.has_suffix("%") {
+    return None
+  }
+  match parse_css_length_px(t) {
+    Some(px) => Some(TranslateZ(px))
+    None => None
+  }
+}
+
+///|
+/// Parse space-separated CSS `transform` functions into an ordered list of
+/// `TransformOp` values, preserving explicit multi-op sequences in source order.
+fn parse_css_transform_list(
+  design : DesignSystemSpec,
+  rv : StringView,
+) -> Array[TransformOp] {
+  let out : Array[TransformOp] = []
+  for tok in split_top_level_css_atoms(rv) {
+    match tok.split_once("(") {
+      Some((fn_name, rest)) =>
+        match rest.strip_suffix(")") {
+          Some(raw_arg) => {
+            let name = fn_name.trim().to_owned().to_lower()
+            let args = split_top_level_css_commas(raw_arg)
+            match name {
+              "translatex" =>
+                if args.length() == 1 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  if parse_translate_atom(a0, false) is Some(op) {
+                    out.push(op)
+                  }
+                }
+              "translatey" =>
+                if args.length() == 1 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  if parse_translate_atom(a0, true) is Some(op) {
+                    out.push(op)
+                  }
+                }
+              "translatez" =>
+                if args.length() == 1 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  if parse_translate_z_atom(a0) is Some(op) {
+                    out.push(op)
+                  }
+                }
+              "translate" =>
+                if args.length() == 1 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  if parse_translate_atom(a0, false) is Some(op) {
+                    out.push(op)
+                  }
+                } else if args.length() == 2 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  let a1 = resolve_css_var_atom(design, args[1])
+                  match
+                    (
+                      parse_translate_atom(a0, false),
+                      parse_translate_atom(a1, true),
+                    ) {
+                    (Some(ox), Some(oy)) => {
+                      out.push(ox)
+                      out.push(oy)
+                    }
+                    _ => ()
+                  }
+                }
+              "translate3d" =>
+                if args.length() == 3 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  let a1 = resolve_css_var_atom(design, args[1])
+                  let a2 = resolve_css_var_atom(design, args[2])
+                  match
+                    (
+                      parse_translate_atom(a0, false),
+                      parse_translate_atom(a1, true),
+                      parse_translate_z_atom(a2),
+                    ) {
+                    (Some(ox), Some(oy), Some(oz)) => {
+                      out.push(ox)
+                      out.push(oy)
+                      out.push(oz)
+                    }
+                    _ => ()
+                  }
+                }
+              "scalex" =>
+                if args.length() == 1 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  if parse_css_factor_num(a0) is Some(s) {
+                    out.push(ScaleX(s))
+                  }
+                }
+              "scaley" =>
+                if args.length() == 1 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  if parse_css_factor_num(a0) is Some(s) {
+                    out.push(ScaleY(s))
+                  }
+                }
+              "scalez" =>
+                if args.length() == 1 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  if parse_css_factor_num(a0) is Some(s) {
+                    out.push(ScaleZ(s))
+                  }
+                }
+              "scale" =>
+                if args.length() == 1 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  if parse_css_factor_num(a0) is Some(s) {
+                    out.push(ScaleX(s))
+                    out.push(ScaleY(s))
+                  }
+                } else if args.length() == 2 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  let a1 = resolve_css_var_atom(design, args[1])
+                  match (parse_css_factor_num(a0), parse_css_factor_num(a1)) {
+                    (Some(sx), Some(sy)) => {
+                      out.push(ScaleX(sx))
+                      out.push(ScaleY(sy))
+                    }
+                    _ => ()
+                  }
+                }
+              "scale3d" =>
+                if args.length() == 3 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  let a1 = resolve_css_var_atom(design, args[1])
+                  let a2 = resolve_css_var_atom(design, args[2])
+                  match
+                    (
+                      parse_css_factor_num(a0),
+                      parse_css_factor_num(a1),
+                      parse_css_factor_num(a2),
+                    ) {
+                    (Some(sx), Some(sy), Some(sz)) => {
+                      out.push(ScaleX(sx))
+                      out.push(ScaleY(sy))
+                      out.push(ScaleZ(sz))
+                    }
+                    _ => ()
+                  }
+                }
+              "rotate" =>
+                if args.length() == 1 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  if parse_css_angle_deg(a0) is Some(deg) {
+                    out.push(RotateDeg(deg))
+                  }
+                }
+              "rotatex" =>
+                if args.length() == 1 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  if parse_css_angle_deg(a0) is Some(deg) {
+                    out.push(RotateX(deg))
+                  }
+                }
+              "rotatey" =>
+                if args.length() == 1 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  if parse_css_angle_deg(a0) is Some(deg) {
+                    out.push(RotateY(deg))
+                  }
+                }
+              "rotatez" =>
+                if args.length() == 1 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  if parse_css_angle_deg(a0) is Some(deg) {
+                    out.push(RotateZ(deg))
+                  }
+                }
+              "skewx" =>
+                if args.length() == 1 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  if parse_css_angle_deg(a0) is Some(deg) {
+                    out.push(SkewX(deg))
+                  }
+                }
+              "skewy" =>
+                if args.length() == 1 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  if parse_css_angle_deg(a0) is Some(deg) {
+                    out.push(SkewY(deg))
+                  }
+                }
+              "skew" =>
+                if args.length() == 1 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  if parse_css_angle_deg(a0) is Some(deg) {
+                    out.push(SkewX(deg))
+                  }
+                } else if args.length() == 2 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  let a1 = resolve_css_var_atom(design, args[1])
+                  match (parse_css_angle_deg(a0), parse_css_angle_deg(a1)) {
+                    (Some(ax), Some(ay)) => {
+                      out.push(SkewX(ax))
+                      out.push(SkewY(ay))
+                    }
+                    _ => ()
+                  }
+                }
+              "perspective" =>
+                if args.length() == 1 {
+                  let a0 = resolve_css_var_atom(design, args[0])
+                  if parse_css_length_px(a0) is Some(px) && px >= 0.0 {
+                    out.push(Perspective(px))
+                  }
+                }
+              _ => ()
+            }
+          }
+          None => ()
+        }
+      None => ()
+    }
+  }
+  out
 }
 
 ///|
@@ -1274,26 +1542,127 @@ fn apply_arbitrary_css_prop_typed(
         }
       }
     }
-    "scale" => {
-      let rv = resolve_css_var_atom(design, v)
-      if parts_opt is Some(parts) && parse_double_opt(rv.trim()) is Some(s) {
-        parts.transforms.push(ScaleX(s))
-        parts.transforms.push(ScaleY(s))
-      }
-    }
-    "translate" =>
+    "scale" =>
       if parts_opt is Some(parts) {
-        let atoms = split_top_level_css_atoms(v)
-        if atoms.length() >= 1 {
-          let x_rv = resolve_css_var_atom(design, atoms[0])
-          if parse_translate_atom(x_rv, false) is Some(op_x) {
-            parts.transforms.push(op_x)
+        let atoms = expand_css_atoms(design, v)
+        if atoms.length() == 1 && atoms[0] == "none" {
+          let r1 = remove_transform_slot(parts, ScaleX(1.0))
+          let r2 = remove_transform_slot(parts, ScaleY(1.0))
+          let r3 = remove_transform_slot(parts, ScaleZ(1.0))
+          if (r1 || r2 || r3) && parts.transforms.length() == 0 {
+            parts.transforms_cleared = true
+          }
+        } else if atoms.length() == 1 {
+          if parse_css_factor_num(atoms[0]) is Some(s) {
+            upsert_transform_op(parts, ScaleX(s))
+            upsert_transform_op(parts, ScaleY(s))
+          }
+        } else if atoms.length() == 2 {
+          match
+            (parse_css_factor_num(atoms[0]), parse_css_factor_num(atoms[1])) {
+            (Some(sx), Some(sy)) => {
+              upsert_transform_op(parts, ScaleX(sx))
+              upsert_transform_op(parts, ScaleY(sy))
+            }
+            _ => ()
+          }
+        } else if atoms.length() == 3 {
+          match
+            (
+              parse_css_factor_num(atoms[0]),
+              parse_css_factor_num(atoms[1]),
+              parse_css_factor_num(atoms[2]),
+            ) {
+            (Some(sx), Some(sy), Some(sz)) => {
+              upsert_transform_op(parts, ScaleX(sx))
+              upsert_transform_op(parts, ScaleY(sy))
+              upsert_transform_op(parts, ScaleZ(sz))
+            }
+            _ => ()
           }
         }
-        if atoms.length() >= 2 {
-          let y_rv = resolve_css_var_atom(design, atoms[1])
-          if parse_translate_atom(y_rv, true) is Some(op_y) {
-            parts.transforms.push(op_y)
+      }
+    "translate" =>
+      if parts_opt is Some(parts) {
+        let atoms = expand_css_atoms(design, v)
+        if atoms.length() == 1 && atoms[0] == "none" {
+          let r1 = remove_transform_slot(parts, TranslateX(0.0))
+          let r2 = remove_transform_slot(parts, TranslateY(0.0))
+          let r3 = remove_transform_slot(parts, TranslateZ(0.0))
+          if (r1 || r2 || r3) && parts.transforms.length() == 0 {
+            parts.transforms_cleared = true
+          }
+        } else if atoms.length() == 1 {
+          if parse_translate_atom(atoms[0], false) is Some(op_x) {
+            upsert_transform_op(parts, op_x)
+            ignore(remove_transform_slot(parts, TranslateY(0.0)))
+            ignore(remove_transform_slot(parts, TranslateZ(0.0)))
+          }
+        } else if atoms.length() >= 2 {
+          if parse_translate_atom(atoms[0], false) is Some(op_x) {
+            upsert_transform_op(parts, op_x)
+          }
+          if parse_translate_atom(atoms[1], true) is Some(op_y) {
+            upsert_transform_op(parts, op_y)
+          }
+          if atoms.length() >= 3 {
+            if parse_translate_z_atom(atoms[2]) is Some(op_z) {
+              upsert_transform_op(parts, op_z)
+            }
+          } else {
+            ignore(remove_transform_slot(parts, TranslateZ(0.0)))
+          }
+        }
+      }
+    "rotate" =>
+      if parts_opt is Some(parts) {
+        let atoms = expand_css_atoms(design, v)
+        if atoms.length() == 1 && atoms[0] == "none" {
+          let r1 = remove_transform_slot(parts, RotateDeg(0.0))
+          let r2 = remove_transform_slot(parts, RotateX(0.0))
+          let r3 = remove_transform_slot(parts, RotateY(0.0))
+          if (r1 || r2 || r3) && parts.transforms.length() == 0 {
+            parts.transforms_cleared = true
+          }
+        } else if atoms.length() == 1 {
+          if parse_css_angle_deg(atoms[0]) is Some(deg) {
+            upsert_transform_op(parts, RotateDeg(deg))
+          }
+        } else if atoms.length() == 2 {
+          let a0_low = atoms[0].to_lower()
+          let a1_low = atoms[1].to_lower()
+          let parsed : TransformOp? = match a0_low {
+            "x" => parse_css_angle_deg(atoms[1]).map(fn(d) { RotateX(d) })
+            "y" => parse_css_angle_deg(atoms[1]).map(fn(d) { RotateY(d) })
+            "z" => parse_css_angle_deg(atoms[1]).map(fn(d) { RotateZ(d) })
+            _ =>
+              match a1_low {
+                "x" => parse_css_angle_deg(atoms[0]).map(fn(d) { RotateX(d) })
+                "y" => parse_css_angle_deg(atoms[0]).map(fn(d) { RotateY(d) })
+                "z" => parse_css_angle_deg(atoms[0]).map(fn(d) { RotateZ(d) })
+                _ => None
+              }
+          }
+          if parsed is Some(op) {
+            upsert_transform_op(parts, op)
+          }
+        }
+      }
+    "transform" =>
+      if parts_opt is Some(parts) {
+        let rv = resolve_css_var_atom(design, v)
+        let trimmed = rv.trim()
+        if trimmed == "none" {
+          parts.transforms.clear()
+          parts.transforms_cleared = true
+        } else if !trimmed.is_empty() {
+          let parsed = parse_css_transform_list(design, trimmed)
+          if parsed.length() > 0 {
+            parts.transforms.clear()
+            for op in parsed {
+              parts.transforms.push(op)
+            }
+            parts.transforms_cleared = false
           }
         }
       }

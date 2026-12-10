@@ -145,6 +145,68 @@ fn remove_filter_op(f : FilterSpec, sample : FilterOp) -> Unit {
 }
 
 ///|
+fn transform_op_same_slot(a : TransformOp, b : TransformOp) -> Bool {
+  match (a, b) {
+    (TranslateX(_) | TranslateXPercent(_), TranslateX(_) | TranslateXPercent(_))
+    | (
+      TranslateY(_)
+      | TranslateYPercent(_),
+      TranslateY(_)
+      | TranslateYPercent(_),
+    )
+    | (TranslateZ(_), TranslateZ(_))
+    | (ScaleX(_), ScaleX(_))
+    | (ScaleY(_), ScaleY(_))
+    | (ScaleZ(_), ScaleZ(_))
+    | (RotateDeg(_) | RotateZ(_), RotateDeg(_) | RotateZ(_))
+    | (RotateX(_), RotateX(_))
+    | (RotateY(_), RotateY(_))
+    | (SkewX(_), SkewX(_))
+    | (SkewY(_), SkewY(_))
+    | (Perspective(_), Perspective(_)) => true
+    _ => false
+  }
+}
+
+///|
+fn upsert_transform_op(parts : AccumParts, op : TransformOp) -> Unit {
+  parts.transforms_cleared = false
+  let mut replaced = false
+  let mut i = 0
+  while i < parts.transforms.length() {
+    if transform_op_same_slot(parts.transforms[i], op) {
+      if !replaced {
+        parts.transforms[i] = op
+        replaced = true
+        i += 1
+      } else {
+        let _ = parts.transforms.remove(i)
+      }
+    } else {
+      i += 1
+    }
+  }
+  if !replaced {
+    parts.transforms.push(op)
+  }
+}
+
+///|
+fn remove_transform_slot(parts : AccumParts, sample : TransformOp) -> Bool {
+  let mut removed = false
+  let mut i = 0
+  while i < parts.transforms.length() {
+    if transform_op_same_slot(parts.transforms[i], sample) {
+      let _ = parts.transforms.remove(i)
+      removed = true
+    } else {
+      i += 1
+    }
+  }
+  removed
+}
+
+///|
 fn apply_border_width_side(
   bs : BorderSides,
   side : BorderSideMask,
@@ -632,10 +694,7 @@ fn apply_parts_decl(
       f.invert = Some(v)
       upsert_filter_op(f, Invert(v))
     }
-    SetTransformOp(op) => {
-      parts.transforms_cleared = false
-      parts.transforms.push(op)
-    }
+    SetTransformOp(op) => upsert_transform_op(parts, op)
     SetTransformNone => {
       parts.transforms.clear()
       parts.transforms_cleared = true

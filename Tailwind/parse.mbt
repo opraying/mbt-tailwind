@@ -1244,7 +1244,9 @@ pub fn parse_tw_classes(
               "backdrop-filter"
               | "filter"
               | "scale"
-              | "translate",
+              | "translate"
+              | "rotate"
+              | "transform",
               _,
             ) => has_parts = true
             _ => ()
