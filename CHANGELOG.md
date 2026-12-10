@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.10 (2026-12-10)
+
+### Fixes (W3C CSS conformance & ordered filter pipeline)
+- **Strict CSS `parse_box_shadows` (`B-P2-01`)**: `TailwindTokens::parse_box_shadows` now enforces W3C CSS Backgrounds `<shadow>#` — rejecting unknown tokens, >4 length tokens, split/non-contiguous lengths, duplicate `inset` or duplicate color tokens, negative blur radius (`< 0.0`), unitless non-zero lengths, malformed comma lists, and unbalanced parentheses by returning `None`, while preserving all valid Tailwind shadow classes (`shadow-sm/md/lg/xl/2xl`, `shadow-[...]`, `inset-shadow-*`, `ring-*`, comma-separated multi-shadows).
+- **Ordered `FilterOp` pipeline alongside `FilterSpec`**: Added `pub(all) enum FilterOp` (including structured `DropShadow(dx~, dy~, blur~, color~)`), `FilterOp::to_css`, `filters_to_css`, `parse_drop_shadow`, and additive `ops : Array[FilterOp]` on `FilterSpec` (plus `from_ops`, `push_op`, `effective_ops`) while keeping all 10 existing `FilterSpec` fields 100% backwards-compatible. Tailwind filter, backdrop-filter, `drop-shadow-*`, and `[filter:...]` / `[backdrop-filter:...]` resolution now populates `ops` in exact source order so non-commutative chains (`brightness-110 blur-sm` vs `blur-sm brightness-110`) remain distinct.
+
 ## 0.5.9 (2026-12-09)
 
 ### Fixes (Web ↔ native parity)

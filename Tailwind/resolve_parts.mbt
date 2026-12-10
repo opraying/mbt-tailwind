@@ -105,6 +105,46 @@ fn ensure_backdrop_filter(parts : AccumParts) -> FilterSpec {
 }
 
 ///|
+fn filter_op_same_kind(a : FilterOp, b : FilterOp) -> Bool {
+  match (a, b) {
+    (Blur(_), Blur(_))
+    | (Brightness(_), Brightness(_))
+    | (Contrast(_), Contrast(_))
+    | (Grayscale(_), Grayscale(_))
+    | (Saturate(_), Saturate(_))
+    | (Sepia(_), Sepia(_))
+    | (HueRotate(_), HueRotate(_))
+    | (Invert(_), Invert(_))
+    | (Opacity(_), Opacity(_))
+    | (DropShadow(..), DropShadow(..)) => true
+    _ => false
+  }
+}
+
+///|
+fn upsert_filter_op(f : FilterSpec, op : FilterOp) -> Unit {
+  for i in 0..<f.ops.length() {
+    if filter_op_same_kind(f.ops[i], op) {
+      f.ops[i] = op
+      return
+    }
+  }
+  f.ops.push(op)
+}
+
+///|
+fn remove_filter_op(f : FilterSpec, sample : FilterOp) -> Unit {
+  let mut i = 0
+  while i < f.ops.length() {
+    if filter_op_same_kind(f.ops[i], sample) {
+      let _ = f.ops.remove(i)
+    } else {
+      i += 1
+    }
+  }
+}
+
+///|
 fn apply_border_width_side(
   bs : BorderSides,
   side : BorderSideMask,
@@ -481,41 +521,117 @@ fn apply_parts_decl(
     SetGradientFromPos(p) => parts.from_pos = Some(p)
     SetGradientViaPos(p) => parts.via_pos = Some(p)
     SetGradientToPos(p) => parts.to_pos = Some(p)
-    SetDropShadow(ds) =>
-      ensure_filter(parts).drop_shadow = if ds == "none" {
-        None
+    SetDropShadow(ds) => {
+      let f = ensure_filter(parts)
+      if ds == "none" {
+        f.drop_shadow = None
+        remove_filter_op(f, DropShadow(dx=0.0, dy=0.0, blur=0.0, color=0U))
       } else {
-        Some(ds)
+        f.drop_shadow = Some(ds)
+        match @tokens.parse_drop_shadow(ds) {
+          Some(op) => upsert_filter_op(f, op)
+          None =>
+            remove_filter_op(f, DropShadow(dx=0.0, dy=0.0, blur=0.0, color=0U))
+        }
       }
+    }
     SetBackdropBlur(r) => {
       style.backdrop_blur = Some(r)
-      ensure_backdrop_filter(parts).blur_px = if r > 0.0 {
-        Some(r)
+      let bf = ensure_backdrop_filter(parts)
+      if r > 0.0 {
+        bf.blur_px = Some(r)
+        upsert_filter_op(bf, Blur(r))
       } else {
-        None
+        bf.blur_px = None
+        remove_filter_op(bf, Blur(0.0))
       }
     }
-    SetBackdropBrightness(v) =>
-      ensure_backdrop_filter(parts).brightness = Some(v)
-    SetBackdropContrast(v) => ensure_backdrop_filter(parts).contrast = Some(v)
-    SetBackdropGrayscale(v) => ensure_backdrop_filter(parts).grayscale = Some(v)
-    SetBackdropHueRotate(v) =>
-      ensure_backdrop_filter(parts).hue_rotate_deg = Some(v)
-    SetBackdropInvert(v) => ensure_backdrop_filter(parts).invert = Some(v)
-    SetBackdropOpacity(v) => ensure_backdrop_filter(parts).opacity = Some(v)
-    SetBackdropSaturate(v) => ensure_backdrop_filter(parts).saturate = Some(v)
-    SetBackdropSepia(v) => ensure_backdrop_filter(parts).sepia = Some(v)
+    SetBackdropBrightness(v) => {
+      let bf = ensure_backdrop_filter(parts)
+      bf.brightness = Some(v)
+      upsert_filter_op(bf, Brightness(v))
+    }
+    SetBackdropContrast(v) => {
+      let bf = ensure_backdrop_filter(parts)
+      bf.contrast = Some(v)
+      upsert_filter_op(bf, Contrast(v))
+    }
+    SetBackdropGrayscale(v) => {
+      let bf = ensure_backdrop_filter(parts)
+      bf.grayscale = Some(v)
+      upsert_filter_op(bf, Grayscale(v))
+    }
+    SetBackdropHueRotate(v) => {
+      let bf = ensure_backdrop_filter(parts)
+      bf.hue_rotate_deg = Some(v)
+      upsert_filter_op(bf, HueRotate(v))
+    }
+    SetBackdropInvert(v) => {
+      let bf = ensure_backdrop_filter(parts)
+      bf.invert = Some(v)
+      upsert_filter_op(bf, Invert(v))
+    }
+    SetBackdropOpacity(v) => {
+      let bf = ensure_backdrop_filter(parts)
+      bf.opacity = Some(v)
+      upsert_filter_op(bf, Opacity(v))
+    }
+    SetBackdropSaturate(v) => {
+      let bf = ensure_backdrop_filter(parts)
+      bf.saturate = Some(v)
+      upsert_filter_op(bf, Saturate(v))
+    }
+    SetBackdropSepia(v) => {
+      let bf = ensure_backdrop_filter(parts)
+      bf.sepia = Some(v)
+      upsert_filter_op(bf, Sepia(v))
+    }
     SetBlur(r) => {
       props.blur_radius = Some(r)
-      ensure_filter(parts).blur_px = if r > 0.0 { Some(r) } else { None }
+      let f = ensure_filter(parts)
+      if r > 0.0 {
+        f.blur_px = Some(r)
+        upsert_filter_op(f, Blur(r))
+      } else {
+        f.blur_px = None
+        remove_filter_op(f, Blur(0.0))
+      }
     }
-    SetFilterBrightness(v) => ensure_filter(parts).brightness = Some(v)
-    SetFilterContrast(v) => ensure_filter(parts).contrast = Some(v)
-    SetFilterGrayscale(v) => ensure_filter(parts).grayscale = Some(v)
-    SetFilterSaturate(v) => ensure_filter(parts).saturate = Some(v)
-    SetFilterSepia(v) => ensure_filter(parts).sepia = Some(v)
-    SetFilterHueRotate(v) => ensure_filter(parts).hue_rotate_deg = Some(v)
-    SetFilterInvert(v) => ensure_filter(parts).invert = Some(v)
+    SetFilterBrightness(v) => {
+      let f = ensure_filter(parts)
+      f.brightness = Some(v)
+      upsert_filter_op(f, Brightness(v))
+    }
+    SetFilterContrast(v) => {
+      let f = ensure_filter(parts)
+      f.contrast = Some(v)
+      upsert_filter_op(f, Contrast(v))
+    }
+    SetFilterGrayscale(v) => {
+      let f = ensure_filter(parts)
+      f.grayscale = Some(v)
+      upsert_filter_op(f, Grayscale(v))
+    }
+    SetFilterSaturate(v) => {
+      let f = ensure_filter(parts)
+      f.saturate = Some(v)
+      upsert_filter_op(f, Saturate(v))
+    }
+    SetFilterSepia(v) => {
+      let f = ensure_filter(parts)
+      f.sepia = Some(v)
+      upsert_filter_op(f, Sepia(v))
+    }
+    SetFilterHueRotate(v) => {
+      let f = ensure_filter(parts)
+      f.hue_rotate_deg = Some(v)
+      upsert_filter_op(f, HueRotate(v))
+    }
+    SetFilterInvert(v) => {
+      let f = ensure_filter(parts)
+      f.invert = Some(v)
+      upsert_filter_op(f, Invert(v))
+    }
     SetTransformOp(op) => {
       parts.transforms_cleared = false
       parts.transforms.push(op)

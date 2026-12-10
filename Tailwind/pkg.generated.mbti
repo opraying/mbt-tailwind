@@ -771,6 +771,8 @@ pub using @TailwindTokens {type Display}
 
 pub using @TailwindTokens {type EllipsizeMode}
 
+pub using @TailwindTokens {type FilterOp}
+
 pub using @TailwindTokens {type FilterSpec}
 
 pub using @TailwindTokens {type FlexDirection}

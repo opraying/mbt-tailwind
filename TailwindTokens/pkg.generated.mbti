@@ -53,6 +53,8 @@ pub fn ease_timing_css(StringView) -> String?
 
 pub fn eightbit_design_system() -> DesignSystemSpec
 
+pub fn filters_to_css(ArrayView[FilterOp]) -> String
+
 pub fn fluent_mica_design_system() -> DesignSystemSpec
 
 pub fn fluent_mica_recipe() -> StyleRecipe
@@ -92,6 +94,8 @@ pub fn parse_css_color(StringView) -> UInt32?
 pub fn parse_css_gradient_spec(StringView, design? : DesignSystemSpec, dark? : Bool, current_color? : UInt32) -> GradientSpec?
 
 pub fn parse_css_gradient_with_deps(StringView, design? : DesignSystemSpec, dark? : Bool, current_color? : UInt32) -> (GradientSpec, Bool, Bool)?
+
+pub fn parse_drop_shadow(StringView, color_override? : UInt32?) -> FilterOp?
 
 pub fn radius_defaults() -> Array[(String, Double)]
 
@@ -434,6 +438,22 @@ pub(all) enum EllipsizeMode {
 pub fn EllipsizeMode::name(Self) -> String
 
 #derive(Eq, @debug.Debug)
+pub(all) enum FilterOp {
+  Blur(Double)
+  Brightness(Double)
+  Contrast(Double)
+  Grayscale(Double)
+  Saturate(Double)
+  Sepia(Double)
+  HueRotate(Double)
+  Invert(Double)
+  Opacity(Double)
+  DropShadow(dx~ : Double, dy~ : Double, blur~ : Double, color~ : UInt32)
+}
+pub fn FilterOp::to_css(Self) -> String
+pub impl Show for FilterOp
+
+#derive(Eq, @debug.Debug)
 pub(all) struct FilterSpec {
   mut blur_px : Double?
   mut brightness : Double?
@@ -445,10 +465,14 @@ pub(all) struct FilterSpec {
   mut invert : Double?
   mut opacity : Double?
   mut drop_shadow : String?
+  ops : Array[FilterOp]
 }
 pub fn FilterSpec::copy(Self) -> Self
 pub fn FilterSpec::default() -> Self
+pub fn FilterSpec::effective_ops(Self) -> Array[FilterOp]
+pub fn FilterSpec::from_ops(ArrayView[FilterOp]) -> Self
 pub fn FilterSpec::is_empty(Self) -> Bool
+pub fn FilterSpec::push_op(Self, FilterOp) -> Unit
 pub fn FilterSpec::to_css(Self) -> String
 pub impl Show for FilterSpec
 

@@ -26,6 +26,11 @@ pub impl Show for GradientSpec with fn output(self, logger) {
 }
 
 ///|
+pub impl Show for FilterOp with fn output(self, logger) {
+  logger.write_string(self.to_css())
+}
+
+///|
 pub impl Show for FilterSpec with fn output(self, logger) {
   logger.write_string(self.to_css())
 }

@@ -2,7 +2,7 @@
 
 name = "opraying/tailwind"
 
-version = "0.5.9"
+version = "0.5.10"
 
 repository = "https://github.com/opraying/mbt-tailwind"
 

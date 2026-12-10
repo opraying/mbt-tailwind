@@ -688,11 +688,28 @@ fn CompiledClassList::apply_with_props_core(
         }
       }
       match parts.filter {
-        Some(f) if !f.is_empty() => {
-          style.filter = Some(f)
-          has_filter = true
+        Some(f) => {
+          match
+            (f.drop_shadow, style.custom_props.get("--tw-drop-shadow-color")) {
+            (Some(ds), Some(cs)) if ds.contains("var(--tw-drop-shadow-color") => {
+              let override_col = if cs == "currentColor" {
+                Some(current)
+              } else {
+                @tokens.parse_css_color(cs)
+              }
+              match @tokens.parse_drop_shadow(ds, color_override=override_col) {
+                Some(op) => upsert_filter_op(f, op)
+                None => ()
+              }
+            }
+            _ => ()
+          }
+          if !f.is_empty() {
+            style.filter = Some(f)
+            has_filter = true
+          }
         }
-        _ => ()
+        None => ()
       }
       match parts.backdrop_filter {
         Some(bf) if !bf.is_empty() => {
@@ -1010,38 +1027,104 @@ fn parse_css_factor_num(raw : StringView) -> Double? {
 }
 
 ///|
-/// Parse space-separated CSS filter functions into a `FilterSpec`.
+fn parse_css_angle_deg(raw : StringView) -> Double? {
+  let t = raw.trim().to_owned().to_lower()
+  if t.length() == 0 {
+    return None
+  }
+  if t == "0" || t == "+0" || t == "-0" {
+    return Some(0.0)
+  }
+  match t.strip_suffix("deg") {
+    Some(n) => return parse_double_opt(n)
+    None => ()
+  }
+  match t.strip_suffix("turn") {
+    Some(n) => return parse_double_opt(n).map(fn(v) { v * 360.0 })
+    None => ()
+  }
+  match t.strip_suffix("grad") {
+    Some(n) => return parse_double_opt(n).map(fn(v) { v * 0.9 })
+    None => ()
+  }
+  match t.strip_suffix("rad") {
+    Some(n) => return parse_double_opt(n).map(fn(v) { v * 57.29577951308232 })
+    None => ()
+  }
+  match parse_double_opt(t) {
+    Some(v) if v == 0.0 => Some(0.0)
+    _ => None
+  }
+}
+
+///|
+/// Parse space-separated CSS filter functions into a `FilterSpec`, populating
+/// both the ordered `ops` pipeline and the legacy flat fields.
 fn parse_css_filter_into(rv : StringView, target : FilterSpec) -> Unit {
   for tok in split_top_level_css_atoms(rv) {
     match tok.split_once("(") {
       Some((fn_name, rest)) =>
         match rest.strip_suffix(")") {
           Some(arg) =>
-            match fn_name.trim() {
+            match fn_name.trim().to_owned().to_lower() {
               "blur" =>
-                if parse_css_length_px(arg) is Some(px) {
+                if parse_css_length_px(arg) is Some(px) && px >= 0.0 {
                   target.blur_px = Some(px)
+                  target.ops.push(Blur(px))
                 }
               "brightness" =>
-                if parse_css_factor_num(arg) is Some(v) {
+                if parse_css_factor_num(arg) is Some(v) && v >= 0.0 {
                   target.brightness = Some(v)
+                  target.ops.push(Brightness(v))
                 }
               "saturate" =>
-                if parse_css_factor_num(arg) is Some(v) {
+                if parse_css_factor_num(arg) is Some(v) && v >= 0.0 {
                   target.saturate = Some(v)
+                  target.ops.push(Saturate(v))
                 }
               "contrast" =>
-                if parse_css_factor_num(arg) is Some(v) {
+                if parse_css_factor_num(arg) is Some(v) && v >= 0.0 {
                   target.contrast = Some(v)
+                  target.ops.push(Contrast(v))
                 }
               "opacity" =>
-                if parse_css_factor_num(arg) is Some(v) {
-                  target.opacity = Some(v)
+                if parse_css_factor_num(arg) is Some(v) && v >= 0.0 {
+                  let clamped = v.clamp(min=0.0, max=1.0)
+                  target.opacity = Some(clamped)
+                  target.ops.push(Opacity(clamped))
                 }
               "grayscale" =>
-                if parse_css_factor_num(arg) is Some(v) {
-                  target.grayscale = Some(v)
+                if parse_css_factor_num(arg) is Some(v) && v >= 0.0 {
+                  let clamped = v.clamp(min=0.0, max=1.0)
+                  target.grayscale = Some(clamped)
+                  target.ops.push(Grayscale(clamped))
                 }
+              "sepia" =>
+                if parse_css_factor_num(arg) is Some(v) && v >= 0.0 {
+                  let clamped = v.clamp(min=0.0, max=1.0)
+                  target.sepia = Some(clamped)
+                  target.ops.push(Sepia(clamped))
+                }
+              "invert" =>
+                if parse_css_factor_num(arg) is Some(v) && v >= 0.0 {
+                  let clamped = v.clamp(min=0.0, max=1.0)
+                  target.invert = Some(clamped)
+                  target.ops.push(Invert(clamped))
+                }
+              "hue-rotate" =>
+                if parse_css_angle_deg(arg) is Some(deg) {
+                  target.hue_rotate_deg = Some(deg)
+                  target.ops.push(HueRotate(deg))
+                }
+              "drop-shadow" => {
+                let raw_ds = arg.trim().to_owned()
+                if raw_ds.length() > 0 && raw_ds != "none" {
+                  target.drop_shadow = Some(raw_ds)
+                  if @tokens.parse_drop_shadow(raw_ds) is Some(op) {
+                    target.ops.push(op)
+                  }
+                }
+              }
               _ => ()
             }
           None => ()
@@ -1168,15 +1251,27 @@ fn apply_arbitrary_css_prop_typed(
     "backdrop-filter" => {
       let rv = resolve_css_var_atom(design, v)
       let trimmed = rv.trim()
-      if !trimmed.is_empty() && trimmed != "none" && parts_opt is Some(parts) {
-        parse_css_filter_into(trimmed, ensure_backdrop_filter(parts))
+      if parts_opt is Some(parts) {
+        if trimmed.is_empty() || trimmed == "none" {
+          parts.backdrop_filter = None
+        } else {
+          let fresh = FilterSpec::default()
+          parse_css_filter_into(trimmed, fresh)
+          parts.backdrop_filter = Some(fresh)
+        }
       }
     }
     "filter" => {
       let rv = resolve_css_var_atom(design, v)
       let trimmed = rv.trim()
-      if !trimmed.is_empty() && trimmed != "none" && parts_opt is Some(parts) {
-        parse_css_filter_into(trimmed, ensure_filter(parts))
+      if parts_opt is Some(parts) {
+        if trimmed.is_empty() || trimmed == "none" {
+          parts.filter = None
+        } else {
+          let fresh = FilterSpec::default()
+          parse_css_filter_into(trimmed, fresh)
+          parts.filter = Some(fresh)
+        }
       }
     }
     "scale" => {

@@ -15,6 +15,7 @@ pub using @tokens {
   type RadialGradientSpec,
   type GradientKindSpec,
   type GradientSpec,
+  type FilterOp,
   type FilterSpec,
   type TransformOp,
   type TransformSpec,
@@ -66,7 +67,7 @@ pub using @tokens {
 ///|
 /// Return the semantic version string of `opraying/tailwind`.
 pub fn version() -> String {
-  "0.5.9"
+  "0.5.10"
 }
 
 ///|

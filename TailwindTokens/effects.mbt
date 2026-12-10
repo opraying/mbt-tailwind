@@ -311,49 +311,137 @@ pub fn box_shadows_to_css(layers : ArrayView[BoxShadowSpec]) -> String {
 }
 
 ///|
-fn parse_double_opt_c(s : String) -> Double? {
-  let t = s.trim().to_owned()
-  if t.length() == 0 {
+fn parse_css_shadow_number(s : StringView) -> Double? {
+  let t = s.trim()
+  let len = t.length()
+  if len == 0 {
     return None
   }
-  Some(@string.parse_double(t)) catch {
-    _ => None
+  let mut i = 0
+  let mut neg = false
+  let c0 = t.unsafe_get(0)
+  if c0 == 45 {
+    neg = true
+    i = 1
+  } else if c0 == 43 {
+    i = 1
+  }
+  let mut int_digits = 0
+  let mut frac_digits = 0
+  let mut seen_dot = false
+  let mut acc = 0.0
+  let mut frac_div = 1.0
+  while i < len {
+    let ch = t.unsafe_get(i)
+    if ch >= 48 && ch <= 57 {
+      let d = (ch - 48).to_double()
+      if seen_dot {
+        frac_digits += 1
+        frac_div *= 10.0
+        acc += d / frac_div
+      } else {
+        int_digits += 1
+        acc = acc * 10.0 + d
+      }
+    } else if ch == 46 && !seen_dot {
+      seen_dot = true
+    } else {
+      return None
+    }
+    i += 1
+  }
+  if int_digits + frac_digits == 0 || (seen_dot && frac_digits == 0) {
+    return None
+  }
+  let val = if neg { -acc } else { acc }
+  if val == 0.0 {
+    Some(0.0)
+  } else {
+    Some(val)
   }
 }
 
 ///|
-fn parse_shadow_px(tok : String) -> Double? {
+fn parse_shadow_px(tok : StringView) -> Double? {
   let t = tok.trim().to_owned()
-  if t == "0" {
-    return Some(0.0)
+  if t.length() == 0 {
+    return None
   }
-  match t.strip_suffix("px") {
-    Some(n) => parse_double_opt_c(n.to_owned())
+  let low = t.to_lower()
+  match low.strip_suffix("px") {
+    Some(n) => parse_css_shadow_number(n)
     None =>
-      match t.strip_suffix("rem") {
-        Some(n) => parse_double_opt_c(n.to_owned()).map(fn(v) { v * 16.0 })
+      match low.strip_suffix("rem") {
+        Some(n) => parse_css_shadow_number(n).map(fn(v) { v * 16.0 })
         None =>
-          match t.strip_suffix("pt") {
-            Some(n) => parse_double_opt_c(n.to_owned())
-            None => parse_double_opt_c(t)
+          match low.strip_suffix("em") {
+            Some(n) => parse_css_shadow_number(n).map(fn(v) { v * 16.0 })
+            None =>
+              match low.strip_suffix("pt") {
+                Some(n) => parse_css_shadow_number(n)
+                None =>
+                  match parse_css_shadow_number(low) {
+                    Some(v) if v == 0.0 => Some(0.0)
+                    _ => None
+                  }
+              }
           }
       }
   }
 }
 
 ///|
-fn split_ws_tokens(s : String) -> Array[String] {
+fn split_shadow_layers(s : StringView) -> Array[String]? {
   let out : Array[String] = []
-  let mut start = -1
-  let mut i = 0
+  let len = s.length()
   let mut depth = 0
-  for c in s {
-    if c == '(' {
+  let mut start = 0
+  for i in 0..<len {
+    let ch = s.unsafe_get(i)
+    if ch == 40 {
       depth += 1
-    } else if c == ')' && depth > 0 {
+    } else if ch == 41 {
+      if depth == 0 {
+        return None
+      }
+      depth -= 1
+    } else if ch == 44 && depth == 0 {
+      let seg = s.clamped_view(start~, end=i).trim().to_owned()
+      if seg.length() == 0 {
+        return None
+      }
+      out.push(seg)
+      start = i + 1
+    }
+  }
+  if depth != 0 {
+    return None
+  }
+  let tail = s.clamped_view(start~, end=len).trim().to_owned()
+  if tail.length() == 0 {
+    return None
+  }
+  out.push(tail)
+  Some(out)
+}
+
+///|
+fn split_ws_tokens_balanced(s : StringView) -> Array[String]? {
+  let out : Array[String] = []
+  let len = s.length()
+  let mut start = -1
+  let mut depth = 0
+  for i in 0..<len {
+    let ch = s.unsafe_get(i)
+    if ch == 40 {
+      depth += 1
+    } else if ch == 41 {
+      if depth == 0 {
+        return None
+      }
       depth -= 1
     }
-    if depth == 0 && (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+    if depth == 0 && (ch == 32 || ch == 9 || ch == 10 || ch == 13) {
       if start >= 0 {
         out.push(s.clamped_view(start~, end=i).to_owned())
         start = -1
@@ -361,58 +449,107 @@ fn split_ws_tokens(s : String) -> Array[String] {
     } else if start < 0 {
       start = i
     }
-    i = i + 1
+  }
+  if depth != 0 {
+    return None
   }
   if start >= 0 {
-    out.push(s.clamped_view(start~).to_owned())
+    out.push(s.clamped_view(start~, end=len).to_owned())
   }
-  out
+  Some(out)
 }
 
 ///|
 /// Parse a CSS `box-shadow` string (comma-separated layers) into `Array[BoxShadowSpec]`.
+///
+/// Strictly enforces W3C CSS Backgrounds `<shadow>#`: each layer must contain
+/// 2 to 4 contiguous length tokens (`dx`, `dy`, optional non-negative `blur`,
+/// optional `spread`), at most one `inset` keyword, at most one color (or
+/// `var(--color-<token>)`), and zero unknown tokens. Any invalid layer rejects
+/// the entire declaration with `None`.
 pub fn parse_box_shadows(raw : StringView) -> Array[BoxShadowSpec]? {
-  let s = raw.to_owned()
+  let layers = match split_shadow_layers(raw) {
+    Some(parts) => parts
+    None => return None
+  }
   let out : Array[BoxShadowSpec] = []
   // Layers are separated by *top-level* commas only: `rgba(0,0,0,.3)` /
   // `color-mix(...)` arguments keep their commas and inner spaces.
-  for part in grad_split_top_level_commas(s) {
-    let tokens = split_ws_tokens(part.trim().to_owned())
-    if tokens.length() == 0 {
-      continue
+  for part in layers {
+    let tokens = match split_ws_tokens_balanced(part) {
+      Some(toks) if toks.length() > 0 => toks
+      _ => return None
     }
     let mut inset = false
+    let mut has_color = false
     let nums : Array[Double] = []
+    let mut in_lengths = false
+    let mut lengths_done = false
     let mut col : UInt32 = 0x00000040U
     let mut token = ""
     for tok in tokens {
-      if tok == "inset" {
+      if tok.to_lower() == "inset" {
+        if inset {
+          return None
+        }
+        if in_lengths {
+          in_lengths = false
+          lengths_done = true
+        }
         inset = true
       } else if tok.strip_prefix("var(--color-") is Some(rest) &&
         rest.strip_suffix(")") is Some(name) {
-        token = name.to_owned()
+        let name_s = name.trim()
+        let clean = css_ident_safe(name_s)
+        if has_color || name_s.length() == 0 || clean != name_s.to_owned() {
+          return None
+        }
+        if in_lengths {
+          in_lengths = false
+          lengths_done = true
+        }
+        has_color = true
+        token = clean
       } else {
         match parse_shadow_px(tok) {
-          Some(n) => nums.push(n)
+          Some(n) => {
+            if lengths_done || nums.length() >= 4 {
+              return None
+            }
+            in_lengths = true
+            nums.push(n)
+          }
           None =>
             match parse_css_color(tok) {
-              Some(c) => col = c
-              None => ()
+              Some(c) => {
+                if has_color {
+                  return None
+                }
+                if in_lengths {
+                  in_lengths = false
+                  lengths_done = true
+                }
+                has_color = true
+                col = c
+              }
+              None => return None
             }
         }
       }
     }
-    if nums.length() >= 2 {
-      let dx = nums[0]
-      let dy = nums[1]
-      let blur = if nums.length() >= 3 { nums[2] } else { 0.0 }
-      let spread = if nums.length() >= 4 { nums[3] } else { 0.0 }
-      out.push(
-        BoxShadowSpec::new(dx~, dy~, blur~, spread~, color=col, inset~, token~),
-      )
-    } else {
+    if nums.length() < 2 || nums.length() > 4 {
       return None
     }
+    let dx = nums[0]
+    let dy = nums[1]
+    let blur = if nums.length() >= 3 { nums[2] } else { 0.0 }
+    if blur < 0.0 {
+      return None
+    }
+    let spread = if nums.length() >= 4 { nums[3] } else { 0.0 }
+    out.push(
+      BoxShadowSpec::new(dx~, dy~, blur~, spread~, color=col, inset~, token~),
+    )
   }
   if out.length() > 0 {
     Some(out)
@@ -591,7 +728,154 @@ pub fn GradientSpec::to_css(self : GradientSpec) -> String {
 }
 
 ///|
+/// Canonical ordered CSS filter / backdrop-filter operation.
+#derive(Eq, Debug)
+pub(all) enum FilterOp {
+  Blur(Double)
+  Brightness(Double)
+  Contrast(Double)
+  Grayscale(Double)
+  Saturate(Double)
+  Sepia(Double)
+  HueRotate(Double)
+  Invert(Double)
+  Opacity(Double)
+  DropShadow(dx~ : Double, dy~ : Double, blur~ : Double, color~ : UInt32)
+}
+
+///|
+/// Format a single `FilterOp` as a CSS `<filter-function>`.
+pub fn FilterOp::to_css(self : FilterOp) -> String {
+  match self {
+    Blur(v) => "blur(\{v.max(0.0)}px)"
+    Brightness(v) => "brightness(\{v})"
+    Contrast(v) => "contrast(\{v})"
+    Grayscale(v) => "grayscale(\{v})"
+    Saturate(v) => "saturate(\{v})"
+    Sepia(v) => "sepia(\{v})"
+    HueRotate(v) => "hue-rotate(\{v}deg)"
+    Invert(v) => "invert(\{v})"
+    Opacity(v) => "opacity(\{v})"
+    DropShadow(dx~, dy~, blur~, color~) =>
+      "drop-shadow(\{dx}px \{dy}px \{blur.max(0.0)}px \{rgba_u32_to_css(color)})"
+  }
+}
+
+///|
+/// Format a slice of `FilterOp` values as a CSS `filter` / `backdrop-filter` property value.
+pub fn filters_to_css(ops : ArrayView[FilterOp]) -> String {
+  if ops.length() == 0 {
+    return "none"
+  }
+  let parts : Array[String] = []
+  for op in ops {
+    parts.push(op.to_css())
+  }
+  parts.join(" ")
+}
+
+///|
+/// Parse the argument body of a CSS `drop-shadow(...)` filter function into a
+/// structured `FilterOp::DropShadow(dx~, dy~, blur~, color~)`.
+///
+/// Enforces W3C Filter Effects Level 1 (`<color>? && <length>{2,3}` with
+/// non-negative blur radius, no `inset`, and no spread length). Also resolves
+/// Tailwind v4 `var(--tw-drop-shadow-color, <fallback>)` using `color_override`
+/// when provided or the fallback color otherwise.
+pub fn parse_drop_shadow(
+  raw : StringView,
+  color_override~ : UInt32? = None,
+) -> FilterOp? {
+  let trimmed = raw.trim()
+  if trimmed.length() == 0 || trimmed == "none" {
+    return None
+  }
+  let tokens = match split_ws_tokens_balanced(trimmed) {
+    Some(toks) if toks.length() > 0 => toks
+    _ => return None
+  }
+  let nums : Array[Double] = []
+  let mut in_lengths = false
+  let mut lengths_done = false
+  let mut has_color = false
+  let mut col : UInt32 = color_override.unwrap_or(0x000000FFU)
+  for tok in tokens {
+    if tok.strip_prefix("var(") is Some(rest) &&
+      rest.strip_suffix(")") is Some(inner) {
+      if has_color {
+        return None
+      }
+      let (var_name, fb_opt) = match inner.split_once(",") {
+        Some((lhs, rhs)) => (lhs.trim(), Some(rhs.trim()))
+        None => (inner.trim(), None)
+      }
+      let resolved_col : UInt32? = if var_name == "--tw-drop-shadow-color" {
+        match color_override {
+          Some(c) => Some(c)
+          None =>
+            match fb_opt {
+              Some(fb) => parse_css_color(fb)
+              None => None
+            }
+        }
+      } else {
+        None
+      }
+      match resolved_col {
+        Some(c) => {
+          if in_lengths {
+            in_lengths = false
+            lengths_done = true
+          }
+          has_color = true
+          col = c
+        }
+        None => return None
+      }
+    } else {
+      match parse_shadow_px(tok) {
+        Some(n) => {
+          if lengths_done || nums.length() >= 3 {
+            return None
+          }
+          in_lengths = true
+          nums.push(n)
+        }
+        None =>
+          match parse_css_color(tok) {
+            Some(c) => {
+              if has_color {
+                return None
+              }
+              if in_lengths {
+                in_lengths = false
+                lengths_done = true
+              }
+              has_color = true
+              col = c
+            }
+            None => return None
+          }
+      }
+    }
+  }
+  if nums.length() < 2 || nums.length() > 3 {
+    return None
+  }
+  let dx = nums[0]
+  let dy = nums[1]
+  let blur = if nums.length() == 3 { nums[2] } else { 0.0 }
+  if blur < 0.0 {
+    return None
+  }
+  Some(DropShadow(dx~, dy~, blur~, color=col))
+}
+
+///|
 /// Structured CSS filter / backdrop-filter specification.
+///
+/// Retains the legacy flat fields for backwards compatibility while preserving
+/// exact non-commutative operation order in `ops`.
 #derive(Eq, Debug)
 pub(all) struct FilterSpec {
   mut blur_px : Double?
@@ -604,6 +888,7 @@ pub(all) struct FilterSpec {
   mut invert : Double?
   mut opacity : Double?
   mut drop_shadow : String?
+  ops : Array[FilterOp]
 }
 
 ///|
@@ -620,7 +905,95 @@ pub fn FilterSpec::default() -> FilterSpec {
     invert: None,
     opacity: None,
     drop_shadow: None,
+    ops: [],
   }
+}
+
+///|
+/// Construct a `FilterSpec` from an ordered slice of `FilterOp` values,
+/// populating both `ops` and the corresponding flat fields.
+pub fn FilterSpec::from_ops(ops : ArrayView[FilterOp]) -> FilterSpec {
+  let f = FilterSpec::default()
+  for op in ops {
+    f.push_op(op)
+  }
+  f
+}
+
+///|
+/// Append a `FilterOp` to `self.ops` and mirror it onto the corresponding flat field.
+pub fn FilterSpec::push_op(self : FilterSpec, op : FilterOp) -> Unit {
+  self.ops.push(op)
+  match op {
+    Blur(v) => self.blur_px = Some(v.max(0.0))
+    Brightness(v) => self.brightness = Some(v)
+    Contrast(v) => self.contrast = Some(v)
+    Grayscale(v) => self.grayscale = Some(v)
+    Saturate(v) => self.saturate = Some(v)
+    Sepia(v) => self.sepia = Some(v)
+    HueRotate(v) => self.hue_rotate_deg = Some(v)
+    Invert(v) => self.invert = Some(v)
+    Opacity(v) => self.opacity = Some(v)
+    DropShadow(dx~, dy~, blur~, color~) =>
+      self.drop_shadow = Some(
+        "\{dx}px \{dy}px \{blur.max(0.0)}px \{rgba_u32_to_css(color)}",
+      )
+  }
+}
+
+///|
+/// Return the ordered list of `FilterOp` values: `self.ops` when populated,
+/// or synthesized from the legacy flat fields when `self.ops` is empty.
+pub fn FilterSpec::effective_ops(self : FilterSpec) -> Array[FilterOp] {
+  if self.ops.length() > 0 {
+    return self.ops.copy()
+  }
+  let out : Array[FilterOp] = []
+  match self.blur_px {
+    Some(v) if v > 0.0 => out.push(Blur(v))
+    _ => ()
+  }
+  match self.brightness {
+    Some(v) => out.push(Brightness(v))
+    None => ()
+  }
+  match self.contrast {
+    Some(v) => out.push(Contrast(v))
+    None => ()
+  }
+  match self.grayscale {
+    Some(v) => out.push(Grayscale(v))
+    None => ()
+  }
+  match self.saturate {
+    Some(v) => out.push(Saturate(v))
+    None => ()
+  }
+  match self.sepia {
+    Some(v) => out.push(Sepia(v))
+    None => ()
+  }
+  match self.hue_rotate_deg {
+    Some(v) => out.push(HueRotate(v))
+    None => ()
+  }
+  match self.invert {
+    Some(v) => out.push(Invert(v))
+    None => ()
+  }
+  match self.opacity {
+    Some(v) => out.push(Opacity(v))
+    None => ()
+  }
+  match self.drop_shadow {
+    Some(ds) if ds.length() > 0 && ds != "none" =>
+      match parse_drop_shadow(ds) {
+        Some(op) => out.push(op)
+        None => ()
+      }
+    _ => ()
+  }
+  out
 }
 
 ///|
@@ -637,12 +1010,14 @@ pub fn FilterSpec::copy(self : FilterSpec) -> FilterSpec {
     invert: self.invert,
     opacity: self.opacity,
     drop_shadow: self.drop_shadow,
+    ops: self.ops.copy(),
   }
 }
 
 ///|
 /// Return `true` when no filter operations are active.
 pub fn FilterSpec::is_empty(self : FilterSpec) -> Bool {
+  self.ops.length() == 0 &&
   self.blur_px is None &&
   self.brightness is None &&
   self.contrast is None &&
@@ -658,6 +1033,25 @@ pub fn FilterSpec::is_empty(self : FilterSpec) -> Bool {
 ///|
 /// Format this `FilterSpec` as a CSS `filter` / `backdrop-filter` value.
 pub fn FilterSpec::to_css(self : FilterSpec) -> String {
+  if self.ops.length() > 0 {
+    let parts : Array[String] = []
+    let mut has_drop_shadow_op = false
+    for op in self.ops {
+      match op {
+        DropShadow(..) => has_drop_shadow_op = true
+        _ => ()
+      }
+      parts.push(op.to_css())
+    }
+    if !has_drop_shadow_op {
+      match self.drop_shadow {
+        Some(ds) if ds.length() > 0 && ds != "none" =>
+          parts.push("drop-shadow(\{ds})")
+        _ => ()
+      }
+    }
+    return parts.join(" ")
+  }
   let parts : Array[String] = []
   match self.blur_px {
     Some(v) if v > 0.0 => parts.push("blur(\{v}px)")
