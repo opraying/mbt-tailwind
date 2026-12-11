@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.12 (2026-12-11)
+
+- Formalize `TailwindKernel` (`moon prove`, 0 axioms) and align `opraying/colors@0.4.2`.
+
 ## 0.5.11 (2026-12-10)
 
 ### Fixes (TransformOp slot upsert & arbitrary transform cascade)
