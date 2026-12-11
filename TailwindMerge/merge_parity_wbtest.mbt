@@ -475,6 +475,7 @@ fn ref_body_family_view(body : StringView) -> (String, Bool) {
     97 =>
       match bare {
         "absolute" => ("position", false)
+        "antialiased" | "subpixel-antialiased" => ("font-smoothing", false)
         "appearance-none" | "appearance-auto" => ("appearance", false)
         _ =>
           if bare.has_prefix("aspect-") {
@@ -804,7 +805,7 @@ fn ref_body_family_view(body : StringView) -> (String, Bool) {
       match bare {
         "lowercase" => ("text-transform", false)
         "ltr" => ("direction", false)
-        "line-through" | "no-line-through" => ("line-through", false)
+        "line-through" | "no-line-through" => ("underline", false)
         "lining-nums" => ("fvn-figure", false)
         _ =>
           if bare.has_prefix("leading-") {
@@ -999,6 +1000,7 @@ fn ref_body_family_view(body : StringView) -> (String, Bool) {
     115 =>
       match bare {
         "static" | "sticky" => ("position", false)
+        "subpixel-antialiased" => ("font-smoothing", false)
         "shrink" => ("shrink", false)
         "shadow" => ("shadow", false)
         "sepia" => ("sepia", false)

@@ -1,6 +1,10 @@
 // Conflict-aware Tailwind class list deduplication (`cn_merge`, `cn_merge_all`, `native + js`).
 
 import {
+  "opraying/tailwind/TailwindKernel",
+}
+
+import {
   "moonbitlang/core/bench",
 } for "test"
 

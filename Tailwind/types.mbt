@@ -331,16 +331,20 @@ pub fn RankKey::simple(order : Int32) -> RankKey {
 }
 
 ///|
-/// Compare two `RankKey` values lexicographically (`-1`, `0`, or `1`).
+/// Compare two `RankKey` values lexicographically (`-1`, `0`, or `1`) via the formally verified `TailwindKernel.rank_cmp` numeric core, with `name` as the final tie-break.
 pub fn RankKey::compare(self : RankKey, other : RankKey) -> Int32 {
-  if self.order != other.order {
-    return if self.order < other.order { -1 } else { 1 }
-  }
-  if self.unit != other.unit {
-    return if self.unit < other.unit { -1 } else { 1 }
-  }
-  if self.value != other.value {
-    return if self.value < other.value { -1 } else { 1 }
+  let cmp = @TailwindKernel.rank_cmp(
+    self.order,
+    self.unit,
+    self.value,
+    0,
+    other.order,
+    other.unit,
+    other.value,
+    0,
+  )
+  if cmp != 0 {
+    return cmp
   }
   self.name.compare(other.name)
 }

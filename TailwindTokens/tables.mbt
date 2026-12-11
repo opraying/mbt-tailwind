@@ -63,37 +63,39 @@ pub fn leading_multiple(name : StringView) -> Double? {
 }
 
 ///|
-/// Resolve a responsive breakpoint name (`sm`..`2xl`) to its minimum width in pixels.
+/// Resolve a responsive breakpoint name (`sm`..`2xl`) to its minimum width in pixels via the formally verified `TailwindKernel.breakpoint_milli` scale.
 pub fn breakpoint_px(name : StringView) -> Double? {
-  match name {
-    "sm" => Some(640.0)
-    "md" => Some(768.0)
-    "lg" => Some(1024.0)
-    "xl" => Some(1280.0)
-    "2xl" => Some(1536.0)
-    _ => None
+  let code : Int32 = match name {
+    "sm" => 1
+    "md" => 2
+    "lg" => 3
+    "xl" => 4
+    "2xl" => 5
+    _ => return None
   }
+  Some(@TailwindKernel.breakpoint_milli(code).to_double() / 1000.0)
 }
 
 ///|
-/// Resolve a Tailwind v4 container query breakpoint (`3xs`..`7xl`) to its minimum width in pixels.
+/// Resolve a Tailwind v4 container query breakpoint (`3xs`..`7xl`) to its minimum width in pixels via the formally verified `TailwindKernel.container_milli` scale.
 pub fn container_px(name : StringView) -> Double? {
-  match name {
-    "3xs" => Some(256.0)
-    "2xs" => Some(288.0)
-    "xs" => Some(320.0)
-    "sm" => Some(384.0)
-    "md" => Some(448.0)
-    "lg" => Some(512.0)
-    "xl" => Some(576.0)
-    "2xl" => Some(672.0)
-    "3xl" => Some(768.0)
-    "4xl" => Some(896.0)
-    "5xl" => Some(1024.0)
-    "6xl" => Some(1152.0)
-    "7xl" => Some(1280.0)
-    _ => None
+  let code : Int32 = match name {
+    "3xs" => 1
+    "2xs" => 2
+    "xs" => 3
+    "sm" => 4
+    "md" => 5
+    "lg" => 6
+    "xl" => 7
+    "2xl" => 8
+    "3xl" => 9
+    "4xl" => 10
+    "5xl" => 11
+    "6xl" => 12
+    "7xl" => 13
+    _ => return None
   }
+  Some(@TailwindKernel.container_milli(code).to_double() / 1000.0)
 }
 
 ///|

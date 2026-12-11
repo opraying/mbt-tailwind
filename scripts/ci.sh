@@ -24,6 +24,9 @@ echo "==> 4. package tests (debug: native + js)"
 echo "==> 5. package tests (release: native + js)"
 ./scripts/tailwind-build.sh test --release
 
+echo "==> 5c. formal verification (moon prove: TailwindKernel)"
+./scripts/verify-prove.sh TailwindKernel
+
 echo "==> 6. .moonignore packaging check"
 ./scripts/tailwind-build.sh publish-check
 

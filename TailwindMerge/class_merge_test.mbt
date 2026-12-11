@@ -206,6 +206,30 @@ test "Tailwind v4 cn_merge rules: text/leading, inset-ring/shadow, logical, spac
     ),
     "[mask-type:alpha] [--card-pad:16px]",
   )
+  // text-decoration-line group: `line-through` conflicts with the
+  // `underline`/`overline`/`no-underline` family (last wins, both orders).
+  assert_eq(@TailwindMerge.cn_merge("underline line-through"), "line-through")
+  assert_eq(
+    @TailwindMerge.cn_merge("line-through no-underline"),
+    "no-underline",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("no-underline line-through"),
+    "line-through",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("overline line-through decoration-wavy"),
+    "line-through decoration-wavy",
+  )
+  // font-smoothing group: `antialiased` conflicts with `subpixel-antialiased`.
+  assert_eq(
+    @TailwindMerge.cn_merge("antialiased subpixel-antialiased"),
+    "subpixel-antialiased",
+  )
+  assert_eq(
+    @TailwindMerge.cn_merge("subpixel-antialiased antialiased"),
+    "antialiased",
+  )
 }
 
 ///|

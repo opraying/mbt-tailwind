@@ -4,6 +4,7 @@ import {
   "opraying/colors/Colors",
   "opraying/colors/ColorsDesign",
   "opraying/tailwind/TailwindMerge" @merge,
+  "opraying/tailwind/TailwindKernel",
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
   "moonbitlang/core/math",

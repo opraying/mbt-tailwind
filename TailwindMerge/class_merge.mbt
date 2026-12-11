@@ -265,7 +265,7 @@ fn merge_into(input : StringView, st : MergeState) -> Unit {
     let bucket = key_bucket(canon, family)
     let found = st.find(canon, family, bucket)
     if found >= 0 {
-      if st.is_important_at(found) && !incoming {
+      if @TailwindKernel.merge_blocked(st.is_important_at(found), incoming) {
         // An earlier important utility blocks this plain one.
         continue
       }
@@ -282,7 +282,8 @@ fn merge_into(input : StringView, st : MergeState) -> Unit {
         continue
       }
       let other = st.find(canon, other_family, other_bucket)
-      if other >= 0 && !(st.is_important_at(other) && !incoming) {
+      if other >= 0 &&
+        !@TailwindKernel.merge_blocked(st.is_important_at(other), incoming) {
         st.drop_at(other)
       }
     }

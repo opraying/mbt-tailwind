@@ -33,6 +33,7 @@ fn body_family(body : StringView) -> String {
     97 =>
       match bare {
         "absolute" => "position"
+        "antialiased" | "subpixel-antialiased" => "font-smoothing"
         "appearance-none" | "appearance-auto" => "appearance"
         _ =>
           if bare.has_prefix("aspect-") {
@@ -354,7 +355,7 @@ fn body_family(body : StringView) -> String {
       match bare {
         "lowercase" => "text-transform"
         "ltr" => "direction"
-        "line-through" | "no-line-through" => "line-through"
+        "line-through" | "no-line-through" => "underline"
         "lining-nums" => "fvn-figure"
         _ =>
           if bare.has_prefix("leading-") {
@@ -549,6 +550,7 @@ fn body_family(body : StringView) -> String {
     115 =>
       match bare {
         "static" | "sticky" => "position"
+        "subpixel-antialiased" => "font-smoothing"
         "shrink" => "shrink"
         "shadow" => "shadow"
         "sepia" => "sepia"
