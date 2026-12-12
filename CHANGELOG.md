@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.13] - 2026-12-12
+
+_Changes since `0681dc125a0a9dd0e4b00d4102a7104c26188c5c`_
+
+### Bug Fixes
+
+- fix(package): ship only packages and standard docs (#2) (`3d0d1fb`)
+
 ## [0.5.12] - 2026-12-12
 
 _Milestone m0: unpublished._
@@ -210,3 +218,4 @@ _Milestone m0: unpublished._
 - `TailwindMerge`: Bracket-aware conflict-group deduplication (`cn_merge`, `cn_merge_all`) supporting variant prefixes, leading/trailing `!` important modifiers, and shorthand-vs-longhand superseding.
 - `TailwindTokens`: Complete Tailwind v4 & v3 static token tables, neutral value IR types (`CssLength`, `RgbaColor`, `CornerCurve`, `BoxShadowSpec`, `GradientSpec`, `FilterSpec`, `TransformSpec`, `TransitionSpec`), and multi-dimensional `DesignSystemSpec` (`default`, `shadcn`, `8bit`, JSON codec, CSS variables emission).
 - `Tailwind`: Full Tailwind v4 utility & compound-variant compiler (`TailwindCompiler` bounded LRU cache, `VariantRank` cascade sorting, `TwContext::diff_deps` dirty bitmasks, consumer-neutral `TwDecl` IR, built-in `ResolvedStyle` evaluator, and `TailwindSheet` deduplicated CSS emitter).
+
