@@ -10,7 +10,7 @@ Pure-MoonBit Tailwind v4 compiler, token tables, class merge, design systems, an
 | `TailwindTokens/` | Static Tailwind v3/v4 token tables, value IR types, and `DesignSystemSpec` presets & JSON codec (`native+js`, zero FFI) |
 | `Tailwind/` | Tailwind v4 parser, `VariantRank` cascade engine, bounded-LRU `TailwindCompiler`, `ResolvedStyle`, and `TailwindSheet` CSS emitter |
 | `TailwindKernel/` | Ring-0 formally verified kernels (`moon prove`, 0 axioms): color/alpha clamping & RGBA32 packing, breakpoint/cascade rank total order, variant-mask & merge laws (`native+js`, zero FFI) |
-| `examples/`, `bench/` | `examples/hello`; compile, LRU cache, `cn_merge`, restyle, and CSS sheet benchmarks |
+| `examples/` | `examples/hello` (benchmarks live in `mbt-platforms/benchmarks/TailwindBench/`) |
 | `scripts/` | `tailwind-build.sh`, `ci.sh`, `check-tree.sh`, `check-fmt.sh`, `check-mbt-idioms.mjs`, `idiom-ratchet.json`, `verify-prove.sh`, `pack-sdk.sh`, `test-sdk-consumer.sh`, `new-app.sh`, `api-snapshot.sh` |
 | `BUILD.md`, `README.md` | Build cookbook and human introduction |
 

@@ -1,9 +1,0 @@
-import {
-  "opraying/tailwind/Tailwind" @tw,
-  "opraying/tailwind/TailwindMerge" @merge,
-  "moonbitlang/core/env",
-}
-
-pkgtype(kind: "executable")
-
-supported_targets = "native+js"
