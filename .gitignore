@@ -7,3 +7,4 @@ target/
 .DS_Store
 *.log
 examples/color-system-studio/studio.mjs
+scratchpad/
