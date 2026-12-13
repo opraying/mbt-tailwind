@@ -1,20 +1,30 @@
 # opraying/tailwind
 
-A Tailwind compiler for MoonBit, on `native` and `js`, with no FFI. It resolves utilities, merges conflicting classes, and emits a stylesheet from a design-system spec.
+Pure-MoonBit Tailwind v4 compiler, static v3/v4 token tables, conflict-aware class merge, multi-dimensional `DesignSystemSpec`, and CSS sheet emitter with zero FFI. Runs identically on `native` and `js` targets without Node.
 
-There is no Node process in the compile. A native application and a JavaScript application call the same functions.
+- **Supported targets**: `native+js`
+- **Dependencies**: `opraying/colors`
 
-## Scripts
+## Packages
 
-`./scripts/tailwind-build.sh` is the entry point: `check` and `test`. `./scripts/ci.sh` is the full gate and includes the differential oracle. `./scripts/new-app.sh` scaffolds an example. Commands and invariants are in `AGENTS.md`.
+| Package | Role |
+| --- | --- |
+| `opraying/tailwind/Tailwind` | Tailwind v4 parser, `VariantRank` cascade engine, bounded-LRU `TailwindCompiler`, `ResolvedStyle`, `TailwindSheet` CSS emitter, and design system presets |
+| `opraying/tailwind/TailwindMerge` | Conflict-group class merger (`cn_merge`, `cn_merge_all`) |
+| `opraying/tailwind/TailwindTokens` | Static v3/v4 token tables, value IR types (`RgbaColor`, `BoxShadowSpec`, `GradientSpec`, `FilterOp`, `TransformOp`), `DesignSystemSpec` codecs/presets, and theme generators |
+| `opraying/tailwind/TailwindKernel` | Pure kernel primitives for color/alpha clamping, RGBA32 packing, breakpoint/cascade rank ordering, variant masks, and merge laws |
 
-## Design
+## Usage
 
-Behavior follows [Tailwind CSS](https://tailwindcss.com): utilities, variants, and the rule that a later conflicting class wins. `./scripts/verify-parity.sh` compares colors and computed styles with the official compiler and with a headless browser. The compiler pin lives with the oracle, not in this introduction.
+Add `opraying/tailwind` to your `moon.mod` (and import `"opraying/tailwind/Tailwind"` and `"opraying/tailwind/TailwindTokens"` in `moon.pkg`):
 
-## Example
+```json
+{
+  "opraying/tailwind": "0.5.13"
+}
+```
 
-`examples/hello` merges a class string, compiles it, and reads the hovered background:
+Merge conflicting utilities, compile with `TailwindCompiler`, resolve styles against a `TwContext`, and emit CSS with `TailwindSheet`:
 
 ```moonbit
 fn main {
@@ -28,20 +38,27 @@ fn main {
     states: @Tailwind.TW_STATE_HOVERED,
   }
   let style = compiled.resolve(hover_ctx)
-  println(style.background_color.to_u32().to_string())
+  let sheet = @Tailwind.TailwindSheet::new()
+  sheet.add_compiled(compiled)
+  let blue_hex = @TailwindTokens.rgba_u32_to_hex(
+    style.background_color.to_u32(),
+  )
+  println(
+    "rules=" +
+    sheet.rule_count().to_string() +
+    " bg=" +
+    blue_hex +
+    " radius=" +
+    style.border_radius.to_string(),
+  )
 }
 ```
 
-Run it with `moon run examples/hello` on `native` or `js`.
+### Runtime Notes
 
-The interactive color studio that used to live in `examples/color-system-studio` is now `ColorStudio` in `opraying/design-studio`.
+- **Reuse `TailwindCompiler`**: `TailwindCompiler::new` maintains a bounded LRU cache of parsed `CompiledClassList` values; keep one compiler instance per theme/session instead of reconstructing it per view.
+- **Incremental restyling**: Inspect `CompiledClassList.deps` (`TW_DEP_DARK`, `TW_DEP_STATE`, `TW_DEP_WIDTH`, `TW_DEP_HEIGHT`, `TW_DEP_SAFE_AREA`, etc.) to skip re-resolving static utility lists when unrelated environment fields change.
 
-## What it emits
+## Changelog & License
 
-`cn_merge` returns one class string. `TailwindCompiler` turns that string into rules. `resolve` applies a context, such as hover or a dark scheme, and returns concrete lengths and colors. `TailwindSheet` collects those rules into a stylesheet.
-
-## License
-
-Apache-2.0. Copyright the opraying contributors.
-
-Tailwind CSS is MIT, copyright Tailwind Labs.
+See [CHANGELOG.md](CHANGELOG.md) for release history and [LICENSE](LICENSE) (Apache-2.0). Copyright the opraying contributors. Tailwind CSS is MIT, copyright Tailwind Labs.
