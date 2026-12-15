@@ -199,9 +199,13 @@ fn parse_text_shadow_utility_into(
     }
     None => ()
   }
-  match color_token_to_css(design, vs) {
-    Some(c) => {
+  match parse_css_color_or_theme(design, vs) {
+    Some(CssLiteral(c)) => {
       out.push(SetTextShadowColor(c))
+      true
+    }
+    Some(CssTheme(name, a)) => {
+      out.push(SetTextShadowColorTheme(name, a))
       true
     }
     None => false
@@ -280,9 +284,13 @@ fn parse_drop_shadow_utility_into(
     }
     None => ()
   }
-  match color_token_to_css(design, vs) {
-    Some(c) => {
+  match parse_css_color_or_theme(design, vs) {
+    Some(CssLiteral(c)) => {
       out.push(SetDropShadowColor(c))
+      true
+    }
+    Some(CssTheme(name, a)) => {
+      out.push(SetDropShadowColorTheme(name, a))
       true
     }
     None => false

@@ -160,8 +160,10 @@ pub(all) enum TwDecl {
   SetOutlineStyle(BorderLineStyle)
   SetShadow(Array[BoxShadowSpec])
   SetShadowColor(UInt32)
+  SetShadowColorTheme(String, Double)
   SetInsetShadow(Array[BoxShadowSpec])
   SetInsetShadowColor(UInt32)
+  SetInsetShadowColorTheme(String, Double)
   SetRingWidth(Double)
   SetRingInset(Bool)
   SetRingColor(UInt32)
@@ -169,6 +171,7 @@ pub(all) enum TwDecl {
   SetRingTheme(String, Double)
   SetRingOffset(Double)
   SetRingOffsetColor(UInt32)
+  SetRingOffsetColorTheme(String, Double)
   SetInsetRingWidth(Double)
   SetInsetRingColor(UInt32)
   SetInsetRingCurrent(Double)
@@ -190,9 +193,11 @@ pub(all) enum TwDecl {
   SetGradientToPos(Double)
   SetTextShadow(String)
   SetTextShadowColor(String)
+  SetTextShadowColorTheme(String, Double)
   SetMaskImage(String)
   SetDropShadow(String)
   SetDropShadowColor(String)
+  SetDropShadowColorTheme(String, Double)
   SetBackdropBlur(Double)
   SetBackdropBrightness(Double)
   SetBackdropContrast(Double)
@@ -224,14 +229,18 @@ pub(all) enum TwDecl {
   SetTransitionTiming(String)
   SetAnimation(String)
   SetFill(String)
+  SetFillTheme(String, Double)
   SetStroke(String)
+  SetStrokeTheme(String, Double)
   SetStrokeWidth(String)
   SetObjectFit(String)
   SetObjectPosition(String)
   SetMixBlendMode(String)
   SetIsolation(String)
   SetAccentColor(String)
+  SetAccentColorTheme(String, Double)
   SetCaretColor(String)
+  SetCaretColorTheme(String, Double)
   SetAppearance(String)
   SetResize(String)
   SetWillChange(String)
@@ -242,6 +251,7 @@ pub(all) enum TwDecl {
   SetDivideX(Double)
   SetDivideY(Double)
   SetDivideColor(UInt32)
+  SetDivideColorTheme(String, Double)
   SetDivideStyle(BorderLineStyle)
   SetDivideReverse(Bool, Bool)
   SetContainer(String)
@@ -350,11 +360,21 @@ pub fn TwDecl::is_theme_color(self : TwDecl) -> Bool {
     | SetTextDecorationColorTheme(_, _)
     | SetBorderTheme(_, _, _)
     | SetOutlineTheme(_, _)
+    | SetShadowColorTheme(_, _)
+    | SetInsetShadowColorTheme(_, _)
     | SetRingTheme(_, _)
+    | SetRingOffsetColorTheme(_, _)
     | SetInsetRingTheme(_, _)
     | SetGradientFromTheme(_, _)
     | SetGradientViaTheme(_, _)
-    | SetGradientToTheme(_, _) => true
+    | SetGradientToTheme(_, _)
+    | SetTextShadowColorTheme(_, _)
+    | SetDropShadowColorTheme(_, _)
+    | SetFillTheme(_, _)
+    | SetStrokeTheme(_, _)
+    | SetAccentColorTheme(_, _)
+    | SetCaretColorTheme(_, _)
+    | SetDivideColorTheme(_, _) => true
     SetGradientCss(_, d) => (d & TW_DEP_THEME) != 0U
     _ => false
   }
@@ -400,22 +420,6 @@ pub fn CompiledClassList::uses_theme_color(self : CompiledClassList) -> Bool {
 pub fn CompiledClassList::has_baked_parse_color(
   self : CompiledClassList,
 ) -> Bool {
-  for rule in self.rules {
-    for d in rule.decls {
-      match d {
-        SetFill(_)
-        | SetStroke(_)
-        | SetCaretColor(_)
-        | SetAccentColor(_)
-        | SetRingOffsetColor(_)
-        | SetShadowColor(_)
-        | SetTextShadowColor(_)
-        | SetDropShadowColor(_)
-        | SetInsetShadowColor(_)
-        | SetDivideColor(_) => return true
-        _ => ()
-      }
-    }
-  }
+  ignore(self)
   false
 }

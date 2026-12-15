@@ -97,6 +97,7 @@ fn is_child_combinator_decl(decl : TwDecl) -> Bool {
     | SetDivideX(_)
     | SetDivideY(_)
     | SetDivideColor(_)
+    | SetDivideColorTheme(_, _)
     | SetDivideStyle(_)
     | SetDivideReverse(_, _) => true
     _ => false
@@ -805,6 +806,8 @@ fn write_css_decl(
         @tokens.rgba_u32_to_css(c),
         imp,
       )
+    SetShadowColorTheme(name, a) =>
+      write_prop_theme_color(out, w, "--tw-shadow-color", name, a, imp)
     SetInsetShadow(layers) => {
       write_sep(out, w)
       out.write_string("--tw-inset-shadow: ")
@@ -820,6 +823,8 @@ fn write_css_decl(
         @tokens.rgba_u32_to_css(c),
         imp,
       )
+    SetInsetShadowColorTheme(name, a) =>
+      write_prop_theme_color(out, w, "--tw-inset-shadow-color", name, a, imp)
     SetRingWidth(rw) => {
       write_sep(out, w)
       out.write_string("--tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(")
@@ -850,6 +855,8 @@ fn write_css_decl(
         @tokens.rgba_u32_to_css(c),
         imp,
       )
+    SetRingOffsetColorTheme(name, a) =>
+      write_prop_theme_color(out, w, "--tw-ring-offset-color", name, a, imp)
     SetInsetRingWidth(rw) => {
       write_sep(out, w)
       out.write_string("--tw-inset-ring-shadow: inset 0 0 0 ")
@@ -1027,6 +1034,8 @@ fn write_css_decl(
       write_prop_f64(out, w, "--tw-gradient-to-position", p * 100.0, "%", "")
     SetTextShadow(ts) => write_prop_str(out, w, "text-shadow", ts, imp)
     SetTextShadowColor(c) => write_prop_raw(out, w, "--tw-text-shadow-color", c)
+    SetTextShadowColorTheme(name, a) =>
+      write_prop_theme_color(out, w, "--tw-text-shadow-color", name, a, "")
     SetMaskImage(m) => write_prop_str(out, w, "mask-image", m, imp)
     SetDropShadow(ds) =>
       if ds == "none" {
@@ -1040,6 +1049,8 @@ fn write_css_decl(
         write_prop_str(out, true, "filter", TW_FILTER_CHAIN, imp)
       }
     SetDropShadowColor(c) => write_prop_raw(out, w, "--tw-drop-shadow-color", c)
+    SetDropShadowColorTheme(name, a) =>
+      write_prop_theme_color(out, w, "--tw-drop-shadow-color", name, a, "")
     SetBackdropBlur(r) =>
       if r <= 0.0 {
         w = write_prop_raw(out, w, "--tw-backdrop-blur", " ")
@@ -1402,14 +1413,22 @@ fn write_css_decl(
     }
     SetAnimation(anim) => write_prop_str(out, w, "animation", anim, imp)
     SetFill(v) => write_prop_str(out, w, "fill", v, imp)
+    SetFillTheme(name, a) =>
+      write_prop_theme_color(out, w, "fill", name, a, imp)
     SetStroke(v) => write_prop_str(out, w, "stroke", v, imp)
+    SetStrokeTheme(name, a) =>
+      write_prop_theme_color(out, w, "stroke", name, a, imp)
     SetStrokeWidth(v) => write_prop_str(out, w, "stroke-width", v, imp)
     SetObjectFit(v) => write_prop_str(out, w, "object-fit", v, imp)
     SetObjectPosition(v) => write_prop_str(out, w, "object-position", v, imp)
     SetMixBlendMode(v) => write_prop_str(out, w, "mix-blend-mode", v, imp)
     SetIsolation(v) => write_prop_str(out, w, "isolation", v, imp)
     SetAccentColor(v) => write_prop_str(out, w, "accent-color", v, imp)
+    SetAccentColorTheme(name, a) =>
+      write_prop_theme_color(out, w, "accent-color", name, a, imp)
     SetCaretColor(v) => write_prop_str(out, w, "caret-color", v, imp)
+    SetCaretColorTheme(name, a) =>
+      write_prop_theme_color(out, w, "caret-color", name, a, imp)
     SetAppearance(v) => write_prop_str(out, w, "appearance", v, imp)
     SetResize(v) => write_prop_str(out, w, "resize", v, imp)
     SetWillChange(v) => write_prop_str(out, w, "will-change", v, imp)
@@ -1492,6 +1511,8 @@ fn write_css_decl(
     }
     SetDivideColor(c) =>
       write_prop_str(out, w, "border-color", @tokens.rgba_u32_to_css(c), imp)
+    SetDivideColorTheme(name, a) =>
+      write_prop_theme_color(out, w, "border-color", name, a, imp)
     SetDivideStyle(st) => {
       w = write_prop_raw(out, w, "--tw-border-style", st.name())
       write_prop_str(out, w, "border-style", st.name(), imp)

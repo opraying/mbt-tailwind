@@ -301,12 +301,32 @@ fn apply_one_decl(
       }
     SetTextShadow(ts) => style.text_shadow = Some(ts)
     SetTextShadowColor(c) => style.custom_props["--tw-text-shadow-color"] = c
+    SetTextShadowColorTheme(name, a) => {
+      let c = @tokens.rgba_u32_to_css(
+        @tokens.rgba_u32_with_alpha(
+          design.resolve_color(name, dark=ctx.dark).unwrap_or(0x000000FFU),
+          a,
+        ),
+      )
+      style.custom_props["--tw-text-shadow-color"] = c
+    }
     SetMaskImage(m) => style.mask_image = Some(m)
     SetDropShadowColor(c) => style.custom_props["--tw-drop-shadow-color"] = c
+    SetDropShadowColorTheme(name, a) => {
+      let c = @tokens.rgba_u32_to_css(
+        @tokens.rgba_u32_with_alpha(
+          design.resolve_color(name, dark=ctx.dark).unwrap_or(0x000000FFU),
+          a,
+        ),
+      )
+      style.custom_props["--tw-drop-shadow-color"] = c
+    }
     SetShadow(_)
     | SetShadowColor(_)
+    | SetShadowColorTheme(_, _)
     | SetInsetShadow(_)
     | SetInsetShadowColor(_)
+    | SetInsetShadowColorTheme(_, _)
     | SetRingWidth(_)
     | SetRingInset(_)
     | SetRingColor(_)
@@ -314,6 +334,7 @@ fn apply_one_decl(
     | SetRingTheme(_, _)
     | SetRingOffset(_)
     | SetRingOffsetColor(_)
+    | SetRingOffsetColorTheme(_, _)
     | SetInsetRingWidth(_)
     | SetInsetRingColor(_)
     | SetInsetRingCurrent(_)
@@ -415,14 +436,50 @@ fn apply_one_decl(
     SetTransitionTiming(tf) => style.transition_timing = Some(tf)
     SetAnimation(anim) => style.animation = Some(anim)
     SetFill(v) => style.fill = Some(v)
+    SetFillTheme(name, a) =>
+      style.fill = Some(
+        @tokens.rgba_u32_to_css(
+          @tokens.rgba_u32_with_alpha(
+            design.resolve_color(name, dark=ctx.dark).unwrap_or(0x000000FFU),
+            a,
+          ),
+        ),
+      )
     SetStroke(v) => style.stroke = Some(v)
+    SetStrokeTheme(name, a) =>
+      style.stroke = Some(
+        @tokens.rgba_u32_to_css(
+          @tokens.rgba_u32_with_alpha(
+            design.resolve_color(name, dark=ctx.dark).unwrap_or(0x000000FFU),
+            a,
+          ),
+        ),
+      )
     SetStrokeWidth(v) => style.stroke_width = Some(v)
     SetObjectFit(v) => style.object_fit = Some(v)
     SetObjectPosition(v) => style.object_position = Some(v)
     SetMixBlendMode(v) => style.mix_blend_mode = Some(v)
     SetIsolation(v) => style.isolation = Some(v)
     SetAccentColor(v) => style.accent_color = Some(v)
+    SetAccentColorTheme(name, a) =>
+      style.accent_color = Some(
+        @tokens.rgba_u32_to_css(
+          @tokens.rgba_u32_with_alpha(
+            design.resolve_color(name, dark=ctx.dark).unwrap_or(0x000000FFU),
+            a,
+          ),
+        ),
+      )
     SetCaretColor(v) => style.caret_color = Some(v)
+    SetCaretColorTheme(name, a) =>
+      style.caret_color = Some(
+        @tokens.rgba_u32_to_css(
+          @tokens.rgba_u32_with_alpha(
+            design.resolve_color(name, dark=ctx.dark).unwrap_or(0x000000FFU),
+            a,
+          ),
+        ),
+      )
     SetAppearance(v) => style.appearance = Some(v)
     SetResize(v) => style.resize = Some(v)
     SetWillChange(v) => style.will_change = Some(v)
@@ -465,6 +522,17 @@ fn apply_one_decl(
     SetDivideColor(c) =>
       match props_opt {
         Some(props) => props.divide_color = Some(c)
+        None => ()
+      }
+    SetDivideColorTheme(name, a) =>
+      match props_opt {
+        Some(props) =>
+          props.divide_color = Some(
+            @tokens.rgba_u32_with_alpha(
+              design.resolve_color(name, dark=ctx.dark).unwrap_or(0x000000FFU),
+              a,
+            ),
+          )
         None => ()
       }
     SetDivideStyle(st) =>

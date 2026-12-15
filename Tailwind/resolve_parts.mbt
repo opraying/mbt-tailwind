@@ -475,8 +475,22 @@ fn apply_parts_decl(
     }
     SetShadow(layers) => parts.shadows = Some(layers.copy())
     SetShadowColor(c) => parts.shadow_color = Some(c)
+    SetShadowColorTheme(name, a) => {
+      let c = @tokens.rgba_u32_with_alpha(
+        design.resolve_color(name, dark=ctx.dark).unwrap_or(0x00000040U),
+        a,
+      )
+      parts.shadow_color = Some(c)
+    }
     SetInsetShadow(layers) => parts.inset_shadows = Some(layers.copy())
     SetInsetShadowColor(c) => parts.inset_shadow_color = Some(c)
+    SetInsetShadowColorTheme(name, a) => {
+      let c = @tokens.rgba_u32_with_alpha(
+        design.resolve_color(name, dark=ctx.dark).unwrap_or(0x0000000DU),
+        a,
+      )
+      parts.inset_shadow_color = Some(c)
+    }
     SetRingWidth(w) => parts.ring_width = w
     SetRingInset(b) => parts.ring_inset = b
     SetRingColor(c) => parts.ring_color = Some(c)
@@ -491,6 +505,13 @@ fn apply_parts_decl(
     }
     SetRingOffset(w) => parts.ring_offset = w
     SetRingOffsetColor(c) => parts.ring_offset_color = Some(c)
+    SetRingOffsetColorTheme(name, a) => {
+      let c = @tokens.rgba_u32_with_alpha(
+        design.resolve_color(name, dark=ctx.dark).unwrap_or(0xFFFFFFFFU),
+        a,
+      )
+      parts.ring_offset_color = Some(c)
+    }
     SetInsetRingWidth(w) => parts.inset_ring_width = w
     SetInsetRingColor(c) => parts.inset_ring_color = Some(c)
     SetInsetRingCurrent(a) =>

@@ -429,11 +429,7 @@ fn parse_sizing_flex_grid_typo(
             true
           }
           Some(Theme(name, a)) => {
-            out.push(
-              SetDivideColor(
-                resolve_theme_color_u32(design, name, a, 0x000000FFU),
-              ),
-            )
+            out.push(SetDivideColorTheme(name, a))
             true
           }
           _ => false

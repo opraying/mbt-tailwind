@@ -132,8 +132,8 @@ test "color-only design updates preserve compiler LRU except baked parse colors"
   ignore(comp.compile("fill-primary caret-primary shadow-sm shadow-primary"))
   assert_eq(comp.cache_len(), 2)
   comp.set_design(ds2)
-  // Static + deferred theme class survives; baked parse color class is evicted.
-  assert_eq(comp.cache_len(), 1)
+  // Zero-bake Wave 6A: both bg-primary and fill/caret/shadow-primary survive color-only update.
+  assert_eq(comp.cache_len(), 2)
   let r_deferred = comp.resolve(
     "flex p-4 bg-primary",
     @Tailwind.TwContext::default(),
@@ -144,6 +144,7 @@ test "color-only design updates preserve compiler LRU except baked parse colors"
     "fill-primary caret-primary shadow-sm shadow-primary",
     @Tailwind.TwContext::default(),
   )
+  assert_eq(comp.hits(), 2L)
   assert_eq(r_baked.fill, Some("rgb(68, 85, 102)"))
   assert_eq(r_baked.caret_color, Some("rgb(68, 85, 102)"))
   assert_true(r_baked.box_shadows.length() > 0)
@@ -159,26 +160,102 @@ test "color-only design updates preserve compiler LRU except baked parse colors"
 }
 
 ///|
-test "Wave3E P1-4: text-shadow-primary and drop-shadow-primary mark has_baked_parse_color and evict on color-only update" {
+test "Wave6A: all 10 deferred Set*Theme utilities resolve dynamically without cache eviction" {
   let base = @Tailwind.default_design_system()
   let ds1 = base.extend_spec(tokens_patch={
     ..@Tailwind.DesignTokensPatch::empty(),
     light: Some(Map([("primary", 0x112233FFU)])),
+    dark: Some(Map([("primary", 0x445566FFU)])),
   })
   let ds2 = base.extend_spec(tokens_patch={
     ..@Tailwind.DesignTokensPatch::empty(),
     light: Some(Map([("primary", 0xEE5522FFU)])),
+    dark: Some(Map([("primary", 0x2288EEFFU)])),
   })
   let comp = @Tailwind.TailwindCompiler::new(design=ds1)
   let c_ts = comp.compile("text-shadow-primary")
   let c_ds = comp.compile("drop-shadow-primary")
-  assert_true(c_ts.has_baked_parse_color())
-  assert_true(c_ds.has_baked_parse_color())
-  assert_eq(comp.cache_len(), 2)
+  assert_false(c_ts.has_baked_parse_color())
+  assert_false(c_ds.has_baked_parse_color())
+  assert_true(c_ts.uses_theme_color())
+  assert_true(c_ds.uses_theme_color())
+  let utilities = [
+    "fill-primary", "stroke-primary", "caret-primary", "accent-primary", "ring-offset-primary",
+    "shadow-primary", "text-shadow-primary", "drop-shadow-primary", "inset-shadow-primary",
+    "divide-primary", "fill-primary/50", "shadow-primary/50",
+  ]
+  for u in utilities {
+    let compiled = comp.compile(u)
+    assert_false(compiled.has_baked_parse_color())
+    assert_true(compiled.uses_theme_color())
+    assert_true(compiled.rules[0].decls[0].is_theme_color())
+  }
+  let lit_fill = comp.compile("fill-red-500")
+  assert_false(lit_fill.uses_theme_color())
+  assert_false(lit_fill.has_baked_parse_color())
+  let before_len = comp.cache_len()
+
+  // Color-only palette update must keep ALL 10 *Theme entries cached (0 evictions).
   comp.set_design(ds2)
-  assert_eq(comp.cache_len(), 0)
-  let r_ts = comp.resolve("text-shadow-primary", @Tailwind.TwContext::default())
+  assert_eq(comp.cache_len(), before_len)
+
+  let light_ctx = @Tailwind.TwContext::default()
+  let dark_ctx = { ..@Tailwind.TwContext::default(), dark: true, }
+  let r_ts = comp.resolve("text-shadow-primary", light_ctx)
   assert_eq(r_ts.custom_props["--tw-text-shadow-color"], "rgb(238, 85, 34)")
-  let r_ds = comp.resolve("drop-shadow-primary", @Tailwind.TwContext::default())
-  assert_eq(r_ds.custom_props["--tw-drop-shadow-color"], "rgb(238, 85, 34)")
+  let r_ds_dark = comp.resolve("drop-shadow-primary", dark_ctx)
+  assert_eq(
+    r_ds_dark.custom_props["--tw-drop-shadow-color"],
+    "rgb(34, 136, 238)",
+  )
+  let r_fill = comp.resolve("fill-primary", light_ctx)
+  assert_eq(r_fill.fill, Some("rgb(238, 85, 34)"))
+  let r_stroke_dark = comp.resolve("stroke-primary", dark_ctx)
+  assert_eq(r_stroke_dark.stroke, Some("rgb(34, 136, 238)"))
+  let r_caret = comp.resolve("caret-primary", light_ctx)
+  assert_eq(r_caret.caret_color, Some("rgb(238, 85, 34)"))
+  let r_accent = comp.resolve("accent-primary", dark_ctx)
+  assert_eq(r_accent.accent_color, Some("rgb(34, 136, 238)"))
+
+  let st_shadow = comp.resolve("shadow-sm shadow-primary", light_ctx)
+  assert_true(st_shadow.box_shadows.length() >= 1)
+  assert_eq(st_shadow.box_shadows[0].color, 0xEE5522FFU)
+  let st_inset = comp.resolve(
+    "inset-shadow-sm inset-shadow-primary",
+    light_ctx,
+  )
+  assert_true(st_inset.box_shadows.length() >= 1)
+  assert_eq(st_inset.box_shadows[0].color, 0xEE5522FFU)
+  let st_ring = comp.resolve(
+    "ring-2 ring-primary ring-offset-2 ring-offset-primary",
+    light_ctx,
+  )
+  assert_true(st_ring.box_shadows.length() >= 2)
+  for s in st_ring.box_shadows {
+    assert_eq(s.color, 0xEE5522FFU)
+  }
+
+  let cp_light = @Tailwind.ClassProps::default()
+  comp.compile("divide-primary").apply_with_props(
+    light_ctx,
+    ds2,
+    @Tailwind.ResolvedStyle::default(),
+    cp_light,
+  )
+  assert_eq(cp_light.divide_color, Some(0xEE5522FFU))
+
+  let cp_dark = @Tailwind.ClassProps::default()
+  comp.compile("divide-primary").apply_with_props(
+    dark_ctx,
+    ds2,
+    @Tailwind.ResolvedStyle::default(),
+    cp_dark,
+  )
+  assert_eq(cp_dark.divide_color, Some(0x2288EEFFU))
+
+  let sheet = @Tailwind.TailwindSheet::new(design=ds2)
+  sheet.add_classes("fill-primary stroke-primary caret-primary accent-primary shadow-primary divide-primary")
+  let css = sheet.to_css()
+  assert_true(css.contains("fill:"))
+  assert_true(css.contains("--tw-shadow-color:"))
 }

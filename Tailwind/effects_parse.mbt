@@ -16,20 +16,22 @@ fn parse_stop_pct(v : StringView) -> Double {
 }
 
 ///|
-fn color_token_to_css(design : DesignSystemSpec, v : StringView) -> String? {
+priv enum ParsedCssColor {
+  CssLiteral(String)
+  CssTheme(String, Double)
+}
+
+///|
+fn parse_css_color_or_theme(
+  design : DesignSystemSpec,
+  v : StringView,
+) -> ParsedCssColor? {
   match parse_color_token(design, v) {
-    Some(Static(c)) => Some(@tokens.rgba_u32_to_css(c))
-    Some(Current(_)) => Some("currentColor")
-    Some(Theme(name, a)) =>
-      Some(
-        @tokens.rgba_u32_to_css(
-          @tokens.rgba_u32_with_alpha(
-            design.resolve_color(name).unwrap_or(0x000000FFU),
-            a,
-          ),
-        ),
-      )
-    Some(CssVar(var_name, a)) => Some(css_var_color_expr(var_name, a))
+    Some(Static(c)) => Some(CssLiteral(@tokens.rgba_u32_to_css(c)))
+    Some(Current(_)) => Some(CssLiteral("currentColor"))
+    Some(Theme(name, a)) => Some(CssTheme(name, a))
+    Some(CssVar(var_name, a)) =>
+      Some(CssLiteral(css_var_color_expr(var_name, a)))
     None => None
   }
 }
@@ -179,20 +181,6 @@ fn adjust_shadow_layers(
       })
     None => layers.copy()
   }
-}
-
-///|
-#inline
-fn resolve_theme_color_u32(
-  design : DesignSystemSpec,
-  name : String,
-  alpha : Double,
-  fallback : UInt32,
-) -> UInt32 {
-  @tokens.rgba_u32_with_alpha(
-    design.resolve_color(name).unwrap_or(fallback),
-    alpha,
-  )
 }
 
 ///|
@@ -487,9 +475,13 @@ fn parse_visual_effects_utility(
           out.push(SetFill("none"))
           true
         } else {
-          match color_token_to_css(design, vs) {
-            Some(c) => {
+          match parse_css_color_or_theme(design, vs) {
+            Some(CssLiteral(c)) => {
               out.push(SetFill(c))
+              true
+            }
+            Some(CssTheme(name, a)) => {
+              out.push(SetFillTheme(name, a))
               true
             }
             None => false
@@ -540,11 +532,7 @@ fn parse_visual_effects_utility(
             true
           }
           Some(Theme(name, a)) => {
-            out.push(
-              SetRingOffsetColor(
-                resolve_theme_color_u32(design, name, a, 0xFFFFFFFFU),
-              ),
-            )
+            out.push(SetRingOffsetColorTheme(name, a))
             true
           }
           _ => false
@@ -579,11 +567,7 @@ fn parse_visual_effects_utility(
             true
           }
           Some(Theme(name, a)) => {
-            out.push(
-              SetInsetShadowColor(
-                resolve_theme_color_u32(design, name, a, 0x0000000DU),
-              ),
-            )
+            out.push(SetInsetShadowColorTheme(name, a))
             true
           }
           _ => false
@@ -738,11 +722,7 @@ fn parse_visual_effects_utility(
             true
           }
           Some(Theme(name, a)) => {
-            out.push(
-              SetShadowColor(
-                resolve_theme_color_u32(design, name, a, 0x00000040U),
-              ),
-            )
+            out.push(SetShadowColorTheme(name, a))
             true
           }
           _ => false
@@ -767,9 +747,13 @@ fn parse_visual_effects_utility(
           }
           _ => ()
         }
-        match color_token_to_css(design, vs) {
-          Some(c) => {
+        match parse_css_color_or_theme(design, vs) {
+          Some(CssLiteral(c)) => {
             out.push(SetStroke(c))
+            true
+          }
+          Some(CssTheme(name, a)) => {
+            out.push(SetStrokeTheme(name, a))
             true
           }
           None => false
@@ -788,9 +772,13 @@ fn parse_visual_effects_utility(
           None => false
         }
       } else if u.strip_prefix("caret-") is Some(vs) {
-        match color_token_to_css(design, vs) {
-          Some(c) => {
+        match parse_css_color_or_theme(design, vs) {
+          Some(CssLiteral(c)) => {
             out.push(SetCaretColor(c))
+            true
+          }
+          Some(CssTheme(name, a)) => {
+            out.push(SetCaretColorTheme(name, a))
             true
           }
           None => false
@@ -883,9 +871,13 @@ fn parse_visual_effects_utility(
           out.push(SetAccentColor("auto"))
           true
         } else {
-          match color_token_to_css(design, vs) {
-            Some(c) => {
+          match parse_css_color_or_theme(design, vs) {
+            Some(CssLiteral(c)) => {
               out.push(SetAccentColor(c))
+              true
+            }
+            Some(CssTheme(name, a)) => {
+              out.push(SetAccentColorTheme(name, a))
               true
             }
             None => false
