@@ -365,6 +365,7 @@ pub fn DesignSystemSpec::resolve_number(Self, StringView) -> Double?
 pub fn DesignSystemSpec::resolve_shadow(Self, StringView) -> Array[BoxShadowSpec]?
 pub fn DesignSystemSpec::resolve_shadow_layers(Self, ArrayView[BoxShadowSpec], dark? : Bool) -> Array[BoxShadowSpec]
 pub fn DesignSystemSpec::resolve_var(Self, StringView) -> String?
+pub fn DesignSystemSpec::structure_fingerprint(Self) -> String
 pub fn DesignSystemSpec::to_css_variables_stylesheet(Self) -> String
 pub fn DesignSystemSpec::to_json(Self) -> @json.Json
 pub fn DesignSystemSpec::to_json_str(Self) -> String

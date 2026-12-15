@@ -11,6 +11,7 @@ priv struct ArenaLru {
   vals : Array[CompiledClassList]
   prev : Array[Int32]
   next : Array[Int32]
+  free_slots : Array[Int32]
   mut head : Int32
   mut tail : Int32
 }
@@ -25,6 +26,7 @@ fn ArenaLru::new(max_entries : Int32) -> ArenaLru {
     vals: [],
     prev: [],
     next: [],
+    free_slots: [],
     head: -1,
     tail: -1,
   }
@@ -37,6 +39,7 @@ fn ArenaLru::clear(self : ArenaLru) -> Unit {
   self.vals.clear()
   self.prev.clear()
   self.next.clear()
+  self.free_slots.clear()
   self.head = -1
   self.tail = -1
 }
@@ -127,6 +130,25 @@ fn ArenaLru::put(
     self.move_to_head(victim)
     return
   }
+  match self.free_slots.pop() {
+    Some(slot) => {
+      let old_head = self.head
+      self.keys[slot] = key
+      self.vals[slot] = val
+      self.prev[slot] = -1
+      self.next[slot] = old_head
+      if old_head >= 0 {
+        self.prev[old_head] = slot
+      }
+      self.head = slot
+      if self.tail < 0 {
+        self.tail = slot
+      }
+      self.index[key] = slot
+      return
+    }
+    None => ()
+  }
   let slot = self.keys.length()
   let old_head = self.head
   self.keys.push(key)
@@ -144,9 +166,48 @@ fn ArenaLru::put(
 }
 
 ///|
+fn ArenaLru::unlink_and_free(self : ArenaLru, slot : Int32) -> Unit {
+  let n_len = self.prev.length()
+  guard slot >= 0 && slot < n_len else { return }
+  let p = self.prev.unsafe_get(slot)
+  let n = self.next.unsafe_get(slot)
+  if p >= 0 && p < n_len {
+    self.next.unsafe_set(p, n)
+  } else {
+    self.head = n
+  }
+  if n >= 0 && n < n_len {
+    self.prev.unsafe_set(n, p)
+  } else {
+    self.tail = p
+  }
+  let old_key = self.keys[slot]
+  ignore(self.index.remove(old_key))
+  self.keys[slot] = ""
+  self.vals[slot] = CompiledClassList::empty()
+  self.prev.unsafe_set(slot, -1)
+  self.next.unsafe_set(slot, -1)
+  self.free_slots.push(slot)
+}
+
+///|
+fn ArenaLru::evict_baked_parse_colors(self : ArenaLru) -> Unit {
+  let mut cur = self.head
+  while cur >= 0 {
+    let nxt = self.next.unsafe_get(cur)
+    if self.vals.unsafe_get(cur).has_baked_parse_color() {
+      self.unlink_and_free(cur)
+    }
+    cur = nxt
+  }
+}
+
+///|
 /// Bounded-LRU Tailwind v4 compiler with O(1) arena doubly-linked eviction, parameterized by a `DesignSystemSpec`.
 pub struct TailwindCompiler {
   mut design : DesignSystemSpec
+  priv mut design_key : String
+  priv mut design_structure_fp : String
   priv lru : ArenaLru
   mut hit_count : Int64
   mut miss_count : Int64
@@ -158,7 +219,14 @@ pub fn TailwindCompiler::new(
   design~ : DesignSystemSpec = default_design_system(),
   max_entries~ : Int32 = DEFAULT_CACHE_MAX,
 ) -> TailwindCompiler {
-  { design, lru: ArenaLru::new(max_entries), hit_count: 0L, miss_count: 0L, }
+  {
+    design,
+    design_key: design.cache_key(),
+    design_structure_fp: design.structure_fingerprint(),
+    lru: ArenaLru::new(max_entries),
+    hit_count: 0L,
+    miss_count: 0L,
+  }
 }
 
 ///|
@@ -169,13 +237,28 @@ pub fn TailwindCompiler::design(self : TailwindCompiler) -> DesignSystemSpec {
 
 ///|
 /// Update the compiler's `DesignSystemSpec`, invalidating the cache when it changes.
+/// Color-only changes that preserve `structure_fingerprint()` keep parsed LRU entries
+/// except those containing parse-time baked theme colors.
 pub fn TailwindCompiler::set_design(
   self : TailwindCompiler,
   design : DesignSystemSpec,
 ) -> Unit {
-  if self.design.cache_key() != design.cache_key() {
+  if physical_equal(self.design, design) {
+    return
+  }
+  let next_key = design.cache_key()
+  if next_key == self.design_key {
     self.design = design
+    return
+  }
+  let next_struct = design.structure_fingerprint()
+  self.design = design
+  self.design_key = next_key
+  if next_struct != self.design_structure_fp {
+    self.design_structure_fp = next_struct
     self.lru.clear()
+  } else {
+    self.lru.evict_baked_parse_colors()
   }
 }
 

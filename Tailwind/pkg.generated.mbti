@@ -202,6 +202,7 @@ pub fn CompiledClassList::apply(Self, TwContext, ResolvedStyle, design? : @Tailw
 pub fn CompiledClassList::apply_with_props(Self, TwContext, @TailwindTokens.DesignSystemSpec, ResolvedStyle, ClassProps) -> Unit
 pub fn CompiledClassList::apply_with_props_typed(Self, TwContext, @TailwindTokens.DesignSystemSpec, ResolvedStyle, ClassProps) -> Unit
 pub fn CompiledClassList::empty() -> Self
+pub fn CompiledClassList::has_baked_parse_color(Self) -> Bool
 pub fn CompiledClassList::is_fully_static(Self) -> Bool
 pub fn CompiledClassList::own_text_mask(Self, TwContext) -> Int32
 pub fn CompiledClassList::resolve(Self, TwContext, design? : @TailwindTokens.DesignSystemSpec) -> ResolvedStyle

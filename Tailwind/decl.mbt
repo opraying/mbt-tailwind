@@ -393,3 +393,27 @@ pub fn CompiledClassList::is_fully_static(self : CompiledClassList) -> Bool {
 pub fn CompiledClassList::uses_theme_color(self : CompiledClassList) -> Bool {
   (self.deps & TW_DEP_THEME) != 0U
 }
+
+///|
+/// Return `true` when any rule contains a declaration whose theme color value
+/// was baked during parsing rather than deferred via `*Theme` / `TW_DEP_THEME`.
+pub fn CompiledClassList::has_baked_parse_color(
+  self : CompiledClassList,
+) -> Bool {
+  for rule in self.rules {
+    for d in rule.decls {
+      match d {
+        SetFill(_)
+        | SetStroke(_)
+        | SetCaretColor(_)
+        | SetAccentColor(_)
+        | SetRingOffsetColor(_)
+        | SetShadowColor(_)
+        | SetInsetShadowColor(_)
+        | SetDivideColor(_) => return true
+        _ => ()
+      }
+    }
+  }
+  false
+}

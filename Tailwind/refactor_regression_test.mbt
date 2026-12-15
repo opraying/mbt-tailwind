@@ -113,3 +113,47 @@ test "deduplicated variant parsers handle valid compounds and reject malformed e
   assert_eq(invalid_variants.rules.length(), 0)
   assert_eq(invalid_variants.unknown.length(), 11)
 }
+
+///|
+test "color-only design updates preserve compiler LRU except baked parse colors" {
+  let base = @Tailwind.default_design_system()
+  let ds1 = base.extend_spec(tokens_patch={
+    ..@Tailwind.DesignTokensPatch::empty(),
+    light: Some(Map([("primary", 0x112233FFU)])),
+  })
+  let ds2 = base.extend_spec(tokens_patch={
+    ..@Tailwind.DesignTokensPatch::empty(),
+    light: Some(Map([("primary", 0x445566FFU)])),
+  })
+  assert_eq(ds1.structure_fingerprint(), ds2.structure_fingerprint())
+  assert_true(ds1.cache_key() != ds2.cache_key())
+  let comp = @Tailwind.TailwindCompiler::new(design=ds1)
+  ignore(comp.compile("flex p-4 bg-primary"))
+  ignore(comp.compile("fill-primary caret-primary shadow-sm shadow-primary"))
+  assert_eq(comp.cache_len(), 2)
+  comp.set_design(ds2)
+  // Static + deferred theme class survives; baked parse color class is evicted.
+  assert_eq(comp.cache_len(), 1)
+  let r_deferred = comp.resolve(
+    "flex p-4 bg-primary",
+    @Tailwind.TwContext::default(),
+  )
+  assert_eq(r_deferred.background_color.to_u32(), 0x445566FFU)
+  assert_eq(comp.hits(), 1L)
+  let r_baked = comp.resolve(
+    "fill-primary caret-primary shadow-sm shadow-primary",
+    @Tailwind.TwContext::default(),
+  )
+  assert_eq(r_baked.fill, Some("rgb(68, 85, 102)"))
+  assert_eq(r_baked.caret_color, Some("rgb(68, 85, 102)"))
+  assert_true(r_baked.box_shadows.length() > 0)
+  assert_eq(r_baked.box_shadows[0].color, 0x445566FFU)
+  // Structural change (new color key) invalidates structure_fingerprint and clears LRU.
+  let ds3 = base.extend_spec(tokens_patch={
+    ..@Tailwind.DesignTokensPatch::empty(),
+    light: Some(Map([("brand-new", 0x778899FFU)])),
+  })
+  assert_true(ds2.structure_fingerprint() != ds3.structure_fingerprint())
+  comp.set_design(ds3)
+  assert_eq(comp.cache_len(), 0)
+}

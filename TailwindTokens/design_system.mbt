@@ -90,6 +90,7 @@ pub struct DesignSystemSpec {
   priv mut cached_key : String?
   priv mut cached_palette_fp : String?
   priv mut cached_fonts_fp : String?
+  priv mut cached_structure_fp : String?
 }
 
 ///|
@@ -113,6 +114,7 @@ pub fn DesignSystemSpec::new(
     cached_key: None,
     cached_palette_fp: None,
     cached_fonts_fp: None,
+    cached_structure_fp: None,
   }
 }
 
@@ -169,12 +171,14 @@ fn merge_u32_map(
   base : Map[String, UInt32],
   patch : Map[String, UInt32]?,
 ) -> Map[String, UInt32] {
-  let out = clone_u32_map(base)
   match patch {
-    Some(p) => p.each(fn(k, v) { out[k] = v })
-    None => ()
+    Some(p) if !p.is_empty() => {
+      let out = clone_u32_map(base)
+      p.each(fn(k, v) { out[k] = v })
+      out
+    }
+    _ => base
   }
-  out
 }
 
 ///|
@@ -182,12 +186,14 @@ fn merge_f64_map(
   base : Map[String, Double],
   patch : Map[String, Double]?,
 ) -> Map[String, Double] {
-  let out = clone_f64_map(base)
   match patch {
-    Some(p) => p.each(fn(k, v) { out[k] = v })
-    None => ()
+    Some(p) if !p.is_empty() => {
+      let out = clone_f64_map(base)
+      p.each(fn(k, v) { out[k] = v })
+      out
+    }
+    _ => base
   }
-  out
 }
 
 ///|
@@ -195,12 +201,14 @@ fn merge_str_map(
   base : Map[String, String],
   patch : Map[String, String]?,
 ) -> Map[String, String] {
-  let out = clone_str_map(base)
   match patch {
-    Some(p) => p.each(fn(k, v) { out[k] = v })
-    None => ()
+    Some(p) if !p.is_empty() => {
+      let out = clone_str_map(base)
+      p.each(fn(k, v) { out[k] = v })
+      out
+    }
+    _ => base
   }
-  out
 }
 
 ///|
@@ -446,10 +454,12 @@ fn make_default_design_singleton() -> DesignSystemSpec {
     cached_key: None,
     cached_palette_fp: None,
     cached_fonts_fp: None,
+    cached_structure_fp: None,
   }
   ignore(spec.cache_key())
   ignore(spec.palette_fingerprint())
   ignore(spec.fonts_fingerprint())
+  ignore(spec.structure_fingerprint())
   spec
 }
 
@@ -472,20 +482,29 @@ pub fn DesignSystemSpec::extend_spec(
   parts_patch~ : Map[String, String] = Map([]),
 ) -> DesignSystemSpec {
   let t = self.tokens
-  let next_text_scale = clone_text_scale_map(t.text_scale)
-  match tokens_patch.text_scale {
-    Some(p) => p.each(fn(k, v) { next_text_scale[k] = v })
-    None => ()
+  let next_text_scale = match tokens_patch.text_scale {
+    Some(p) if !p.is_empty() => {
+      let m = clone_text_scale_map(t.text_scale)
+      p.each(fn(k, v) { m[k] = v })
+      m
+    }
+    _ => t.text_scale
   }
-  let next_shadows = clone_shadow_map(t.shadows)
-  match tokens_patch.shadows {
-    Some(p) => p.each(fn(k, v) { next_shadows[k] = v.copy() })
-    None => ()
+  let next_shadows = match tokens_patch.shadows {
+    Some(p) if !p.is_empty() => {
+      let m = clone_shadow_map(t.shadows)
+      p.each(fn(k, v) { m[k] = v.copy() })
+      m
+    }
+    _ => t.shadows
   }
-  let next_springs = clone_spring_map(t.springs)
-  match tokens_patch.springs {
-    Some(p) => p.each(fn(k, v) { next_springs[k] = v })
-    None => ()
+  let next_springs = match tokens_patch.springs {
+    Some(p) if !p.is_empty() => {
+      let m = clone_spring_map(t.springs)
+      p.each(fn(k, v) { m[k] = v })
+      m
+    }
+    _ => t.springs
   }
   let next_tokens : DesignTokens = {
     light: merge_u32_map(t.light, tokens_patch.light),
@@ -502,14 +521,18 @@ pub fn DesignSystemSpec::extend_spec(
     springs: next_springs,
     vars: merge_str_map(t.vars, tokens_patch.vars),
   }
-  let next_parts = clone_str_map(self.parts)
-  parts_patch.each(fn(k, patch_cls) {
-    match next_parts.get(k) {
-      Some(base_cls) =>
-        next_parts[k] = @merge.cn_merge(base_cls + " " + patch_cls)
-      None => next_parts[k] = patch_cls
-    }
-  })
+  let next_parts = if parts_patch.is_empty() {
+    self.parts
+  } else {
+    let m = clone_str_map(self.parts)
+    parts_patch.each(fn(k, patch_cls) {
+      match m.get(k) {
+        Some(base_cls) => m[k] = @merge.cn_merge(base_cls + " " + patch_cls)
+        None => m[k] = patch_cls
+      }
+    })
+    m
+  }
   let next_name = name.to_owned()
   {
     name: if next_name.length() > 0 {
@@ -522,6 +545,7 @@ pub fn DesignSystemSpec::extend_spec(
     cached_key: None,
     cached_palette_fp: None,
     cached_fonts_fp: None,
+    cached_structure_fp: None,
   }
 }
 
@@ -1084,6 +1108,92 @@ pub fn DesignSystemSpec::fonts_fingerprint(self : DesignSystemSpec) -> String {
     None => {
       let fp = compute_fonts_fingerprint(self)
       self.cached_fonts_fp = Some(fp)
+      fp
+    }
+  }
+}
+
+///|
+fn[V] hash_map_keys(
+  h1_in : UInt64,
+  h2_in : UInt64,
+  tag : UInt64,
+  m : Map[String, V],
+) -> (UInt64, UInt64) {
+  let seed1 = 0xCBF29CE484222325UL ^ (tag * 0x9E3779B97F4A7C15UL)
+  let seed2 = 0x84222325CBF29CE4UL ^ (tag * 0x517CC1B727220A95UL)
+  let mut sum1 = 0UL
+  let mut sum2 = 0UL
+  m.each(fn(k, _v) {
+    sum1 = sum1 + fmix64(fnv1a_feed_str(seed1, k))
+    sum2 = sum2 + fmix64(fnv1a_feed_str(seed2, k))
+  })
+  hash_map_finish(h1_in, h2_in, tag, m.length(), sum1, sum2)
+}
+
+///|
+fn compute_structure_fingerprint(spec : DesignSystemSpec) -> String {
+  let mut h1 = 0xCBF29CE484222325UL
+  let mut h2 = 0x84222325CBF29CE4UL
+  h1 = fnv1a_feed_f64(h1, spec.tokens.spacing_unit)
+  h2 = fnv1a_feed_f64(h2, spec.tokens.spacing_unit)
+  h1 = fnv1a_feed_str(h1, spec.tokens.corner_curve.name())
+  h2 = fnv1a_feed_str(h2, spec.tokens.corner_curve.name())
+  let feed_f64 = fn(h : UInt64, v : Double) { fnv1a_feed_f64(h, v) }
+  let feed_str = fn(h : UInt64, v : String) { fnv1a_feed_str(h, v) }
+  let (a1, a2) = hash_map_keys(h1, h2, 1UL, spec.tokens.light)
+  let (b1, b2) = hash_map_keys(a1, a2, 2UL, spec.tokens.dark)
+  let (c1, c2) = hash_map_entries(b1, b2, 3UL, spec.tokens.numbers, feed_f64)
+  let (d1, d2) = hash_map_entries(c1, c2, 4UL, spec.tokens.radii, feed_f64)
+  let (e1, e2) = hash_map_entries(
+    d1,
+    d2,
+    5UL,
+    spec.tokens.border_widths,
+    feed_f64,
+  )
+  let (f1, f2) = hash_map_entries(e1, e2, 6UL, spec.tokens.fonts, feed_str)
+  let (g1, g2) = hash_map_entries(f1, f2, 7UL, spec.tokens.text_scale, fn(
+    h,
+    e,
+  ) {
+    fnv1a_feed_f64(fnv1a_feed_f64(h, e.font_size), e.line_height)
+  })
+  let (i1, i2) = hash_map_entries(g1, g2, 8UL, spec.tokens.shadows, fn(h, arr) {
+    let mut acc = fnv1a_feed_u64(h, arr.length().to_uint64())
+    for s in arr {
+      acc = fnv1a_feed_f64(acc, s.dx)
+      acc = fnv1a_feed_f64(acc, s.dy)
+      acc = fnv1a_feed_f64(acc, s.blur)
+      acc = fnv1a_feed_f64(acc, s.spread)
+      acc = fnv1a_feed_u64(acc, s.color.to_uint64())
+      acc = fnv1a_feed_u64(acc, if s.inset { 1UL } else { 0UL })
+      acc = fnv1a_feed_str(acc, s.token)
+    }
+    acc
+  })
+  let (j1, j2) = hash_map_entries(i1, i2, 9UL, spec.tokens.durations, feed_f64)
+  let (k1, k2) = hash_map_entries(j1, j2, 10UL, spec.tokens.springs, fn(h, sp) {
+    fnv1a_feed_f64(fnv1a_feed_f64(fnv1a_feed_f64(h, sp.0), sp.1), sp.2)
+  })
+  let (l1, l2) = hash_map_entries(k1, k2, 11UL, spec.tokens.vars, feed_str)
+  let (m1, m2) = hash_map_entries(l1, l2, 12UL, spec.parts, feed_str)
+  u64_to_hex(m1) + u64_to_hex(m2)
+}
+
+///|
+/// Return a deterministic, memoized 128-bit hex fingerprint over all structural
+/// parsing inputs (`spacing_unit`, `corner_curve`, scale/layout/typography/shadow/
+/// motion tokens, `parts`, and light/dark color token key names), excluding
+/// `UInt32` color values so color-only theme updates can reuse parsed class caches.
+pub fn DesignSystemSpec::structure_fingerprint(
+  self : DesignSystemSpec,
+) -> String {
+  match self.cached_structure_fp {
+    Some(fp) => fp
+    None => {
+      let fp = compute_structure_fingerprint(self)
+      self.cached_structure_fp = Some(fp)
       fp
     }
   }
