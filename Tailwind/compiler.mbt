@@ -166,43 +166,6 @@ fn ArenaLru::put(
 }
 
 ///|
-fn ArenaLru::unlink_and_free(self : ArenaLru, slot : Int32) -> Unit {
-  let n_len = self.prev.length()
-  guard slot >= 0 && slot < n_len else { return }
-  let p = self.prev.unsafe_get(slot)
-  let n = self.next.unsafe_get(slot)
-  if p >= 0 && p < n_len {
-    self.next.unsafe_set(p, n)
-  } else {
-    self.head = n
-  }
-  if n >= 0 && n < n_len {
-    self.prev.unsafe_set(n, p)
-  } else {
-    self.tail = p
-  }
-  let old_key = self.keys[slot]
-  ignore(self.index.remove(old_key))
-  self.keys[slot] = ""
-  self.vals[slot] = CompiledClassList::empty()
-  self.prev.unsafe_set(slot, -1)
-  self.next.unsafe_set(slot, -1)
-  self.free_slots.push(slot)
-}
-
-///|
-fn ArenaLru::evict_baked_parse_colors(self : ArenaLru) -> Unit {
-  let mut cur = self.head
-  while cur >= 0 {
-    let nxt = self.next.unsafe_get(cur)
-    if self.vals.unsafe_get(cur).has_baked_parse_color() {
-      self.unlink_and_free(cur)
-    }
-    cur = nxt
-  }
-}
-
-///|
 /// Bounded-LRU Tailwind v4 compiler with O(1) arena doubly-linked eviction, parameterized by a `DesignSystemSpec`.
 pub struct TailwindCompiler {
   mut design : DesignSystemSpec
@@ -237,8 +200,7 @@ pub fn TailwindCompiler::design(self : TailwindCompiler) -> DesignSystemSpec {
 
 ///|
 /// Update the compiler's `DesignSystemSpec`, invalidating the cache when it changes.
-/// Color-only changes that preserve `structure_fingerprint()` keep parsed LRU entries
-/// except those containing parse-time baked theme colors.
+/// Color-only changes that preserve `structure_fingerprint()` keep all parsed LRU entries in O(1).
 pub fn TailwindCompiler::set_design(
   self : TailwindCompiler,
   design : DesignSystemSpec,
@@ -257,8 +219,6 @@ pub fn TailwindCompiler::set_design(
   if next_struct != self.design_structure_fp {
     self.design_structure_fp = next_struct
     self.lru.clear()
-  } else {
-    self.lru.evict_baked_parse_colors()
   }
 }
 
