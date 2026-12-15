@@ -9,3 +9,10 @@ import {
 } for "test"
 
 supported_targets = "native+js"
+
+options(
+  targets: {
+    "class_merge_cache_js.mbt": [ "js" ],
+    "class_merge_cache_native.mbt": [ "native" ],
+  },
+)

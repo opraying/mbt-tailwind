@@ -393,16 +393,22 @@ pub fn cn_merge(input : StringView) -> String {
   if input.length() == 0 {
     return ""
   }
+  let key = input.to_owned()
+  match cn_merge_cache_get(key) {
+    Some(hit) => return hit
+    None => ()
+  }
   let st = acquire_merge_state(32)
   let norm_ws = merge_into(input, st)
   let out = if st.live == 0 {
     ""
   } else if norm_ws && !st.had_drop {
-    input.to_owned()
+    key
   } else {
     join_kept(st, input.length())
   }
   release_merge_state(st)
+  cn_merge_cache_put(key, out)
   out
 }
 
@@ -414,6 +420,32 @@ pub fn cn_merge_all(inputs : ArrayView[String]) -> String {
   }
   if inputs.length() == 1 {
     return cn_merge(inputs[0])
+  }
+  if inputs.length() == 2 {
+    let a = inputs[0]
+    let b = inputs[1]
+    if a.is_empty() {
+      return cn_merge(b)
+    }
+    if b.is_empty() {
+      return cn_merge(a)
+    }
+    let joined = a + " " + b
+    match cn_merge_cache_get(joined) {
+      Some(hit) => return hit
+      None => ()
+    }
+    let st = acquire_merge_state((a.length() + b.length()) / 4 + 2)
+    ignore(merge_into(a, st))
+    ignore(merge_into(b, st))
+    let out = if st.live == 0 {
+      ""
+    } else {
+      join_kept(st, a.length() + b.length() + 1)
+    }
+    release_merge_state(st)
+    cn_merge_cache_put(joined, out)
+    return out
   }
   let mut tokens = 0
   for i in 0..<inputs.length() {
