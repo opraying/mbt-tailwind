@@ -87,7 +87,7 @@ pub(all) enum Display {
 ///|
 /// Parse a CSS / Tailwind display keyword.
 pub fn Display::parse(name : StringView) -> Display? {
-  match name.to_owned() {
+  match name {
     "block" => Some(Block)
     "inline" => Some(Inline)
     "inline-block" => Some(InlineBlock)
@@ -139,7 +139,7 @@ pub(all) enum Position {
 ///|
 /// Parse a CSS / Tailwind position keyword.
 pub fn Position::parse(name : StringView) -> Position? {
-  match name.to_owned() {
+  match name {
     "static" => Some(Static)
     "relative" => Some(Relative)
     "absolute" => Some(Absolute)
@@ -361,7 +361,7 @@ pub(all) enum OverflowMode {
 ///|
 /// Parse a CSS overflow keyword.
 pub fn OverflowMode::parse(s : StringView) -> OverflowMode? {
-  match s.to_owned() {
+  match s {
     "visible" => Some(Visible)
     "hidden" => Some(Hidden)
     "clip" => Some(Clip)
@@ -547,7 +547,7 @@ pub(all) enum WhiteSpace {
 ///|
 /// Parse a CSS `white-space` keyword.
 pub fn WhiteSpace::parse(name : StringView) -> WhiteSpace? {
-  match name.to_owned() {
+  match name {
     "normal" => Some(Normal)
     "nowrap" => Some(Nowrap)
     "pre" => Some(Pre)
@@ -642,7 +642,7 @@ pub(all) enum CursorStyleSpec {
 ///|
 /// Parse a CSS / Tailwind cursor keyword.
 pub fn CursorStyleSpec::parse(s : StringView) -> CursorStyleSpec? {
-  match s.to_owned() {
+  match s {
     "auto" => Some(Auto)
     "default" => Some(Default)
     "pointer" => Some(Pointer)

@@ -2,6 +2,7 @@
 
 ///|
 /// Variant-state bit by code (`0=pressed .. 20=window-inactive`), matching the `TW_STATE_*` power-of-two assignments in `Tailwind/types.mbt`.
+#inline
 pub fn state_bit(
   code : Int32,
 ) -> Int32 where {
@@ -57,6 +58,7 @@ pub fn state_bit(
 
 ///|
 /// Sibling-position bit by code (`0=first, 1=last, 2=odd, 3=even, 4=only`), matching the `TW_POS_*` assignments in `Tailwind/types.mbt`.
+#inline
 pub fn pos_bit(
   code : Int32,
 ) -> Int32 where {
@@ -108,6 +110,7 @@ pub fn pos_bit_order_check(
 
 ///|
 /// Join one variant-state bit into a mask idempotently: the arithmetic form of `mask | bit` (adds the bit only when absent), matching `cond.states | bit` accumulation.
+#inline
 pub fn mask_add_bit(
   mask : Int32,
   code : Int32,
@@ -174,6 +177,7 @@ pub fn mask_two_bits_disjoint_check(
 
 ///|
 /// Whether an existing important utility blocks an incoming plain utility in the same conflict group, matching `TailwindMerge` merge precedence.
+#inline
 pub fn merge_blocked(
   existing_important : Bool,
   incoming_important : Bool,
@@ -185,6 +189,7 @@ pub fn merge_blocked(
 
 ///|
 /// Per-family merge value: last wins within the same variant scope, previous value preserved across disjoint scopes.
+#inline
 pub fn merge_value(
   old_v : Int32,
   new_v : Int32,

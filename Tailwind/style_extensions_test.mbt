@@ -320,3 +320,60 @@ test "Tailwind 0.3.7 window-inactive variant and OWN_TEXT_* cascade ownership bi
   assert_eq(c_cur.resolve(active_ctx, design~).own_text_mask, 0)
   assert_eq(c_cur.own_text_mask(active_ctx), 0)
 }
+
+///|
+test "TW_DEP_* dependency masks for token shadows, logical props, and border/ring currentColor" {
+  let shadow_design = @Tailwind.default_design_system().extend_spec(tokens_patch={
+    ..@Tailwind.DesignTokensPatch::empty(),
+    shadows: Some(
+      Map([
+        (
+          "card",
+          [
+            @Tailwind.BoxShadowSpec::new(
+              blur=8.0,
+              color=0x00000033U,
+              token="accent",
+            ),
+          ],
+        ),
+      ]),
+    ),
+  })
+  let c_tok_shadow = @Tailwind.compile_tw_classes(
+    "shadow-card",
+    design=shadow_design,
+  )
+  assert_eq(
+    c_tok_shadow.deps & (@Tailwind.TW_DEP_DARK | @Tailwind.TW_DEP_THEME),
+    @Tailwind.TW_DEP_DARK | @Tailwind.TW_DEP_THEME,
+  )
+  let c_static_shadow = @Tailwind.compile_tw_classes(
+    "shadow-[4px_4px_0px_0px_#000000]",
+    design=shadow_design,
+  )
+  assert_eq(
+    c_static_shadow.deps & (@Tailwind.TW_DEP_DARK | @Tailwind.TW_DEP_THEME),
+    0U,
+  )
+
+  for
+    cls in [
+      "ms-2", "me-2", "ps-2", "pe-2", "start-2", "end-2", "rounded-s-lg", "rounded-ss-md",
+      "border-e-red-500",
+    ] {
+    let c = @Tailwind.compile_tw_classes(cls)
+    assert_true((c.deps & @Tailwind.TW_DEP_RTL) != 0U)
+  }
+
+  for cls in ["border-2", "border-dashed", "ring-2", "inset-ring-2"] {
+    let c = @Tailwind.compile_tw_classes(cls)
+    assert_true((c.deps & @Tailwind.TW_DEP_CURRENT_COLOR) != 0U)
+  }
+
+  let c_bs = @Tailwind.compile_tw_classes("border-s-2")
+  assert_eq(
+    c_bs.deps & (@Tailwind.TW_DEP_CURRENT_COLOR | @Tailwind.TW_DEP_RTL),
+    @Tailwind.TW_DEP_CURRENT_COLOR | @Tailwind.TW_DEP_RTL,
+  )
+}

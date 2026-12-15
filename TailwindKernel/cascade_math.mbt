@@ -2,6 +2,7 @@
 
 ///|
 /// Breakpoint width in milli-pixels by code (`0=none, 1=sm, 2=md, 3=lg, 4=xl, 5=2xl`), matching `TailwindTokens.breakpoint_px` (`640..1536px`).
+#inline
 pub fn breakpoint_milli(
   code : Int32,
 ) -> Int32 where {
@@ -27,6 +28,7 @@ pub fn breakpoint_milli(
 
 ///|
 /// Container width in milli-pixels by code (`0=none, 1=3xs .. 13=7xl`), matching `TailwindTokens.container_px` (`256..1280px`).
+#inline
 pub fn container_milli(
   code : Int32,
 ) -> Int32 where {
@@ -96,6 +98,7 @@ pub fn container_order_check(
 
 ///|
 /// Signed breakpoint rank milli-value: `+milli` for min/regular breakpoints and `-milli` for `max-*`, matching `Tailwind/variants.mbt` order-50/51 values.
+#inline
 pub fn breakpoint_rank_milli(
   code : Int32,
   is_max : Bool,
@@ -133,6 +136,7 @@ pub fn breakpoint_rank_order_check(
 
 ///|
 /// Lexicographic cascade rank comparison (`order`, then `unit`, then signed `value`, then name code) returning `-1`, `0`, or `1`, matching `Tailwind` `RankKey::compare`.
+#inline
 pub fn rank_cmp(
   o1 : Int32,
   u1 : Int32,

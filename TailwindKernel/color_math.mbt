@@ -2,6 +2,7 @@
 
 ///|
 /// Clamp a color channel into `[0, 255]`, matching `TailwindTokens.rgba_u32` channel semantics.
+#inline
 pub fn clamp_channel(
   x : Int32,
 ) -> Int32 where {
@@ -20,6 +21,7 @@ pub fn clamp_channel(
 
 ///|
 /// Clamp an alpha percentage into `[0, 100]`, matching Tailwind `/NN` opacity modifiers.
+#inline
 pub fn clamp_alpha_pct(
   x : Int32,
 ) -> Int32 where {
@@ -38,6 +40,7 @@ pub fn clamp_alpha_pct(
 
 ///|
 /// Convert an alpha percentage (`0..=100`) to a byte (`0..=255`) by `pct * 255 / 100`.
+#inline
 pub fn alpha_pct_to_byte(
   pct : Int32,
 ) -> Int32 where {
@@ -83,6 +86,7 @@ pub fn alpha_byte_monotone_check(
 
 ///|
 /// Clamp a 64-bit color channel into `[0, 255]` (integer core of `pack_rgba32`).
+#inline
 pub fn clamp_channel64(
   x : Int64,
 ) -> Int64 where {
@@ -103,6 +107,7 @@ pub fn clamp_channel64(
 
 ///|
 /// Pack RGBA channels (`0..255`, each clamped) into the integer value of `0xRRGGBBAA` (`0..=4294967295`), matching `TailwindTokens.rgba_u32`.
+#inline
 pub fn pack_rgba32(
   r : Int64,
   g : Int64,
@@ -125,6 +130,7 @@ pub fn pack_rgba32(
 
 ///|
 /// Convert `0xRRGGBB` RGB (low 24 bits of `rgb`, `0..=4294967295`) plus a clamped alpha byte into the integer value of `0xRRGGBBAA`, matching `TailwindTokens.rgb_u32`.
+#inline
 pub fn pack_rgb32(
   rgb : Int64,
   a : Int64,
@@ -141,6 +147,7 @@ pub fn pack_rgb32(
 
 ///|
 /// Extract the red channel (`0..255`) of a packed `0xRRGGBBAA` integer, matching `RgbaColor::r`.
+#inline
 pub fn red_channel(
   p : Int64,
 ) -> Int64 where {
@@ -155,6 +162,7 @@ pub fn red_channel(
 
 ///|
 /// Extract the green channel (`0..255`) of a packed `0xRRGGBBAA` integer, matching `RgbaColor::g`.
+#inline
 pub fn green_channel(
   p : Int64,
 ) -> Int64 where {
@@ -169,6 +177,7 @@ pub fn green_channel(
 
 ///|
 /// Extract the blue channel (`0..255`) of a packed `0xRRGGBBAA` integer, matching `RgbaColor::b`.
+#inline
 pub fn blue_channel(
   p : Int64,
 ) -> Int64 where {
@@ -183,6 +192,7 @@ pub fn blue_channel(
 
 ///|
 /// Extract the alpha channel (`0..255`) of a packed `0xRRGGBBAA` integer, matching `RgbaColor::a`.
+#inline
 pub fn alpha_channel(
   p : Int64,
 ) -> Int64 where {

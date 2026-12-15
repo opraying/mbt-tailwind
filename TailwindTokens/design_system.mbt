@@ -574,6 +574,9 @@ pub fn DesignSystemSpec::resolve_color(
 ) -> UInt32? {
   let clean_v = strip_css_var_prefix_view(name)
   let map = if dark { self.tokens.dark } else { self.tokens.light }
+  if map.length() == 0 {
+    return None
+  }
   match map.get(clean_v.to_owned()) {
     Some(v) => Some(v)
     None =>
@@ -634,6 +637,9 @@ pub fn DesignSystemSpec::resolve_font(
   self : DesignSystemSpec,
   name : StringView,
 ) -> String? {
+  if self.tokens.fonts.length() == 0 {
+    return None
+  }
   let clean_v = strip_css_var_prefix_view(name)
   match self.tokens.fonts.get(clean_v.to_owned()) {
     Some(v) => Some(v)
@@ -651,6 +657,9 @@ pub fn DesignSystemSpec::resolve_shadow(
   self : DesignSystemSpec,
   name : StringView,
 ) -> Array[BoxShadowSpec]? {
+  if self.tokens.shadows.length() == 0 {
+    return None
+  }
   let clean_v = strip_css_var_prefix_view(name)
   match self.tokens.shadows.get(clean_v.to_owned()) {
     Some(v) => Some(v)
@@ -693,6 +702,9 @@ pub fn DesignSystemSpec::resolve_var(
   self : DesignSystemSpec,
   name : StringView,
 ) -> String? {
+  if self.tokens.vars.length() == 0 {
+    return None
+  }
   self.tokens.vars.get(strip_css_var_prefix_view(name).to_owned())
 }
 
@@ -849,7 +861,7 @@ fn[V] sorted_map_keys(m : Map[String, V]) -> Array[String] {
 }
 
 ///|
-#inline(never)
+#inline
 fn fnv1a_feed_u64(h : UInt64, v : UInt64) -> UInt64 {
   let mut acc = h
   acc = (acc ^ (v & 0xFFUL)) * 0x00000100000001B3UL
@@ -863,6 +875,7 @@ fn fnv1a_feed_u64(h : UInt64, v : UInt64) -> UInt64 {
 }
 
 ///|
+#inline
 fn fnv1a_feed_f64(h : UInt64, v : Double) -> UInt64 {
   // Normalize -0.0 to +0.0 so semantically equal floats hash identically.
   let bits = if v == 0.0 { 0UL } else { v.reinterpret_as_uint64() }
@@ -870,7 +883,6 @@ fn fnv1a_feed_f64(h : UInt64, v : Double) -> UInt64 {
 }
 
 ///|
-#inline(never)
 fn fnv1a_feed_str(h : UInt64, s : String) -> UInt64 {
   let mut acc = fnv1a_feed_u64(h, s.length().to_uint64())
   let len = s.length()
@@ -892,7 +904,7 @@ fn u64_to_hex(v : UInt64) -> String {
 }
 
 ///|
-#inline(never)
+#inline
 fn fmix64(x : UInt64) -> UInt64 {
   let mut v = x ^ (x >> 33)
   v = v * 0xFF51AFD7ED558CCDUL
@@ -902,7 +914,7 @@ fn fmix64(x : UInt64) -> UInt64 {
 }
 
 ///|
-#inline(never)
+#inline
 fn hash_map_finish(
   h1_in : UInt64,
   h2_in : UInt64,

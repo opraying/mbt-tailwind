@@ -2,7 +2,7 @@
 
 ///|
 fn parse_gradient_interp(mod_s : StringView) -> String? {
-  match mod_s.to_owned() {
+  match mod_s {
     "srgb" => Some("in srgb")
     "hsl" => Some("in hsl")
     "oklab" => Some("in oklab")
@@ -16,210 +16,277 @@ fn parse_gradient_interp(mod_s : StringView) -> String? {
 }
 
 ///|
-fn parse_gradient_v4(u : String, neg : Bool) -> Array[TwDecl]? {
+fn parse_gradient_v4(u : StringView, neg : Bool, out : Array[TwDecl]) -> Bool {
   // Split optional interpolation modifier outside brackets
-  let (base, interp_opt) = if u.contains("/") {
-    let idx = match u.rev_find("/") {
-      Some(i) => i
-      None => -1
+  let mut slash_idx = -1
+  let mut i = u.length() - 1
+  while i >= 0 {
+    let cu = u.unsafe_get(i)
+    if cu == 93 {
+      break
     }
-    let b_close = match u.rev_find("]") {
-      Some(i) => i
-      None => -1
+    if cu == 47 {
+      slash_idx = i
+      break
     }
-    if idx > b_close {
-      let right = u.clamped_view(start=idx + 1)
-      match parse_gradient_interp(right) {
-        Some(interp) => (u.clamped_view(end=idx).to_owned(), Some(interp))
-        None => return None
-      }
-    } else {
-      (u, None)
+    i = i - 1
+  }
+  let (base, interp_opt) : (StringView, String?) = if slash_idx >= 0 {
+    let right = u.clamped_view(start=slash_idx + 1)
+    match parse_gradient_interp(right) {
+      Some(interp) => (u.clamped_view(end=slash_idx), Some(interp))
+      None => return false
     }
   } else {
     (u, None)
   }
-  if starts_with(base, "bg-linear-to-") || starts_with(base, "bg-gradient-to-") {
-    if neg {
-      return None
-    }
-    let dir = if starts_with(base, "bg-linear-to-") {
-      slice_after(base, "bg-linear-to-")
-    } else {
-      slice_after(base, "bg-gradient-to-")
-    }
-    let deg = match dir {
-      "t" => 0.0
-      "tr" => 45.0
-      "r" => 90.0
-      "br" => 135.0
-      "b" => 180.0
-      "bl" => 225.0
-      "l" => 270.0
-      "tl" => 315.0
-      _ => return None
-    }
-    let kind = match interp_opt {
-      Some(interp) => GradientKindSpec::LinearIn(deg, interp)
-      None => GradientKindSpec::Linear(deg)
-    }
-    return Some([SetGradientKind(Some(kind))])
+  let dir_opt = match base.strip_prefix("bg-linear-to-") {
+    Some(d) => Some(d)
+    None => base.strip_prefix("bg-gradient-to-")
   }
-  if starts_with(base, "bg-linear-") {
-    return parse_angle_deg(slice_after(base, "bg-linear-"), neg).map(fn(d) {
-      let kind = match interp_opt {
-        Some(interp) => GradientKindSpec::LinearIn(d, interp)
-        None => GradientKindSpec::Linear(d)
+  match dir_opt {
+    Some(dir) => {
+      if neg {
+        return false
       }
-      [SetGradientKind(Some(kind))]
-    })
+      let deg = match dir {
+        "t" => 0.0
+        "tr" => 45.0
+        "r" => 90.0
+        "br" => 135.0
+        "b" => 180.0
+        "bl" => 225.0
+        "l" => 270.0
+        "tl" => 315.0
+        _ => return false
+      }
+      let kind = match interp_opt {
+        Some(interp) => GradientKindSpec::LinearIn(deg, interp)
+        None => GradientKindSpec::Linear(deg)
+      }
+      out.push(SetGradientKind(Some(kind)))
+      return true
+    }
+    None => ()
+  }
+  match base.strip_prefix("bg-linear-") {
+    Some(rest) => {
+      let d = parse_angle_deg(rest, neg)
+      return if !d.is_nan() {
+        let kind = match interp_opt {
+          Some(interp) => GradientKindSpec::LinearIn(d, interp)
+          None => GradientKindSpec::Linear(d)
+        }
+        out.push(SetGradientKind(Some(kind)))
+        true
+      } else {
+        false
+      }
+    }
+    None => ()
   }
   if base == "bg-radial" && !neg {
     let kind = match interp_opt {
       Some(interp) => GradientKindSpec::RadialCustom(interp)
       None => GradientKindSpec::Radial
     }
-    return Some([SetGradientKind(Some(kind))])
+    out.push(SetGradientKind(Some(kind)))
+    return true
   }
-  if starts_with(base, "bg-radial-") && !neg {
-    let vs = slice_after(base, "bg-radial-")
-    match unwrap_bracket(vs) {
-      Some(raw) => {
-        let prelude = match interp_opt {
-          Some(interp) => "\{raw} \{interp}"
-          None => raw
+  match base.strip_prefix("bg-radial-") {
+    Some(vs) if !neg =>
+      return match unwrap_bracket(vs) {
+        Some(raw) => {
+          let prelude = match interp_opt {
+            Some(interp) => "\{raw} \{interp}"
+            None => raw
+          }
+          out.push(
+            SetGradientKind(Some(GradientKindSpec::RadialCustom(prelude))),
+          )
+          true
         }
-        return Some([
-          SetGradientKind(Some(GradientKindSpec::RadialCustom(prelude))),
-        ])
+        None => false
       }
-      None => return None
-    }
+    _ => ()
   }
   if base == "bg-conic" && !neg {
     let kind = match interp_opt {
       Some(interp) => GradientKindSpec::ConicFrom(0.0, interp)
       None => GradientKindSpec::Conic
     }
-    return Some([SetGradientKind(Some(kind))])
+    out.push(SetGradientKind(Some(kind)))
+    return true
   }
-  if starts_with(base, "bg-conic-") {
-    return parse_angle_deg(slice_after(base, "bg-conic-"), neg).map(fn(d) {
-      let interp = interp_opt.unwrap_or("")
-      [SetGradientKind(Some(GradientKindSpec::ConicFrom(d, interp)))]
-    })
+  match base.strip_prefix("bg-conic-") {
+    Some(rest) => {
+      let d = parse_angle_deg(rest, neg)
+      if !d.is_nan() {
+        let interp = interp_opt.unwrap_or("")
+        out.push(SetGradientKind(Some(GradientKindSpec::ConicFrom(d, interp))))
+        true
+      } else {
+        false
+      }
+    }
+    None => false
   }
-  None
 }
 
 ///|
-fn parse_text_shadow_utility(
+fn parse_text_shadow_utility_into(
   design : DesignSystemSpec,
-  vs : String,
-) -> Array[TwDecl]? {
+  vs : StringView,
+  out : Array[TwDecl],
+) -> Bool {
   match vs {
-    "2xs" =>
-      return Some([
+    "2xs" => {
+      out.push(
         SetTextShadow(
           "0px 1px 0px var(--tw-text-shadow-color, rgb(0 0 0 / 0.15))",
         ),
-      ])
-    "xs" =>
-      return Some([
+      )
+      return true
+    }
+    "xs" => {
+      out.push(
         SetTextShadow(
           "0px 1px 1px var(--tw-text-shadow-color, rgb(0 0 0 / 0.2))",
         ),
-      ])
-    "sm" =>
-      return Some([
+      )
+      return true
+    }
+    "sm" => {
+      out.push(
         SetTextShadow(
           "0px 1px 0px var(--tw-text-shadow-color, rgb(0 0 0 / 0.075)), 0px 1px 1px var(--tw-text-shadow-color, rgb(0 0 0 / 0.075)), 0px 2px 2px var(--tw-text-shadow-color, rgb(0 0 0 / 0.075))",
         ),
-      ])
-    "md" =>
-      return Some([
+      )
+      return true
+    }
+    "md" => {
+      out.push(
         SetTextShadow(
           "0px 1px 1px var(--tw-text-shadow-color, rgb(0 0 0 / 0.1)), 0px 1px 2px var(--tw-text-shadow-color, rgb(0 0 0 / 0.1)), 0px 2px 4px var(--tw-text-shadow-color, rgb(0 0 0 / 0.1))",
         ),
-      ])
-    "lg" =>
-      return Some([
+      )
+      return true
+    }
+    "lg" => {
+      out.push(
         SetTextShadow(
           "0px 1px 2px var(--tw-text-shadow-color, rgb(0 0 0 / 0.1)), 0px 3px 2px var(--tw-text-shadow-color, rgb(0 0 0 / 0.1)), 0px 4px 8px var(--tw-text-shadow-color, rgb(0 0 0 / 0.1))",
         ),
-      ])
-    "none" => return Some([SetTextShadow("none")])
+      )
+      return true
+    }
+    "none" => {
+      out.push(SetTextShadow("none"))
+      return true
+    }
     _ => ()
   }
   match unwrap_bracket(vs) {
-    Some(raw) =>
+    Some(raw) => {
       if starts_with(raw, "color:") {
-        return Some([SetTextShadowColor(slice_after(raw, "color:"))])
+        out.push(SetTextShadowColor(slice_after(raw, "color:")))
       } else if @tokens.parse_css_color(raw) is Some(c) {
-        return Some([SetTextShadowColor(@tokens.rgba_u32_to_css(c))])
+        out.push(SetTextShadowColor(@tokens.rgba_u32_to_css(c)))
       } else {
-        return Some([SetTextShadow(raw)])
+        out.push(SetTextShadow(raw))
       }
+      return true
+    }
     None => ()
   }
-  color_token_to_css(design, vs).map(fn(c) { [SetTextShadowColor(c)] })
+  match color_token_to_css(design, vs) {
+    Some(c) => {
+      out.push(SetTextShadowColor(c))
+      true
+    }
+    None => false
+  }
 }
 
 ///|
-fn parse_drop_shadow_utility(
+fn parse_drop_shadow_utility_into(
   design : DesignSystemSpec,
-  vs : String,
-) -> Array[TwDecl]? {
+  vs : StringView,
+  out : Array[TwDecl],
+) -> Bool {
   match vs {
-    "xs" =>
-      return Some([
+    "xs" => {
+      out.push(
         SetDropShadow(
           "0 1px 1px var(--tw-drop-shadow-color, rgb(0 0 0 / 0.05))",
         ),
-      ])
-    "sm" =>
-      return Some([
+      )
+      return true
+    }
+    "sm" => {
+      out.push(
         SetDropShadow(
           "0 1px 2px var(--tw-drop-shadow-color, rgb(0 0 0 / 0.15))",
         ),
-      ])
-    "md" =>
-      return Some([
+      )
+      return true
+    }
+    "md" => {
+      out.push(
         SetDropShadow(
           "0 3px 3px var(--tw-drop-shadow-color, rgb(0 0 0 / 0.12))",
         ),
-      ])
-    "lg" =>
-      return Some([
+      )
+      return true
+    }
+    "lg" => {
+      out.push(
         SetDropShadow(
           "0 4px 4px var(--tw-drop-shadow-color, rgb(0 0 0 / 0.15))",
         ),
-      ])
-    "xl" =>
-      return Some([
+      )
+      return true
+    }
+    "xl" => {
+      out.push(
         SetDropShadow("0 9px 7px var(--tw-drop-shadow-color, rgb(0 0 0 / 0.1))"),
-      ])
-    "2xl" =>
-      return Some([
+      )
+      return true
+    }
+    "2xl" => {
+      out.push(
         SetDropShadow(
           "0 25px 25px var(--tw-drop-shadow-color, rgb(0 0 0 / 0.15))",
         ),
-      ])
-    "none" => return Some([SetDropShadow("none")])
+      )
+      return true
+    }
+    "none" => {
+      out.push(SetDropShadow("none"))
+      return true
+    }
     _ => ()
   }
   match unwrap_bracket(vs) {
-    Some(raw) =>
+    Some(raw) => {
       if starts_with(raw, "color:") {
-        return Some([SetDropShadowColor(slice_after(raw, "color:"))])
+        out.push(SetDropShadowColor(slice_after(raw, "color:")))
       } else if @tokens.parse_css_color(raw) is Some(c) {
-        return Some([SetDropShadowColor(@tokens.rgba_u32_to_css(c))])
+        out.push(SetDropShadowColor(@tokens.rgba_u32_to_css(c)))
       } else {
-        return Some([SetDropShadow(raw)])
+        out.push(SetDropShadow(raw))
       }
+      return true
+    }
     None => ()
   }
-  color_token_to_css(design, vs).map(fn(c) { [SetDropShadowColor(c)] })
+  match color_token_to_css(design, vs) {
+    Some(c) => {
+      out.push(SetDropShadowColor(c))
+      true
+    }
+    None => false
+  }
 }
 
 ///|
@@ -245,26 +312,35 @@ let scroll_spacing_prefixes : ReadOnlyArray[(String, String)] = [
 ]
 
 ///|
-fn parse_scroll_spacing(
+fn parse_scroll_spacing_into(
   design : DesignSystemSpec,
-  u : String,
+  u : StringView,
   neg : Bool,
-) -> Array[TwDecl]? {
-  for pair in scroll_spacing_prefixes {
-    let (pre, prop) = pair
+  out : Array[TwDecl],
+) -> Bool {
+  for i in 0..<scroll_spacing_prefixes.length() {
+    let (pre, prop) = scroll_spacing_prefixes[i]
     if u.has_prefix(pre) {
       if neg && starts_with(pre, "scroll-p") {
-        return None
+        return false
       }
-      return parse_length_val(design, slice_after(u, pre), neg, false, false).map(fn(
-          l,
+      return match
+        parse_length_val(
+          design,
+          u.clamped_view(start=pre.length()),
+          neg,
+          false,
+          false,
         ) {
-          [SetCssProp(prop, l.to_css())]
-        },
-      )
+        Some(l) => {
+          out.push(SetCssProp(prop, l.to_css()))
+          true
+        }
+        None => false
+      }
     }
   }
-  None
+  false
 }
 
 ///|
@@ -396,112 +472,128 @@ let columns_keyword_table : ReadOnlyArray[(String, String)] = [
 ///|
 fn parse_v4_utilities(
   design : DesignSystemSpec,
-  u : String,
+  u : StringView,
   neg : Bool,
-) -> Array[TwDecl]? {
+  out : Array[TwDecl],
+) -> Bool {
   // Gradients with interpolation modifiers, radial arbitrary, conic angles
   if starts_with(u, "bg-linear") ||
     starts_with(u, "bg-gradient-") ||
     starts_with(u, "bg-radial") ||
     starts_with(u, "bg-conic") {
-    match parse_gradient_v4(u, neg) {
-      Some(d) => return Some(d)
-      None => ()
+    if parse_gradient_v4(u, neg, out) {
+      return true
     }
   }
   // 3D transforms (support negative)
-  if strip_prefix_str(u, "rotate-x-") is Some(vs) {
-    return match parse_angle_deg(vs, neg) {
-      Some(d) => Some([SetTransformOp(TransformOp::RotateX(d))])
-      None => None
+  if u.strip_prefix("rotate-x-") is Some(vs) {
+    let d = parse_angle_deg(vs, neg)
+    return if !d.is_nan() {
+      out.push(SetTransformOp(TransformOp::RotateX(d)))
+      true
+    } else {
+      false
     }
   }
-  if strip_prefix_str(u, "rotate-y-") is Some(vs) {
-    return match parse_angle_deg(vs, neg) {
-      Some(d) => Some([SetTransformOp(TransformOp::RotateY(d))])
-      None => None
+  if u.strip_prefix("rotate-y-") is Some(vs) {
+    let d = parse_angle_deg(vs, neg)
+    return if !d.is_nan() {
+      out.push(SetTransformOp(TransformOp::RotateY(d)))
+      true
+    } else {
+      false
     }
   }
-  if strip_prefix_str(u, "rotate-z-") is Some(vs) {
-    return match parse_angle_deg(vs, neg) {
-      Some(d) => Some([SetTransformOp(TransformOp::RotateZ(d))])
-      None => None
+  if u.strip_prefix("rotate-z-") is Some(vs) {
+    let d = parse_angle_deg(vs, neg)
+    return if !d.is_nan() {
+      out.push(SetTransformOp(TransformOp::RotateZ(d)))
+      true
+    } else {
+      false
     }
   }
-  if strip_prefix_str(u, "scale-z-") is Some(vs) {
-    return match parse_scale_factor(design, vs, neg) {
-      Some(s) => Some([SetTransformOp(TransformOp::ScaleZ(s))])
-      None => None
+  if u.strip_prefix("scale-z-") is Some(vs) {
+    let s = parse_scale_factor(design, vs, neg)
+    return if !s.is_nan() {
+      out.push(SetTransformOp(TransformOp::ScaleZ(s)))
+      true
+    } else {
+      false
     }
   }
   // Scroll margin/padding (scroll-m* supports negative)
   if starts_with(u, "scroll-m") || starts_with(u, "scroll-p") {
-    match parse_scroll_spacing(design, u, neg) {
-      Some(d) => return Some(d)
-      None => ()
+    if parse_scroll_spacing_into(design, u, neg, out) {
+      return true
     }
   }
   // Mask (mask-linear supports negative angles)
   if starts_with(u, "mask-") {
-    match parse_mask_utility(u, neg) {
-      Some(d) => return Some(d)
-      None => ()
+    if parse_mask_utility(u, neg, out) {
+      return true
     }
   }
   // Backdrop composable filter chain (backdrop-hue-rotate supports negative)
   if starts_with(u, "backdrop-") {
-    match parse_backdrop_v4(u, neg) {
-      Some(d) => return Some(d)
-      None => ()
+    if parse_backdrop_v4(u, neg, out) {
+      return true
     }
   }
   if neg {
-    return None
+    return false
   }
   // Keywords: field-sizing, scheme, 3d, snap, scroll, touch, overscroll, float, clear, table, caption, break-*, list-*, hyphens, forced-color-adjust
-  match bsearch_sv_kv2(v4_css_prop_table, u) {
-    Some((prop, val)) => return Some([SetCssProp(prop, val)])
-    None => ()
+  let kidx = bsearch_sv_kv2_idx(v4_css_prop_table, u)
+  if kidx >= 0 {
+    let (_, prop, val) = v4_css_prop_table[kidx]
+    out.push(SetCssProp(prop, val))
+    return true
   }
   // Text shadow & drop shadow
-  if strip_prefix_str(u, "text-shadow-") is Some(vs) {
-    return parse_text_shadow_utility(design, vs)
+  if u.strip_prefix("text-shadow-") is Some(vs) {
+    return parse_text_shadow_utility_into(design, vs, out)
   }
-  if strip_prefix_str(u, "drop-shadow-") is Some(vs) {
-    return parse_drop_shadow_utility(design, vs)
+  if u.strip_prefix("drop-shadow-") is Some(vs) {
+    return parse_drop_shadow_utility_into(design, vs, out)
   }
   // Background extras
   if starts_with(u, "bg-") {
-    match parse_bg_extras(u) {
-      Some(d) => return Some(d)
-      None => ()
+    if parse_bg_extras(u, out) {
+      return true
     }
   }
   // Perspective origin
-  if strip_prefix_str(u, "perspective-origin-") is Some(vs) {
+  if u.strip_prefix("perspective-origin-") is Some(vs) {
     let val = match bsearch_sv_kv(origin_keyword_table, vs) {
       Some(v) => Some(v)
       None => unwrap_bracket(vs)
     }
     return match val {
-      Some(v) => Some([SetCssProp("perspective-origin", v)])
-      None => None
+      Some(v) => {
+        out.push(SetCssProp("perspective-origin", v))
+        true
+      }
+      None => false
     }
   }
   // Font stretch
-  if strip_prefix_str(u, "font-stretch-") is Some(vs) {
+  if u.strip_prefix("font-stretch-") is Some(vs) {
     let val = if bsearch_sv_set(font_stretch_table, vs) || ends_with(vs, "%") {
-      Some(vs)
+      Some(vs.to_owned())
     } else {
       unwrap_bracket(vs)
     }
     return match val {
-      Some(v) => Some([SetCssProp("font-stretch", v)])
-      None => None
+      Some(v) => {
+        out.push(SetCssProp("font-stretch", v))
+        true
+      }
+      None => false
     }
   }
   // Columns
-  if strip_prefix_str(u, "columns-") is Some(vs) {
+  if u.strip_prefix("columns-") is Some(vs) {
     let val = match bsearch_sv_kv(columns_keyword_table, vs) {
       Some(v) => Some(v)
       None =>
@@ -511,94 +603,105 @@ fn parse_v4_utilities(
         }
     }
     return match val {
-      Some(v) => Some([SetCssProp("columns", v)])
-      None => None
+      Some(v) => {
+        out.push(SetCssProp("columns", v))
+        true
+      }
+      None => false
     }
   }
   // Border spacing
   if starts_with(u, "border-spacing-") {
-    let (axis, vs) = if strip_prefix_str(u, "border-spacing-x-") is Some(r) {
+    let (axis, vs) = if u.strip_prefix("border-spacing-x-") is Some(r) {
       (1, r)
-    } else if strip_prefix_str(u, "border-spacing-y-") is Some(r) {
+    } else if u.strip_prefix("border-spacing-y-") is Some(r) {
       (2, r)
     } else {
-      (0, slice_after(u, "border-spacing-"))
+      (0, u.clamped_view(start="border-spacing-".length()))
     }
     return match parse_length_val(design, vs, false, false, false) {
       Some(l) => {
         let lv = l.to_css()
         if axis == 0 {
-          Some([SetCssProp("border-spacing", "\{lv} \{lv}")])
+          out.push(SetCssProp("border-spacing", "\{lv} \{lv}"))
         } else {
           let var_name = if axis == 1 {
             "--tw-border-spacing-x"
           } else {
             "--tw-border-spacing-y"
           }
-          Some([
-            SetCssProp(var_name, lv),
+          out.push(SetCssProp(var_name, lv))
+          out.push(
             SetCssProp(
               "border-spacing", "var(--tw-border-spacing-x, 0) var(--tw-border-spacing-y, 0)",
             ),
-          ])
+          )
         }
+        true
       }
-      None => None
+      None => false
     }
   }
   // Content
-  if strip_prefix_str(u, "content-") is Some(vs) {
+  if u.strip_prefix("content-") is Some(vs) {
     if vs == "none" {
-      return Some([SetCssProp("content", "none")])
+      out.push(SetCssProp("content", "none"))
+      return true
     }
     return match unwrap_bracket(vs) {
-      Some(raw) => Some([SetCssProp("content", raw)])
-      None => None
+      Some(raw) => {
+        out.push(SetCssProp("content", raw))
+        true
+      }
+      None => false
     }
   }
   // List arbitrary (exact list-* keywords are already handled by v4_css_prop_table)
-  if strip_prefix_str(u, "list-") is Some(vs) {
+  if u.strip_prefix("list-") is Some(vs) {
     return match unwrap_bracket(vs) {
-      Some(raw) => Some([SetCssProp("list-style-type", raw)])
-      None => None
+      Some(raw) => {
+        out.push(SetCssProp("list-style-type", raw))
+        true
+      }
+      None => false
     }
   }
   match u {
-    "sr-only" =>
-      Some([
-        SetPosition(Position::Absolute),
-        SetWidth(CssLength::Points(1.0)),
-        SetHeight(CssLength::Points(1.0)),
-        SetPaddingTop(CssLength::Points(0.0)),
-        SetPaddingRight(CssLength::Points(0.0)),
-        SetPaddingBottom(CssLength::Points(0.0)),
-        SetPaddingLeft(CssLength::Points(0.0)),
-        SetMarginTop(CssLength::Points(-1.0)),
-        SetMarginRight(CssLength::Points(-1.0)),
-        SetMarginBottom(CssLength::Points(-1.0)),
-        SetMarginLeft(CssLength::Points(-1.0)),
-        SetOverflow(OverflowMode::Hidden),
-        SetCssProp("clip-path", "inset(50%)"),
-        SetWhiteSpace(WhiteSpace::Nowrap),
-        SetBorderWidth(BorderSideMask::All, 0.0),
-      ])
-    "not-sr-only" =>
-      Some([
-        SetPosition(Position::Static),
-        SetWidth(CssLength::Auto),
-        SetHeight(CssLength::Auto),
-        SetPaddingTop(CssLength::Points(0.0)),
-        SetPaddingRight(CssLength::Points(0.0)),
-        SetPaddingBottom(CssLength::Points(0.0)),
-        SetPaddingLeft(CssLength::Points(0.0)),
-        SetMarginTop(CssLength::Points(0.0)),
-        SetMarginRight(CssLength::Points(0.0)),
-        SetMarginBottom(CssLength::Points(0.0)),
-        SetMarginLeft(CssLength::Points(0.0)),
-        SetOverflow(OverflowMode::Visible),
-        SetCssProp("clip-path", "none"),
-        SetWhiteSpace(WhiteSpace::Normal),
-      ])
-    _ => None
+    "sr-only" => {
+      out.push(SetPosition(Position::Absolute))
+      out.push(SetWidth(CssLength::Points(1.0)))
+      out.push(SetHeight(CssLength::Points(1.0)))
+      out.push(SetPaddingTop(CssLength::Points(0.0)))
+      out.push(SetPaddingRight(CssLength::Points(0.0)))
+      out.push(SetPaddingBottom(CssLength::Points(0.0)))
+      out.push(SetPaddingLeft(CssLength::Points(0.0)))
+      out.push(SetMarginTop(CssLength::Points(-1.0)))
+      out.push(SetMarginRight(CssLength::Points(-1.0)))
+      out.push(SetMarginBottom(CssLength::Points(-1.0)))
+      out.push(SetMarginLeft(CssLength::Points(-1.0)))
+      out.push(SetOverflow(OverflowMode::Hidden))
+      out.push(SetCssProp("clip-path", "inset(50%)"))
+      out.push(SetWhiteSpace(WhiteSpace::Nowrap))
+      out.push(SetBorderWidth(BorderSideMask::All, 0.0))
+      true
+    }
+    "not-sr-only" => {
+      out.push(SetPosition(Position::Static))
+      out.push(SetWidth(CssLength::Auto))
+      out.push(SetHeight(CssLength::Auto))
+      out.push(SetPaddingTop(CssLength::Points(0.0)))
+      out.push(SetPaddingRight(CssLength::Points(0.0)))
+      out.push(SetPaddingBottom(CssLength::Points(0.0)))
+      out.push(SetPaddingLeft(CssLength::Points(0.0)))
+      out.push(SetMarginTop(CssLength::Points(0.0)))
+      out.push(SetMarginRight(CssLength::Points(0.0)))
+      out.push(SetMarginBottom(CssLength::Points(0.0)))
+      out.push(SetMarginLeft(CssLength::Points(0.0)))
+      out.push(SetOverflow(OverflowMode::Visible))
+      out.push(SetCssProp("clip-path", "none"))
+      out.push(SetWhiteSpace(WhiteSpace::Normal))
+      true
+    }
+    _ => false
   }
 }

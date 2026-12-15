@@ -58,13 +58,15 @@ pub fn RgbaColor::from_rgb(rgb : UInt32, a~ : Int32 = 255) -> RgbaColor {
 }
 
 ///|
-/// Wrap a packed `0xRRGGBBAA` `UInt32` as `RgbaColor`.
+/// Construct an `RgbaColor` from a packed `0xRRGGBBAA` `UInt32`.
+#inline
 pub fn RgbaColor::from_u32(rgba : UInt32) -> RgbaColor {
   RgbaColor(rgba)
 }
 
 ///|
 /// Return the underlying packed `0xRRGGBBAA` `UInt32`.
+#inline
 pub fn RgbaColor::to_u32(self : RgbaColor) -> UInt32 {
   self.0
 }
@@ -82,27 +84,31 @@ pub fn RgbaColor::from_color(c : @Colors.Color) -> RgbaColor {
 }
 
 ///|
-/// Return the red channel (`0..255`) via the formally verified `TailwindKernel.red_channel`.
+/// Return the red channel (`0..255`).
+#inline
 pub fn RgbaColor::r(self : RgbaColor) -> Int32 {
-  @TailwindKernel.red_channel(self.0.to_int64()).to_int()
+  (self.0 >> 24).reinterpret_as_int()
 }
 
 ///|
-/// Return the green channel (`0..255`) via the formally verified `TailwindKernel.green_channel`.
+/// Return the green channel (`0..255`).
+#inline
 pub fn RgbaColor::g(self : RgbaColor) -> Int32 {
-  @TailwindKernel.green_channel(self.0.to_int64()).to_int()
+  ((self.0 >> 16) & 0xFFU).reinterpret_as_int()
 }
 
 ///|
-/// Return the blue channel (`0..255`) via the formally verified `TailwindKernel.blue_channel`.
+/// Return the blue channel (`0..255`).
+#inline
 pub fn RgbaColor::b(self : RgbaColor) -> Int32 {
-  @TailwindKernel.blue_channel(self.0.to_int64()).to_int()
+  ((self.0 >> 8) & 0xFFU).reinterpret_as_int()
 }
 
 ///|
-/// Return the alpha channel (`0..255`) via the formally verified `TailwindKernel.alpha_channel`.
+/// Return the alpha channel (`0..255`).
+#inline
 pub fn RgbaColor::a(self : RgbaColor) -> Int32 {
-  @TailwindKernel.alpha_channel(self.0.to_int64()).to_int()
+  (self.0 & 0xFFU).reinterpret_as_int()
 }
 
 ///|

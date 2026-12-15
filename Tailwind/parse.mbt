@@ -1,6 +1,7 @@
 /// - **Overlay**: builder-values — Tailwind v4 token parser, keyword utilities, and deterministic cascade sorter (`parse_tw_classes`).
 
 ///|
+#inline
 fn sv_cmp_str(a : StringView, b : String) -> Int32 {
   let la = a.length()
   let lb = b.length()
@@ -22,7 +23,6 @@ fn sv_cmp_str(a : StringView, b : String) -> Int32 {
 }
 
 ///|
-#inline(never)
 fn[V] bsearch_sv_kv(table : ReadOnlyArray[(String, V)], key : StringView) -> V? {
   let mut lo = 0
   let mut hi = table.length() - 1
@@ -42,30 +42,27 @@ fn[V] bsearch_sv_kv(table : ReadOnlyArray[(String, V)], key : StringView) -> V? 
 }
 
 ///|
-#inline(never)
-fn[A, B] bsearch_sv_kv2(
+fn[A, B] bsearch_sv_kv2_idx(
   table : ReadOnlyArray[(String, A, B)],
   key : StringView,
-) -> (A, B)? {
+) -> Int32 {
   let mut lo = 0
   let mut hi = table.length() - 1
   while lo <= hi {
     let mid = lo + (hi - lo) / 2
-    let entry = table[mid]
-    let c = sv_cmp_str(key, entry.0)
+    let c = sv_cmp_str(key, table[mid].0)
     if c == 0 {
-      return Some((entry.1, entry.2))
+      return mid
     } else if c < 0 {
       hi = mid - 1
     } else {
       lo = mid + 1
     }
   }
-  None
+  -1
 }
 
 ///|
-#inline(never)
 fn bsearch_sv_set(table : ReadOnlyArray[String], key : StringView) -> Bool {
   let mut lo = 0
   let mut hi = table.length() - 1
@@ -386,14 +383,21 @@ let keyword_multi_table : ReadOnlyArray[(String, MultiKeyword)] = [
 ]
 
 ///|
-fn parse_keyword_utility(u : StringView, head : Int32) -> Array[TwDecl]? {
+fn parse_keyword_utility_into(
+  u : StringView,
+  head : Int32,
+  out : Array[TwDecl],
+) -> Bool {
   match utility_head_lookup(head, HEAD_KEYWORD, keyword_utility_table) {
-    Some(decl) => return Some([decl])
+    Some(decl) => {
+      out.push(decl)
+      return true
+    }
     None => ()
   }
   match utility_head_lookup(head, HEAD_SPECIAL, special_keyword_table) {
-    Some(sp) =>
-      return Some([
+    Some(sp) => {
+      out.push(
         match sp {
           AspectAuto => SetAspectRatio(None)
           BgConic => SetGradientKind(Some(GradientKindSpec::Conic))
@@ -407,55 +411,60 @@ fn parse_keyword_utility(u : StringView, head : Int32) -> Array[TwDecl]? {
           ShadowNone => SetShadow([])
           TransformNone => SetTransformNone
         },
-      ])
+      )
+      return true
+    }
     None => ()
   }
   match utility_head_lookup(head, HEAD_MULTI, keyword_multi_table) {
-    Some(mk) =>
-      return Some(
-        match mk {
-          BreakNormal => [SetOverflowWrap("normal"), SetWordBreak("normal")]
-          Flex1 =>
-            [
-              SetFlexGrow(1.0),
-              SetFlexShrink(1.0),
-              SetFlexBasis(CssLength::Percent(0.0)),
-            ]
-          FlexAuto =>
-            [
-              SetFlexGrow(1.0),
-              SetFlexShrink(1.0),
-              SetFlexBasis(CssLength::Auto),
-            ]
-          FlexInitial =>
-            [
-              SetFlexGrow(0.0),
-              SetFlexShrink(1.0),
-              SetFlexBasis(CssLength::Auto),
-            ]
-          FlexNone =>
-            [
-              SetFlexGrow(0.0),
-              SetFlexShrink(0.0),
-              SetFlexBasis(CssLength::Auto),
-            ]
-          TransitionNone =>
-            [SetTransitionProperty("none"), SetTransition(0.0, 0.0, None)]
-          Truncate =>
-            [
-              SetTruncate(true),
-              SetNumberOfLines(1),
-              SetEllipsize(EllipsizeMode::Tail),
-              SetWhiteSpace(WhiteSpace::Nowrap),
-              SetOverflow(OverflowMode::Hidden),
-            ]
-        },
-      )
+    Some(mk) => {
+      match mk {
+        BreakNormal => {
+          out.push(SetOverflowWrap("normal"))
+          out.push(SetWordBreak("normal"))
+        }
+        Flex1 => {
+          out.push(SetFlexGrow(1.0))
+          out.push(SetFlexShrink(1.0))
+          out.push(SetFlexBasis(CssLength::Percent(0.0)))
+        }
+        FlexAuto => {
+          out.push(SetFlexGrow(1.0))
+          out.push(SetFlexShrink(1.0))
+          out.push(SetFlexBasis(CssLength::Auto))
+        }
+        FlexInitial => {
+          out.push(SetFlexGrow(0.0))
+          out.push(SetFlexShrink(1.0))
+          out.push(SetFlexBasis(CssLength::Auto))
+        }
+        FlexNone => {
+          out.push(SetFlexGrow(0.0))
+          out.push(SetFlexShrink(0.0))
+          out.push(SetFlexBasis(CssLength::Auto))
+        }
+        TransitionNone => {
+          out.push(SetTransitionProperty("none"))
+          out.push(SetTransition(0.0, 0.0, None))
+        }
+        Truncate => {
+          out.push(SetTruncate(true))
+          out.push(SetNumberOfLines(1))
+          out.push(SetEllipsize(EllipsizeMode::Tail))
+          out.push(SetWhiteSpace(WhiteSpace::Nowrap))
+          out.push(SetOverflow(OverflowMode::Hidden))
+        }
+      }
+      return true
+    }
     None => ()
   }
   match u.strip_prefix("@container/") {
-    Some(cname) if cname.length() > 0 => Some([SetContainer(cname.to_owned())])
-    _ => None
+    Some(cname) if cname.length() > 0 => {
+      out.push(SetContainer(cname.to_owned()))
+      true
+    }
+    _ => false
   }
 }
 
@@ -527,27 +536,40 @@ let bare_utility_table : ReadOnlyArray[(String, BareUtilityAction)] = [
 ]
 
 ///|
-fn parse_bare_utility(
+fn parse_bare_utility_into(
   design : DesignSystemSpec,
   head : Int32,
-) -> Array[TwDecl]? {
+  out : Array[TwDecl],
+) -> Bool {
   match utility_head_lookup(head, HEAD_BARE, bare_utility_table) {
-    None => None
-    Some(Fixed(decl)) => Some([decl])
-    Some(Default(Outline)) => Some([SetOutlineWidth(1.0)])
-    Some(Default(Shadow)) =>
-      Some([SetShadow(design.resolve_shadow("").unwrap_or([]))])
+    None => false
+    Some(Fixed(decl)) => {
+      out.push(decl)
+      true
+    }
+    Some(Default(Outline)) => {
+      out.push(SetOutlineWidth(1.0))
+      true
+    }
+    Some(Default(Shadow)) => {
+      out.push(SetShadow(design.resolve_shadow("").unwrap_or([])))
+      true
+    }
     Some(BorderWidth(mask)) => {
       let def_bw = design.tokens.border_widths.get("default").unwrap_or(1.0)
-      Some([SetBorderWidth(mask, def_bw)])
+      out.push(SetBorderWidth(mask, def_bw))
+      true
     }
     Some(CornerRadius(mask)) => {
       let def_r = design.tokens.radii.get("sm").unwrap_or(4.0)
-      Some([SetCornerRadius(mask, def_r)])
+      out.push(SetCornerRadius(mask, def_r))
+      true
     }
     Some(Transition(prop)) => {
       let def_dur = design.tokens.durations.get("normal").unwrap_or(150.0)
-      Some([SetTransitionProperty(prop), SetTransition(def_dur, 0.0, None)])
+      out.push(SetTransitionProperty(prop))
+      out.push(SetTransition(def_dur, 0.0, None))
+      true
     }
   }
 }
@@ -615,34 +637,40 @@ fn parse_line_height_decl(design : DesignSystemSpec, v : StringView) -> TwDecl? 
     Some(m) => return Some(SetLineHeightMult(m))
     None => ()
   }
-  match parse_bare_nonneg_num(v) {
-    Some(n) => return Some(SetLineHeightPoints(n * design.tokens.spacing_unit))
-    None => ()
+  let n = parse_bare_nonneg_num(v)
+  if !n.is_nan() {
+    return Some(SetLineHeightPoints(n * design.tokens.spacing_unit))
   }
   match unwrap_bracket(v) {
     Some(raw) => {
       let t = raw.trim()
       match t.strip_suffix("%") {
-        Some(p) =>
-          return parse_double_opt(p).map(fn(pct) {
-            SetLineHeightEm(pct / 100.0)
-          })
+        Some(p) => {
+          let pct = parse_double_nan(p)
+          return if !pct.is_nan() {
+            Some(SetLineHeightEm(pct / 100.0))
+          } else {
+            None
+          }
+        }
         None => ()
       }
       match t.strip_suffix("em") {
-        Some(e) if !t.has_suffix("rem") =>
-          return parse_double_opt(e).map(fn(em) { SetLineHeightEm(em) })
+        Some(e) if !t.has_suffix("rem") => {
+          let em = parse_double_nan(e)
+          return if !em.is_nan() { Some(SetLineHeightEm(em)) } else { None }
+        }
         _ => ()
       }
       // A bare number is a unitless multiplier (`leading-[1.3333]` ->
       // `line-height: 1.3333`), not a pixel length.
-      match parse_double_opt(t) {
-        Some(m) => return Some(SetLineHeightMult(m))
-        None => ()
+      let m = parse_double_nan(t)
+      if !m.is_nan() {
+        return Some(SetLineHeightMult(m))
       }
-      match parse_css_length_px(t) {
-        Some(px) => return Some(SetLineHeightPoints(px))
-        None => ()
+      let px = parse_css_length_px(t)
+      if !px.is_nan() {
+        return Some(SetLineHeightPoints(px))
       }
     }
     None => ()
@@ -672,10 +700,11 @@ fn find_top_level_slash(s : StringView) -> Int32 {
 }
 
 ///|
-fn parse_text_utility(
+fn parse_text_utility_into(
   design : DesignSystemSpec,
   v : StringView,
-) -> Array[TwDecl]? {
+  out : Array[TwDecl],
+) -> Bool {
   let slash = find_top_level_slash(v)
   let (base, lh_opt) : (StringView, StringView?) = if slash >= 0 {
     let b = v.clamped_view(end=slash)
@@ -701,16 +730,21 @@ fn parse_text_utility(
   if !starts_with(base, "[") && !starts_with(base, "(") {
     match design.tokens.text_scale.get(base.to_owned()) {
       Some(entry) => {
-        let decls : Array[TwDecl] = [SetFontSize(entry.font_size)]
         match lh_opt {
           Some(lh_str) =>
             match parse_line_height_decl(design, lh_str) {
-              Some(lh_decl) => decls.push(lh_decl)
-              None => return None
+              Some(lh_decl) => {
+                out.push(SetFontSize(entry.font_size))
+                out.push(lh_decl)
+              }
+              None => return false
             }
-          None => decls.push(SetDefaultLineHeightPoints(entry.line_height))
+          None => {
+            out.push(SetFontSize(entry.font_size))
+            out.push(SetDefaultLineHeightPoints(entry.line_height))
+          }
         }
-        return Some(decls)
+        return true
       }
       None => ()
     }
@@ -718,70 +752,101 @@ fn parse_text_utility(
   match unwrap_paren_var(base) {
     Some((hint, var_name)) =>
       if hint is Some("length") {
-        return design.resolve_number(var_name).map(fn(fs) { [SetFontSize(fs)] })
+        return match design.resolve_number(var_name) {
+          Some(fs) => {
+            out.push(SetFontSize(fs))
+            true
+          }
+          None => false
+        }
       }
     None => ()
   }
   match unwrap_bracket(base) {
     Some(raw) => {
       if starts_with(raw, "length:") {
-        return parse_css_length_px(strip_hint_view(raw, "length")).map(fn(fs) {
-          let decls : Array[TwDecl] = [SetFontSize(fs)]
+        let fs = parse_css_length_px(strip_hint_view(raw, "length"))
+        return if !fs.is_nan() {
+          out.push(SetFontSize(fs))
           match lh_opt {
             Some(lh_str) =>
               match parse_line_height_decl(design, lh_str) {
-                Some(d) => decls.push(d)
+                Some(d) => out.push(d)
                 None => ()
               }
             None => ()
           }
-          decls
-        })
+          true
+        } else {
+          false
+        }
       }
       if !starts_with(raw, "color:") {
-        match parse_css_length_px(raw) {
-          Some(fs) => {
-            let decls : Array[TwDecl] = [SetFontSize(fs)]
-            match lh_opt {
-              Some(lh_str) =>
-                match parse_line_height_decl(design, lh_str) {
-                  Some(d) => decls.push(d)
-                  None => return None
+        let fs = parse_css_length_px(raw)
+        if !fs.is_nan() {
+          match lh_opt {
+            Some(lh_str) =>
+              match parse_line_height_decl(design, lh_str) {
+                Some(d) => {
+                  out.push(SetFontSize(fs))
+                  out.push(d)
                 }
-              None => ()
-            }
-            return Some(decls)
+                None => return false
+              }
+            None => out.push(SetFontSize(fs))
           }
-          None => ()
+          return true
         }
       }
     }
     None => ()
   }
   match parse_color_token(design, v) {
-    Some(Static(c)) => Some([SetTextColor(Some(c))])
-    Some(Current(_)) => Some([SetTextColor(None)])
-    Some(Theme(name, alpha)) => Some([SetTextTheme(name, alpha)])
-    Some(CssVar(var_name, alpha)) =>
-      Some([SetCssProp("color", css_var_color_expr(var_name, alpha))])
-    None => None
+    Some(Static(c)) => {
+      out.push(SetTextColor(Some(c)))
+      true
+    }
+    Some(Current(_)) => {
+      out.push(SetTextColor(None))
+      true
+    }
+    Some(Theme(name, alpha)) => {
+      out.push(SetTextTheme(name, alpha))
+      true
+    }
+    Some(CssVar(var_name, alpha)) => {
+      out.push(SetCssProp("color", css_var_color_expr(var_name, alpha)))
+      true
+    }
+    None => false
   }
 }
 
 ///|
-fn parse_border_utility(
+fn parse_border_utility_into(
   design : DesignSystemSpec,
   side : BorderSideMask,
   v : StringView,
-) -> Array[TwDecl]? {
-  match parse_border_width_px(design, v) {
-    Some(w) => return Some([SetBorderWidth(side, w)])
-    None => ()
+  out : Array[TwDecl],
+) -> Bool {
+  let w = parse_border_width_px(design, v)
+  if !w.is_nan() {
+    out.push(SetBorderWidth(side, w))
+    return true
   }
   match parse_color_token(design, v) {
-    Some(Static(c)) => Some([SetBorderColor(side, c)])
-    Some(Current(a)) => Some([SetBorderCurrent(side, a)])
-    Some(Theme(name, a)) => Some([SetBorderTheme(side, name, a)])
+    Some(Static(c)) => {
+      out.push(SetBorderColor(side, c))
+      true
+    }
+    Some(Current(a)) => {
+      out.push(SetBorderCurrent(side, a))
+      true
+    }
+    Some(Theme(name, a)) => {
+      out.push(SetBorderTheme(side, name, a))
+      true
+    }
     Some(CssVar(var_name, a)) => {
       let prop = match side {
         All => "border-color"
@@ -794,17 +859,18 @@ fn parse_border_utility(
         Start => "border-inline-start-color"
         End => "border-inline-end-color"
       }
-      Some([SetCssProp(prop, css_var_color_expr(var_name, a))])
+      out.push(SetCssProp(prop, css_var_color_expr(var_name, a)))
+      true
     }
-    None => None
+    None => false
   }
 }
 
 ///|
-fn parse_arbitrary_css_prop(u : StringView) -> Array[TwDecl]? {
+fn parse_arbitrary_css_prop_into(u : StringView, out : Array[TwDecl]) -> Bool {
   let ulen = u.length()
   if ulen < 5 || u.unsafe_get(0) != 91 || u.unsafe_get(ulen - 1) != 93 {
-    return None
+    return false
   }
   match unwrap_bracket(u) {
     Some(raw) =>
@@ -813,14 +879,15 @@ fn parse_arbitrary_css_prop(u : StringView) -> Array[TwDecl]? {
           let prop = prop_v.trim()
           let val = val_v.trim()
           if prop.length() > 0 && val.length() > 0 {
-            Some([SetCssProp(prop.to_owned(), val.to_owned())])
+            out.push(SetCssProp(prop.to_owned(), val.to_owned()))
+            true
           } else {
-            None
+            false
           }
         }
-        None => None
+        None => false
       }
-    None => None
+    None => false
   }
 }
 
@@ -872,6 +939,7 @@ fn build_utility_head_index() -> Map[StringView, Int32] {
 ///|
 /// Value of `table` addressed by a `utility_head_index` entry, when that entry
 /// belongs to `tag` (`head < 0`: not an exact-match keyword).
+#inline
 fn[V] utility_head_lookup(
   head : Int32,
   tag : Int32,
@@ -892,53 +960,57 @@ fn parse_utility_decls(
   if utility_view.length() == 0 {
     return None
   }
+  let out : Array[TwDecl] = Array(capacity=1)
   if utility_view.unsafe_get(0) == 91 {
-    return parse_arbitrary_css_prop(utility_view)
+    return if parse_arbitrary_css_prop_into(utility_view, out) {
+      Some(out)
+    } else {
+      None
+    }
   }
   // One hashed lookup over the four exact-match tables replaces four binary
   // searches per token.
   let head = utility_head_index.get(utility_view).unwrap_or(-1)
-  match parse_keyword_utility(utility_view, head) {
-    Some(d) => return Some(d)
-    None => ()
-  }
-  match parse_bare_utility(design, head) {
-    Some(d) => return Some(d)
-    None => ()
+  if parse_keyword_utility_into(utility_view, head, out) ||
+    parse_bare_utility_into(design, head, out) {
+    return Some(out)
   }
   let (neg, u) = if utility_view.unsafe_get(0) == 45 {
-    (true, utility_view.clamped_view(start=1).to_owned())
+    (true, utility_view.clamped_view(start=1))
   } else {
-    (false, utility_view.to_owned())
+    (false, utility_view)
   }
-  match parse_spacing_inset_transform(design, u, neg) {
-    Some(d) => return Some(d)
-    None => ()
+  if parse_spacing_inset_transform(design, u, neg, out) {
+    return Some(out)
   }
   if neg {
-    return parse_v4_utilities(design, u, true)
+    return if parse_v4_utilities(design, u, true, out) {
+      Some(out)
+    } else {
+      None
+    }
   }
-  match parse_sizing_flex_grid_typo(design, u) {
-    Some(d) => return Some(d)
-    None => ()
+  if parse_sizing_flex_grid_typo(design, u, out) {
+    return Some(out)
   }
-  if u.unsafe_get(0) == 98 &&
+  if u.length() > 0 &&
+    u.unsafe_get(0) == 98 &&
     (
       starts_with(u, "bg-linear") ||
       starts_with(u, "bg-gradient-") ||
       starts_with(u, "bg-radial") ||
       starts_with(u, "bg-conic")
     ) {
-    match parse_gradient_v4(u, false) {
-      Some(d) => return Some(d)
-      None => ()
+    if parse_gradient_v4(u, false, out) {
+      return Some(out)
     }
   }
-  match parse_visual_effects_utility(design, u) {
-    Some(d) => return Some(d)
-    None => ()
+  if parse_visual_effects_utility(design, u, out) ||
+    parse_v4_utilities(design, u, false, out) {
+    Some(out)
+  } else {
+    None
   }
-  parse_v4_utilities(design, u, false)
 }
 
 ///|
@@ -946,28 +1018,6 @@ priv enum ParsedToken {
   Rule(CompiledRule)
   Group(String)
   Peer(String)
-}
-
-///|
-fn find_top_level_colons(tok : StringView) -> Array[Int32] {
-  let positions : Array[Int32] = []
-  let len = tok.length()
-  let mut depth = 0
-  let mut i = 0
-  while i < len {
-    let cu = tok.unsafe_get(i)
-    if cu == 91 || cu == 40 {
-      depth = depth + 1
-    } else if cu == 93 || cu == 41 {
-      if depth > 0 {
-        depth = depth - 1
-      }
-    } else if cu == 58 && depth == 0 {
-      positions.push(i)
-    }
-    i = i + 1
-  }
-  positions
 }
 
 ///|
@@ -979,8 +1029,8 @@ fn parse_single_token_view(
   if len == 0 {
     return None
   }
-  // Fast scan for top-level ':' (avoids Array allocation on plain tokens)
-  let mut has_colon = false
+  // Single-pass scan for last top-level ':' (avoids Array allocation on variant tokens)
+  let mut last_colon = -1
   let mut depth = 0
   let mut i = 0
   while i < len {
@@ -992,12 +1042,11 @@ fn parse_single_token_view(
         depth = depth - 1
       }
     } else if cu == 58 && depth == 0 {
-      has_colon = true
-      break
+      last_colon = i
     }
     i = i + 1
   }
-  if !has_colon {
+  if last_colon < 0 {
     let mut u_view = token_view
     let mut important = false
     if len > 1 && token_view.unsafe_get(0) == 33 {
@@ -1035,8 +1084,6 @@ fn parse_single_token_view(
       None => None
     }
   }
-  let colons = find_top_level_colons(token_view)
-  let last_colon = colons[colons.length() - 1]
   let mut u_view = token_view.clamped_view(start=last_colon + 1)
   if u_view.length() == 0 {
     return None
@@ -1053,13 +1100,34 @@ fn parse_single_token_view(
   let cond = VariantCondition::default()
   let rank = VariantRank::empty()
   let mut seg_start = 0
-  for cpos in colons {
-    let seg = token_view.clamped_view(start=seg_start, end=cpos)
-    match parse_variant(seg, cond) {
-      Some(rk) => rank.add(rk)
-      None => return None
+  let mut vdepth = 0
+  let mut j = 0
+  while j <= last_colon {
+    let is_sep = if j == last_colon {
+      true
+    } else {
+      let cu = token_view.unsafe_get(j)
+      if cu == 91 || cu == 40 {
+        vdepth = vdepth + 1
+        false
+      } else if cu == 93 || cu == 41 {
+        if vdepth > 0 {
+          vdepth = vdepth - 1
+        }
+        false
+      } else {
+        cu == 58 && vdepth == 0
+      }
     }
-    seg_start = cpos + 1
+    if is_sep {
+      let seg = token_view.clamped_view(start=seg_start, end=j)
+      match parse_variant(seg, cond) {
+        Some(rk) => rank.add(rk)
+        None => return None
+      }
+      seg_start = j + 1
+    }
+    j = j + 1
   }
   if (cond.states & TW_STATE_INTERACTION) != 0U {
     cond.not_states = cond.not_states | TW_STATE_DISABLED
@@ -1076,6 +1144,7 @@ fn parse_single_token_view(
 ///|
 fn decl_deps(d : TwDecl) -> UInt32 {
   match d {
+    SetBorderTheme(Start | End, _, _) => TW_DEP_DARK | TW_DEP_THEME | TW_DEP_RTL
     SetBgTheme(_, _)
     | SetTextTheme(_, _)
     | SetBorderTheme(_, _, _)
@@ -1086,15 +1155,47 @@ fn decl_deps(d : TwDecl) -> UInt32 {
     | SetGradientViaTheme(_, _)
     | SetGradientToTheme(_, _)
     | SetTextDecorationColorTheme(_, _) => TW_DEP_DARK | TW_DEP_THEME
+    SetBorderCurrent(Start | End, _) | SetBorderWidth(Start | End, _) =>
+      TW_DEP_CURRENT_COLOR | TW_DEP_RTL
     SetBgCurrent(_)
     | SetBorderCurrent(_, _)
+    | SetBorderWidth(_, _)
+    | SetBorderStyle(_)
     | SetOutlineCurrent(_)
     | SetRingCurrent(_)
+    | SetRingWidth(_)
     | SetInsetRingCurrent(_)
+    | SetInsetRingWidth(_)
     | SetGradientFromCurrent(_)
     | SetGradientViaCurrent(_)
     | SetGradientToCurrent(_)
     | SetTextDecorationColorCurrent(_) => TW_DEP_CURRENT_COLOR
+    SetShadow(layers) | SetInsetShadow(layers) => {
+      let mut dep = 0U
+      for l in layers {
+        if l.token.length() > 0 {
+          dep = TW_DEP_DARK | TW_DEP_THEME
+          break
+        }
+      }
+      dep
+    }
+    SetMarginStart(_)
+    | SetMarginEnd(_)
+    | SetPaddingStart(_)
+    | SetPaddingEnd(_)
+    | SetInsetStart(_)
+    | SetInsetEnd(_)
+    | SetBorderColor(Start | End, _)
+    | SetCornerRadius(
+      Start
+      | End
+      | StartStart
+      | StartEnd
+      | EndStart
+      | EndEnd,
+      _,
+    ) => TW_DEP_RTL
     SetGradientCss(_, d) => d
     SetSafeAreaPadding(Start | End, _) => TW_DEP_SAFE_AREA | TW_DEP_RTL
     SetSafeAreaPadding(_, _) => TW_DEP_SAFE_AREA
@@ -1109,6 +1210,7 @@ fn decl_deps(d : TwDecl) -> UInt32 {
 }
 
 ///|
+#inline
 fn is_ws_cu(cu : UInt16) -> Bool {
   cu == 32 || cu == 9 || cu == 10 || cu == 13
 }

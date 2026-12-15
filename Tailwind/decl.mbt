@@ -3,6 +3,7 @@
 ///|
 /// Border target sides for border declarations.
 #derive(Eq, Debug)
+#unsafe_cycle_free
 pub(all) enum BorderSideMask {
   All
   Horizontal
@@ -18,6 +19,7 @@ pub(all) enum BorderSideMask {
 ///|
 /// Corner target mask for physical and logical border-radius declarations.
 #derive(Eq, Debug)
+#unsafe_cycle_free
 pub(all) enum CornerMask {
   All
   Top
@@ -39,6 +41,7 @@ pub(all) enum CornerMask {
 ///|
 /// Consumer-neutral atomic declaration produced by the Tailwind v4 compiler.
 #derive(Eq, Debug)
+#unsafe_cycle_free
 pub(all) enum TwDecl {
   SetDisplay(Display)
   SetPosition(Position)
@@ -247,6 +250,7 @@ pub(all) enum TwDecl {
 ///|
 /// One compiled Tailwind utility token with its variant condition, cascade rank, and declarations.
 #derive(Eq, Debug)
+#unsafe_cycle_free
 pub(all) struct CompiledRule {
   cond : VariantCondition
   rank : VariantRank
@@ -297,6 +301,7 @@ pub fn ClassProps::default() -> ClassProps {
 ///|
 /// Compiled Tailwind v4 class list ready for IR inspection, cached style resolution, or CSS generation.
 #derive(Eq, Debug)
+#unsafe_cycle_free
 pub(all) struct CompiledClassList {
   rules : Array[CompiledRule]
   deps : UInt32
@@ -376,6 +381,7 @@ pub fn CompiledClassList::empty() -> CompiledClassList {
 ///|
 /// Return `true` when this compiled class list has zero dynamic context dependencies
 /// (`deps == 0U`), allowing callers to cache and share resolved styles across nodes.
+#inline
 pub fn CompiledClassList::is_fully_static(self : CompiledClassList) -> Bool {
   self.deps == 0U
 }
@@ -383,6 +389,7 @@ pub fn CompiledClassList::is_fully_static(self : CompiledClassList) -> Bool {
 ///|
 /// Return `true` when any rule in this compiled class list depends on semantic theme
 /// color tokens (`(deps & TW_DEP_THEME) != 0U`).
+#inline
 pub fn CompiledClassList::uses_theme_color(self : CompiledClassList) -> Bool {
   (self.deps & TW_DEP_THEME) != 0U
 }

@@ -6,7 +6,7 @@ fn apply_one_decl(
   ctx : TwContext,
   design : DesignSystemSpec,
   style : ResolvedStyle,
-  props : ClassProps,
+  props_opt : ClassProps?,
   parts_opt : AccumParts?,
   current : UInt32,
 ) -> Unit {
@@ -296,7 +296,7 @@ fn apply_one_decl(
     | SetOutlineStyle(_) =>
       match parts_opt {
         Some(parts) =>
-          apply_parts_decl(decl, ctx, design, style, props, parts, current)
+          apply_parts_decl(decl, ctx, design, style, props_opt, parts, current)
         None => ()
       }
     SetTextShadow(ts) => style.text_shadow = Some(ts)
@@ -353,7 +353,7 @@ fn apply_one_decl(
     | SetFilterInvert(_) =>
       match parts_opt {
         Some(parts) =>
-          apply_parts_decl(decl, ctx, design, style, props, parts, current)
+          apply_parts_decl(decl, ctx, design, style, props_opt, parts, current)
         None => ()
       }
     SetCursor(c) => style.cursor = Some(c)
@@ -364,9 +364,14 @@ fn apply_one_decl(
         Some(true) => Text
         None => Auto
       }
-      props.user_select = us
+      match props_opt {
+        Some(props) => {
+          props.user_select = us
+          props.user_select_mode = Some(mode)
+        }
+        None => ()
+      }
       style.user_select = us
-      props.user_select_mode = Some(mode)
       style.user_select_mode = Some(mode)
       style.custom_props["user-select"] = mode.name()
     }
@@ -376,9 +381,14 @@ fn apply_one_decl(
         Text => Some(true)
         Auto | All => None
       }
-      props.user_select = legacy
+      match props_opt {
+        Some(props) => {
+          props.user_select = legacy
+          props.user_select_mode = Some(mode)
+        }
+        None => ()
+      }
       style.user_select = legacy
-      props.user_select_mode = Some(mode)
       style.user_select_mode = Some(mode)
       style.custom_props["user-select"] = mode.name()
     }
@@ -389,7 +399,7 @@ fn apply_one_decl(
     | SetTransitionDelay(_) =>
       match parts_opt {
         Some(parts) =>
-          apply_parts_decl(decl, ctx, design, style, props, parts, current)
+          apply_parts_decl(decl, ctx, design, style, props_opt, parts, current)
         None => ()
       }
     SetTransformOrigin(orig) => style.transform_origin = Some(orig)
@@ -418,30 +428,62 @@ fn apply_one_decl(
     SetWillChange(v) => style.will_change = Some(v)
     SetCssProp(k, v) => {
       style.custom_props[k] = v
-      apply_arbitrary_css_prop_typed(k, v, design, style, props, parts_opt)
+      apply_arbitrary_css_prop_typed(k, v, design, style, props_opt, parts_opt)
     }
-    SetSpaceX(l) => props.space_x = Some(l)
-    SetSpaceY(l) => props.space_y = Some(l)
-    SetSpaceReverse(rx, ry) => {
-      if rx {
-        props.space_reverse_x = true
+    SetSpaceX(l) =>
+      match props_opt {
+        Some(props) => props.space_x = Some(l)
+        None => ()
       }
-      if ry {
-        props.space_reverse_y = true
+    SetSpaceY(l) =>
+      match props_opt {
+        Some(props) => props.space_y = Some(l)
+        None => ()
       }
-    }
-    SetDivideX(w) => props.divide_x = Some(w)
-    SetDivideY(w) => props.divide_y = Some(w)
-    SetDivideColor(c) => props.divide_color = Some(c)
-    SetDivideStyle(st) => props.divide_style = Some(st)
-    SetDivideReverse(rx, ry) => {
-      if rx {
-        props.divide_reverse_x = true
+    SetSpaceReverse(rx, ry) =>
+      match props_opt {
+        Some(props) => {
+          if rx {
+            props.space_reverse_x = true
+          }
+          if ry {
+            props.space_reverse_y = true
+          }
+        }
+        None => ()
       }
-      if ry {
-        props.divide_reverse_y = true
+    SetDivideX(w) =>
+      match props_opt {
+        Some(props) => props.divide_x = Some(w)
+        None => ()
       }
-    }
+    SetDivideY(w) =>
+      match props_opt {
+        Some(props) => props.divide_y = Some(w)
+        None => ()
+      }
+    SetDivideColor(c) =>
+      match props_opt {
+        Some(props) => props.divide_color = Some(c)
+        None => ()
+      }
+    SetDivideStyle(st) =>
+      match props_opt {
+        Some(props) => props.divide_style = Some(st)
+        None => ()
+      }
+    SetDivideReverse(rx, ry) =>
+      match props_opt {
+        Some(props) => {
+          if rx {
+            props.divide_reverse_x = true
+          }
+          if ry {
+            props.divide_reverse_y = true
+          }
+        }
+        None => ()
+      }
     SetContainer(cname) => {
       style.is_container = true
       if cname.length() > 0 {
@@ -457,32 +499,87 @@ fn CompiledClassList::apply_with_props_core(
   ctx : TwContext,
   design : DesignSystemSpec,
   style : ResolvedStyle,
-  props : ClassProps,
-) -> (Bool, Bool, Bool, Bool) {
-  let mut has_shadows = false
-  let mut has_gradient = false
-  let mut has_filter = false
-  let mut has_backdrop = false
+  props_opt : ClassProps?,
+) -> UInt32 {
+  let mut css_flags = 0U
   let mut current = ctx.current_color
+  let mut explicit_lh = false
+  let mut local_space_x : CssLength? = None
+  let mut local_space_y : CssLength? = None
   let need_text_scan = self.has_text_color &&
     ((self.deps & TW_DEP_CURRENT_COLOR) != 0U || self.has_parts)
-  let need_prepass = need_text_scan || self.has_default_leading
   let parts_opt : AccumParts? = if self.has_parts {
     Some(AccumParts::empty())
   } else {
     None
   }
-  if !need_prepass {
+  if !need_text_scan {
     for rule in self.rules {
       if !rule.cond.matches(ctx) {
         continue
       }
       for decl in rule.decls {
-        apply_one_decl(decl, ctx, design, style, props, parts_opt, current)
+        apply_one_decl(decl, ctx, design, style, props_opt, parts_opt, current)
+        match decl {
+          SetLineHeightMult(_) | SetLineHeightPoints(_) | SetLineHeightEm(_) =>
+            explicit_lh = true
+          SetDefaultLineHeightPoints(lh) =>
+            if !explicit_lh {
+              style.line_height = None
+              style.line_height_points = Some(lh)
+              style.line_height_em = None
+            }
+          SetSpaceX(l) => if props_opt is None { local_space_x = Some(l) }
+          SetSpaceY(l) => if props_opt is None { local_space_y = Some(l) }
+          _ => ()
+        }
+      }
+    }
+  } else if self.rules.length() <= 64 {
+    let n_rules = self.rules.length()
+    let mut matched_mask = 0UL
+    for i = 0; i < n_rules; i = i + 1 {
+      let rule = self.rules[i]
+      if !rule.cond.matches(ctx) {
+        continue
+      }
+      matched_mask = matched_mask | (1UL << i)
+      for decl in rule.decls {
+        match decl {
+          SetTextColor(Some(c)) => current = c
+          SetTextTheme(name, a) =>
+            match design.resolve_color(name, dark=ctx.dark) {
+              Some(c) => current = @tokens.rgba_u32_with_alpha(c, a)
+              None => ()
+            }
+          _ => ()
+        }
+      }
+    }
+    for i = 0; i < n_rules; i = i + 1 {
+      if (matched_mask & (1UL << i)) == 0UL {
+        continue
+      }
+      let rule = self.rules[i]
+      for decl in rule.decls {
+        apply_one_decl(decl, ctx, design, style, props_opt, parts_opt, current)
+        match decl {
+          SetLineHeightMult(_) | SetLineHeightPoints(_) | SetLineHeightEm(_) =>
+            explicit_lh = true
+          SetDefaultLineHeightPoints(lh) =>
+            if !explicit_lh {
+              style.line_height = None
+              style.line_height_points = Some(lh)
+              style.line_height_em = None
+            }
+          SetSpaceX(l) => if props_opt is None { local_space_x = Some(l) }
+          SetSpaceY(l) => if props_opt is None { local_space_y = Some(l) }
+          _ => ()
+        }
       }
     }
   } else {
-    let matched : Array[CompiledRule] = []
+    let matched : Array[CompiledRule] = Array(capacity=self.rules.length())
     for rule in self.rules {
       if !rule.cond.matches(ctx) {
         continue
@@ -496,18 +593,26 @@ fn CompiledClassList::apply_with_props_core(
               Some(c) => current = @tokens.rgba_u32_with_alpha(c, a)
               None => ()
             }
-          SetDefaultLineHeightPoints(lh) => {
-            style.line_height = None
-            style.line_height_points = Some(lh)
-            style.line_height_em = None
-          }
           _ => ()
         }
       }
     }
     for rule in matched {
       for decl in rule.decls {
-        apply_one_decl(decl, ctx, design, style, props, parts_opt, current)
+        apply_one_decl(decl, ctx, design, style, props_opt, parts_opt, current)
+        match decl {
+          SetLineHeightMult(_) | SetLineHeightPoints(_) | SetLineHeightEm(_) =>
+            explicit_lh = true
+          SetDefaultLineHeightPoints(lh) =>
+            if !explicit_lh {
+              style.line_height = None
+              style.line_height_points = Some(lh)
+              style.line_height_em = None
+            }
+          SetSpaceX(l) => if props_opt is None { local_space_x = Some(l) }
+          SetSpaceY(l) => if props_opt is None { local_space_y = Some(l) }
+          _ => ()
+        }
       }
     }
   }
@@ -543,8 +648,8 @@ fn CompiledClassList::apply_with_props_core(
       }
       if parts.shadows is Some(_) ||
         parts.inset_shadows is Some(_) ||
-        parts.ring_width is Some(_) ||
-        parts.inset_ring_width is Some(_) {
+        !parts.ring_width.is_nan() ||
+        !parts.inset_ring_width.is_nan() {
         let layers : Array[BoxShadowSpec] = []
         match parts.inset_shadows {
           Some(ish) =>
@@ -557,7 +662,11 @@ fn CompiledClassList::apply_with_props_core(
             }
           None => ()
         }
-        let inset_ring_w = parts.inset_ring_width.unwrap_or(0.0)
+        let inset_ring_w = if parts.inset_ring_width.is_nan() {
+          0.0
+        } else {
+          parts.inset_ring_width
+        }
         if inset_ring_w > 0.0 {
           layers.push(
             BoxShadowSpec::new(
@@ -567,8 +676,16 @@ fn CompiledClassList::apply_with_props_core(
             ),
           )
         }
-        let ring_w = parts.ring_width.unwrap_or(0.0)
-        let ring_off = parts.ring_offset.unwrap_or(0.0)
+        let ring_w = if parts.ring_width.is_nan() {
+          0.0
+        } else {
+          parts.ring_width
+        }
+        let ring_off = if parts.ring_offset.is_nan() {
+          0.0
+        } else {
+          parts.ring_offset
+        }
         if ring_w > 0.0 {
           if ring_off > 0.0 {
             layers.push(
@@ -606,16 +723,14 @@ fn CompiledClassList::apply_with_props_core(
           None => ()
         }
         style.box_shadows = layers
-        has_shadows = true
+        css_flags = css_flags | 1U
       }
       if parts.outline_touched {
-        match parts.outline_width {
-          Some(w) => style.outline_width = w
-          None => ()
+        if !parts.outline_width.is_nan() {
+          style.outline_width = parts.outline_width
         }
-        match parts.outline_offset {
-          Some(o) => style.outline_offset = o
-          None => ()
+        if !parts.outline_offset.is_nan() {
+          style.outline_offset = parts.outline_offset
         }
         match parts.outline_color {
           Some(c) => style.outline_color = RgbaColor::from_u32(c)
@@ -653,21 +768,28 @@ fn CompiledClassList::apply_with_props_core(
         match parts.gradient_override {
           Some(g) => {
             style.gradient = Some(g)
-            has_gradient = true
+            css_flags = css_flags | 2U
           }
           None =>
             match parts.gradient_kind {
               Some(kind) => {
                 let stops : Array[GradientStop] = []
                 let from_c = parts.from_color.unwrap_or(0x00000000U)
-                stops.push(
-                  GradientStop::new(from_c, parts.from_pos.unwrap_or(0.0)),
-                )
+                let fp = if parts.from_pos.is_nan() {
+                  0.0
+                } else {
+                  parts.from_pos
+                }
+                stops.push(GradientStop::new(from_c, fp))
                 match parts.via_color {
-                  Some(c) =>
-                    stops.push(
-                      GradientStop::new(c, parts.via_pos.unwrap_or(0.5)),
-                    )
+                  Some(c) => {
+                    let vp = if parts.via_pos.is_nan() {
+                      0.5
+                    } else {
+                      parts.via_pos
+                    }
+                    stops.push(GradientStop::new(c, vp))
+                  }
                   None => ()
                 }
                 let to_c = match parts.to_color {
@@ -678,10 +800,11 @@ fn CompiledClassList::apply_with_props_core(
                       None => 0x00000000U
                     }
                 }
-                stops.push(GradientStop::new(to_c, parts.to_pos.unwrap_or(1.0)))
+                let tp = if parts.to_pos.is_nan() { 1.0 } else { parts.to_pos }
+                stops.push(GradientStop::new(to_c, tp))
                 let g : GradientSpec = { kind, stops, }
                 style.gradient = Some(g)
-                has_gradient = true
+                css_flags = css_flags | 2U
               }
               None => ()
             }
@@ -706,7 +829,7 @@ fn CompiledClassList::apply_with_props_core(
           }
           if !f.is_empty() {
             style.filter = Some(f)
-            has_filter = true
+            css_flags = css_flags | 4U
           }
         }
         None => ()
@@ -714,7 +837,7 @@ fn CompiledClassList::apply_with_props_core(
       match parts.backdrop_filter {
         Some(bf) if !bf.is_empty() => {
           style.backdrop_filter = Some(bf)
-          has_backdrop = true
+          css_flags = css_flags | 8U
         }
         _ => ()
       }
@@ -725,11 +848,11 @@ fn CompiledClassList::apply_with_props_core(
       }
       if parts.trans_cleared {
         style.transition = None
-      } else if parts.trans_dur is Some(_) ||
-        parts.trans_del is Some(_) ||
+      } else if !parts.trans_dur.is_nan() ||
+        !parts.trans_del.is_nan() ||
         parts.trans_spring is Some(_) {
-        let dur = parts.trans_dur.unwrap_or(150.0)
-        let del = parts.trans_del.unwrap_or(0.0)
+        let dur = if parts.trans_dur.is_nan() { 150.0 } else { parts.trans_dur }
+        let del = if parts.trans_del.is_nan() { 0.0 } else { parts.trans_del }
         style.transition = Some(
           TransitionSpec::new(
             duration_ms=dur,
@@ -761,14 +884,22 @@ fn CompiledClassList::apply_with_props_core(
       None => ()
     }
   }
-  match props.space_x {
+  let sx_eff = match props_opt {
+    Some(props) => props.space_x
+    None => local_space_x
+  }
+  match sx_eff {
     Some(l) if !(l is Auto) =>
       if style.column_gap is None {
         style.column_gap = Some(l)
       }
     _ => ()
   }
-  match props.space_y {
+  let sy_eff = match props_opt {
+    Some(props) => props.space_y
+    None => local_space_y
+  }
+  match sy_eff {
     Some(l) if !(l is Auto) =>
       if style.row_gap is None {
         style.row_gap = Some(l)
@@ -776,7 +907,7 @@ fn CompiledClassList::apply_with_props_core(
     _ => ()
   }
   apply_safe_area_padding(style, ctx.safe_area, ctx.rtl)
-  (has_shadows, has_gradient, has_filter, has_backdrop)
+  css_flags
 }
 
 ///|
@@ -843,7 +974,39 @@ pub fn CompiledClassList::apply_with_props_typed(
   style : ResolvedStyle,
   props : ClassProps,
 ) -> Unit {
-  ignore(self.apply_with_props_core(ctx, design, style, props))
+  ignore(self.apply_with_props_core(ctx, design, style, Some(props)))
+}
+
+///|
+fn CompiledClassList::apply_with_css_core(
+  self : CompiledClassList,
+  ctx : TwContext,
+  design : DesignSystemSpec,
+  style : ResolvedStyle,
+  props_opt : ClassProps?,
+) -> Unit {
+  let flags = self.apply_with_props_core(ctx, design, style, props_opt)
+  if (flags & 1U) != 0U {
+    style.box_shadow = Some(@tokens.box_shadows_to_css(style.box_shadows))
+  }
+  if (flags & 2U) != 0U {
+    match style.gradient {
+      Some(g) => style.background_image = Some(g.to_css())
+      None => ()
+    }
+  }
+  if (flags & 4U) != 0U {
+    match style.filter {
+      Some(f) => style.filter_css = Some(f.to_css())
+      None => ()
+    }
+  }
+  if (flags & 8U) != 0U {
+    match style.backdrop_filter {
+      Some(bf) => style.backdrop_filter_css = Some(bf.to_css())
+      None => ()
+    }
+  }
 }
 
 ///|
@@ -855,30 +1018,7 @@ pub fn CompiledClassList::apply_with_props(
   style : ResolvedStyle,
   props : ClassProps,
 ) -> Unit {
-  let (has_shadows, has_gradient, has_filter, has_backdrop) = self.apply_with_props_core(
-    ctx, design, style, props,
-  )
-  if has_shadows {
-    style.box_shadow = Some(@tokens.box_shadows_to_css(style.box_shadows))
-  }
-  if has_gradient {
-    match style.gradient {
-      Some(g) => style.background_image = Some(g.to_css())
-      None => ()
-    }
-  }
-  if has_filter {
-    match style.filter {
-      Some(f) => style.filter_css = Some(f.to_css())
-      None => ()
-    }
-  }
-  if has_backdrop {
-    match style.backdrop_filter {
-      Some(bf) => style.backdrop_filter_css = Some(bf.to_css())
-      None => ()
-    }
-  }
+  self.apply_with_css_core(ctx, design, style, Some(props))
 }
 
 ///|
@@ -889,7 +1029,7 @@ pub fn CompiledClassList::apply(
   style : ResolvedStyle,
   design~ : DesignSystemSpec = default_design_system(),
 ) -> Unit {
-  self.apply_with_props(ctx, design, style, ClassProps::default())
+  self.apply_with_css_core(ctx, design, style, None)
 }
 
 ///|
@@ -1021,8 +1161,22 @@ fn split_top_level_css_atoms(s : StringView) -> Array[StringView] {
 fn parse_css_factor_num(raw : StringView) -> Double? {
   let t = raw.trim()
   match t.strip_suffix("%") {
-    Some(p) => parse_double_opt(p).map(fn(v) { v / 100.0 })
-    None => parse_double_opt(t)
+    Some(p) => {
+      let v = parse_double_nan(p)
+      if !v.is_nan() {
+        Some(v / 100.0)
+      } else {
+        None
+      }
+    }
+    None => {
+      let v = parse_double_nan(t)
+      if !v.is_nan() {
+        Some(v)
+      } else {
+        None
+      }
+    }
   }
 }
 
@@ -1036,24 +1190,38 @@ fn parse_css_angle_deg(raw : StringView) -> Double? {
     return Some(0.0)
   }
   match t.strip_suffix("deg") {
-    Some(n) => return parse_double_opt(n)
+    Some(n) => {
+      let v = parse_double_nan(n)
+      return if !v.is_nan() { Some(v) } else { None }
+    }
     None => ()
   }
   match t.strip_suffix("turn") {
-    Some(n) => return parse_double_opt(n).map(fn(v) { v * 360.0 })
+    Some(n) => {
+      let v = parse_double_nan(n)
+      return if !v.is_nan() { Some(v * 360.0) } else { None }
+    }
     None => ()
   }
   match t.strip_suffix("grad") {
-    Some(n) => return parse_double_opt(n).map(fn(v) { v * 0.9 })
+    Some(n) => {
+      let v = parse_double_nan(n)
+      return if !v.is_nan() { Some(v * 0.9) } else { None }
+    }
     None => ()
   }
   match t.strip_suffix("rad") {
-    Some(n) => return parse_double_opt(n).map(fn(v) { v * 57.29577951308232 })
+    Some(n) => {
+      let v = parse_double_nan(n)
+      return if !v.is_nan() { Some(v * 57.29577951308232) } else { None }
+    }
     None => ()
   }
-  match parse_double_opt(t) {
-    Some(v) if v == 0.0 => Some(0.0)
-    _ => None
+  let v = parse_double_nan(t)
+  if !v.is_nan() && v == 0.0 {
+    Some(0.0)
+  } else {
+    None
   }
 }
 
@@ -1067,11 +1235,13 @@ fn parse_css_filter_into(rv : StringView, target : FilterSpec) -> Unit {
         match rest.strip_suffix(")") {
           Some(arg) =>
             match fn_name.trim().to_owned().to_lower() {
-              "blur" =>
-                if parse_css_length_px(arg) is Some(px) && px >= 0.0 {
+              "blur" => {
+                let px = parse_css_length_px(arg)
+                if !px.is_nan() && px >= 0.0 {
                   target.blur_px = Some(px)
                   target.ops.push(Blur(px))
                 }
+              }
               "brightness" =>
                 if parse_css_factor_num(arg) is Some(v) && v >= 0.0 {
                   target.brightness = Some(v)
@@ -1185,23 +1355,21 @@ fn parse_translate_atom(raw : StringView, is_y : Bool) -> TransformOp? {
     return None
   }
   match t.strip_suffix("%") {
-    Some(p) =>
-      return match parse_double_opt(p) {
-        Some(pct) =>
-          Some(
-            if is_y {
-              TranslateYPercent(pct)
-            } else {
-              TranslateXPercent(pct)
-            },
-          )
-        None => None
+    Some(p) => {
+      let pct = parse_double_nan(p)
+      return if !pct.is_nan() {
+        Some(if is_y { TranslateYPercent(pct) } else { TranslateXPercent(pct) })
+      } else {
+        None
       }
+    }
     None => ()
   }
-  match parse_css_length_px(t) {
-    Some(px) => Some(if is_y { TranslateY(px) } else { TranslateX(px) })
-    None => None
+  let px = parse_css_length_px(t)
+  if !px.is_nan() {
+    Some(if is_y { TranslateY(px) } else { TranslateX(px) })
+  } else {
+    None
   }
 }
 
@@ -1211,9 +1379,11 @@ fn parse_translate_z_atom(raw : StringView) -> TransformOp? {
   if t.is_empty() || t == "none" || t.has_suffix("%") {
     return None
   }
-  match parse_css_length_px(t) {
-    Some(px) => Some(TranslateZ(px))
-    None => None
+  let px = parse_css_length_px(t)
+  if !px.is_nan() {
+    Some(TranslateZ(px))
+  } else {
+    None
   }
 }
 
@@ -1414,7 +1584,8 @@ fn parse_css_transform_list(
               "perspective" =>
                 if args.length() == 1 {
                   let a0 = resolve_css_var_atom(design, args[0])
-                  if parse_css_length_px(a0) is Some(px) && px >= 0.0 {
+                  let px = parse_css_length_px(a0)
+                  if !px.is_nan() && px >= 0.0 {
                     out.push(Perspective(px))
                   }
                 }
@@ -1437,7 +1608,7 @@ fn apply_arbitrary_css_prop_typed(
   v : String,
   design : DesignSystemSpec,
   style : ResolvedStyle,
-  props : ClassProps,
+  props_opt : ClassProps?,
   parts_opt : AccumParts?,
 ) -> Unit {
   match k {
@@ -1449,9 +1620,14 @@ fn apply_arbitrary_css_prop_typed(
             Text => Some(true)
             Auto | All => None
           }
-          props.user_select = legacy
+          match props_opt {
+            Some(props) => {
+              props.user_select = legacy
+              props.user_select_mode = Some(mode)
+            }
+            None => ()
+          }
           style.user_select = legacy
-          props.user_select_mode = Some(mode)
           style.user_select_mode = Some(mode)
         }
         None => ()
@@ -1491,19 +1667,23 @@ fn apply_arbitrary_css_prop_typed(
         style.own_text_mask = style.own_text_mask | OWN_TEXT_LETTER_SPACING
       } else {
         match trimmed.strip_suffix("em") {
-          Some(e) if !trimmed.has_suffix("rem") =>
-            if parse_double_opt(e) is Some(em) {
+          Some(e) if !trimmed.has_suffix("rem") => {
+            let em = parse_double_nan(e)
+            if !em.is_nan() {
               style.letter_spacing_em = Some(em)
               style.own_text_mask = style.own_text_mask |
                 OWN_TEXT_LETTER_SPACING
             }
-          _ =>
-            if parse_css_length_px(trimmed) is Some(px) {
+          }
+          _ => {
+            let px = parse_css_length_px(trimmed)
+            if !px.is_nan() {
               style.letter_spacing = Some(px)
               style.letter_spacing_em = None
               style.own_text_mask = style.own_text_mask |
                 OWN_TEXT_LETTER_SPACING
             }
+          }
         }
       }
     }
@@ -1688,25 +1868,71 @@ pub fn CompiledClassList::resolve(
 /// (and any `font-*` stack) on every call; the input is almost always the same
 /// immutable string, so the split/trim/join work runs once per distinct stack.
 priv struct FontStackMemo {
-  mut key : String
-  mut value : String
-  mut valid : Bool
+  mut k0 : String
+  mut v0 : String
+  mut k1 : String
+  mut v1 : String
+  mut k2 : String
+  mut v2 : String
+  mut k3 : String
+  mut v3 : String
+  mut next_slot : Int32
 }
 
 ///|
-let default_font_memo : FontStackMemo = { key: "", value: "", valid: false, }
+fn FontStackMemo::new() -> FontStackMemo {
+  {
+    k0: "",
+    v0: "",
+    k1: "",
+    v1: "",
+    k2: "",
+    v2: "",
+    k3: "",
+    v3: "",
+    next_slot: 0,
+  }
+}
 
 ///|
-let explicit_font_memo : FontStackMemo = { key: "", value: "", valid: false, }
+let default_font_memo : FontStackMemo = FontStackMemo::new()
+
+///|
+let explicit_font_memo : FontStackMemo = FontStackMemo::new()
 
 ///|
 fn FontStackMemo::normalize(self : FontStackMemo, raw : String) -> String {
-  if self.valid && (physical_equal(self.key, raw) || self.key == raw) {
-    return self.value
+  if self.k0.length() > 0 && (physical_equal(self.k0, raw) || self.k0 == raw) {
+    return self.v0
+  }
+  if self.k1.length() > 0 && (physical_equal(self.k1, raw) || self.k1 == raw) {
+    return self.v1
+  }
+  if self.k2.length() > 0 && (physical_equal(self.k2, raw) || self.k2 == raw) {
+    return self.v2
+  }
+  if self.k3.length() > 0 && (physical_equal(self.k3, raw) || self.k3 == raw) {
+    return self.v3
   }
   let v = @tokens.normalize_font_family_stack(raw)
-  self.key = raw
-  self.value = v
-  self.valid = true
+  match self.next_slot {
+    0 => {
+      self.k0 = raw
+      self.v0 = v
+    }
+    1 => {
+      self.k1 = raw
+      self.v1 = v
+    }
+    2 => {
+      self.k2 = raw
+      self.v2 = v
+    }
+    _ => {
+      self.k3 = raw
+      self.v3 = v
+    }
+  }
+  self.next_slot = (self.next_slot + 1) & 3
   v
 }

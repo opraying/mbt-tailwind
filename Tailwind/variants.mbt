@@ -24,7 +24,13 @@ let rel_state_table : ReadOnlyArray[(String, UInt32, Int32)] = [
 
 ///|
 fn parse_state_bit_for_rel(state_part : StringView) -> (UInt32, Int32)? {
-  bsearch_sv_kv2(rel_state_table, state_part)
+  let idx = bsearch_sv_kv2_idx(rel_state_table, state_part)
+  if idx >= 0 {
+    let e = rel_state_table[idx]
+    Some((e.1, e.2))
+  } else {
+    None
+  }
 }
 
 ///|
@@ -307,7 +313,8 @@ fn parse_rel_variant(
 ) -> RankKey? {
   let order : Int32 = if is_peer { 2 } else { 1 }
   let (state_part, rel_name) = split_rel_name(rest)
-  if strip_prefix_str(state_part, "has-") is Some(inner) && inner.length() > 0 {
+  if state_part.strip_prefix("has-") is Some(inner_v) && inner_v.length() > 0 {
+    let inner = inner_v.to_owned()
     let sel_opt = if starts_with(inner, "[") && ends_with(inner, "]") {
       unwrap_bracket(inner)
     } else {
@@ -365,7 +372,14 @@ fn parse_rel_variant(
 ///|
 fn parse_bracket_len_px(name : String) -> Double? {
   match unwrap_bracket(name) {
-    Some(raw) => parse_css_length_px(raw)
+    Some(raw) => {
+      let px = parse_css_length_px(raw)
+      if !px.is_nan() {
+        Some(px)
+      } else {
+        None
+      }
+    }
     None => None
   }
 }
@@ -373,27 +387,26 @@ fn parse_bracket_len_px(name : String) -> Double? {
 ///|
 /// Parse one variant token into `cond` and return its Tailwind v4 `RankKey`.
 fn parse_variant(v_view : StringView, cond : VariantCondition) -> RankKey? {
-  match bsearch_sv_kv2(simple_variant_table, v_view) {
-    Some((action, rank)) => {
-      match action {
-        ChildScope(s) => cond.child_scope = s
-        State(bit) => cond.states = cond.states | bit
-        NotState(bit) => cond.not_states = cond.not_states | bit
-        Pos(bit) => cond.position = cond.position | bit
-        Pseudo(ps) => cond.extra_pseudos.push(ps)
-        AtRule(r) => cond.at_rules.push(r)
-        Dark(b) => cond.dark = Some(b)
-        Rtl(b) => cond.rtl = Some(b)
-        ReduceMotion(b) => cond.reduce_motion = Some(b)
-        ContrastMore(b) => cond.contrast_more = Some(b)
-        Landscape(b) => cond.landscape = Some(b)
-        Flag(ForcedColors) => cond.forced_colors = true
-        Flag(PrintMedia) => cond.print_media = true
-        Flag(StartingStyle) => cond.starting_style = true
-      }
-      return Some(RankKey::simple(rank))
+  let vidx = bsearch_sv_kv2_idx(simple_variant_table, v_view)
+  if vidx >= 0 {
+    let (_, action, rank) = simple_variant_table[vidx]
+    match action {
+      ChildScope(s) => cond.child_scope = s
+      State(bit) => cond.states = cond.states | bit
+      NotState(bit) => cond.not_states = cond.not_states | bit
+      Pos(bit) => cond.position = cond.position | bit
+      Pseudo(ps) => cond.extra_pseudos.push(ps)
+      AtRule(r) => cond.at_rules.push(r)
+      Dark(b) => cond.dark = Some(b)
+      Rtl(b) => cond.rtl = Some(b)
+      ReduceMotion(b) => cond.reduce_motion = Some(b)
+      ContrastMore(b) => cond.contrast_more = Some(b)
+      Landscape(b) => cond.landscape = Some(b)
+      Flag(ForcedColors) => cond.forced_colors = true
+      Flag(PrintMedia) => cond.print_media = true
+      Flag(StartingStyle) => cond.starting_style = true
     }
-    None => ()
+    return Some(RankKey::simple(rank))
   }
   let v = v_view.to_owned()
   if starts_with(v, "[") && ends_with(v, "]") {

@@ -3,6 +3,7 @@
 ///|
 /// Dark mode CSS selector / media query emission strategy for `TailwindSheet`.
 #derive(Eq, Debug)
+#unsafe_cycle_free
 pub(all) enum DarkStrategy {
   ClassLegacy
   ClassWhere
@@ -12,6 +13,7 @@ pub(all) enum DarkStrategy {
 ///|
 /// Configuration options for `TailwindSheet::to_css_with_options`.
 #derive(Eq, Debug)
+#unsafe_cycle_free
 pub(all) struct TailwindSheetOptions {
   include_theme_vars : Bool
   use_layers : Bool

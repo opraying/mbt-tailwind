@@ -22,12 +22,15 @@ fn tw_split_ws(s : StringView) -> Array[String] {
 }
 
 ///|
-fn parse_double_opt(s : StringView) -> Double? {
+let f64_nan : Double = 0x7FF8000000000000UL.reinterpret_as_double()
+
+///|
+fn parse_double_nan(s : StringView) -> Double {
   if s.length() == 0 {
-    return None
+    return f64_nan
   }
-  Some(@string.parse_double(s)) catch {
-    _ => None
+  @string.parse_double(s) catch {
+    _ => f64_nan
   }
 }
 
@@ -42,17 +45,19 @@ fn parse_int_opt(s : StringView) -> Int32? {
 }
 
 ///|
-fn parse_bare_nonneg_num(s : StringView) -> Double? {
+fn parse_bare_nonneg_num(s : StringView) -> Double {
   if s.length() == 0 {
-    return None
+    return f64_nan
   }
   let c0 = s.unsafe_get(0)
   if c0 == 45 || c0 == 43 {
-    return None
+    return f64_nan
   }
-  match parse_double_opt(s) {
-    Some(n) => if n >= 0.0 { Some(n) } else { None }
-    None => None
+  let n = parse_double_nan(s)
+  if !n.is_nan() && n >= 0.0 {
+    n
+  } else {
+    f64_nan
   }
 }
 
@@ -213,70 +218,78 @@ fn strip_hint(s : String, hint : String) -> String {
 }
 
 ///|
-fn parse_css_length_px(s : StringView, rem~ : Double = 16.0) -> Double? {
+fn parse_css_length_px(s : StringView, rem~ : Double = 16.0) -> Double {
   let t = s.trim()
   if t == "0" {
-    return Some(0.0)
+    return 0.0
   }
   match t.strip_suffix("px") {
-    Some(n) => return parse_double_opt(n)
+    Some(n) => return parse_double_nan(n)
     None => ()
   }
   match t.strip_suffix("rem") {
-    Some(n) =>
-      return match parse_double_opt(n) {
-        Some(v) => Some(v * rem)
-        None => None
-      }
+    Some(n) => {
+      let v = parse_double_nan(n)
+      return if !v.is_nan() { v * rem } else { f64_nan }
+    }
     None => ()
   }
   match t.strip_suffix("pt") {
-    Some(n) => return parse_double_opt(n)
+    Some(n) => return parse_double_nan(n)
     None => ()
   }
-  parse_double_opt(t)
+  parse_double_nan(t)
 }
 
 ///|
-fn parse_fraction(s : StringView) -> Double? {
+fn parse_fraction(s : StringView) -> Double {
   match s.split_once("/") {
     Some((a_s, b_s)) =>
       match (parse_bare_nonneg_int(a_s), parse_bare_nonneg_int(b_s)) {
         (Some(a), Some(b)) =>
           if b > 0 {
-            Some(a.to_double() / b.to_double())
+            a.to_double() / b.to_double()
           } else {
-            None
+            f64_nan
           }
-        _ => None
+        _ => f64_nan
       }
-    None => None
+    None => f64_nan
   }
 }
 
 ///|
-fn parse_alpha_modifier(m : StringView) -> Double? {
+fn parse_alpha_modifier(m : StringView) -> Double {
   match unwrap_bracket(m) {
     Some(a) => {
       let t = a.trim()
       match t.strip_suffix("%") {
-        Some(p) =>
-          match parse_double_opt(p) {
-            Some(v) => Some((v / 100.0).clamp(min=0.0, max=1.0))
-            None => None
+        Some(p) => {
+          let v = parse_double_nan(p)
+          if !v.is_nan() {
+            (v / 100.0).clamp(min=0.0, max=1.0)
+          } else {
+            f64_nan
           }
-        None =>
-          match parse_double_opt(t) {
-            Some(v) => Some(v.clamp(min=0.0, max=1.0))
-            None => None
+        }
+        None => {
+          let v = parse_double_nan(t)
+          if !v.is_nan() {
+            v.clamp(min=0.0, max=1.0)
+          } else {
+            f64_nan
           }
+        }
       }
     }
-    None =>
-      match parse_bare_nonneg_num(m) {
-        Some(n) => Some((n / 100.0).clamp(min=0.0, max=1.0))
-        None => None
+    None => {
+      let n = parse_bare_nonneg_num(m)
+      if !n.is_nan() {
+        (n / 100.0).clamp(min=0.0, max=1.0)
+      } else {
+        f64_nan
       }
+    }
   }
 }
 
@@ -334,11 +347,13 @@ fn parse_color_token(design : DesignSystemSpec, v : StringView) -> ParsedColor? 
     }
   }
   let alpha = match mod_opt {
-    Some(m) =>
-      match parse_alpha_modifier(m) {
-        Some(a) => a
-        None => return None
+    Some(m) => {
+      let a = parse_alpha_modifier(m)
+      if a.is_nan() {
+        return None
       }
+      a
+    }
     None => 1.0
   }
   if base == "transparent" {
@@ -428,15 +443,16 @@ fn parse_length_val(
       None
     }
   }
-  match parse_bare_nonneg_num(v) {
-    Some(steps) =>
-      return Some(CssLength::Points(sign * steps * design.tokens.spacing_unit))
-    None => ()
+  let steps = parse_bare_nonneg_num(v)
+  if !steps.is_nan() {
+    return Some(CssLength::Points(sign * steps * design.tokens.spacing_unit))
   }
   if allow_frac && v.contains("/") && !starts_with(v, "[") {
-    match parse_fraction(v) {
-      Some(f) => return Some(CssLength::Percent(sign * f * 100.0))
-      None => return None
+    let f = parse_fraction(v)
+    return if !f.is_nan() {
+      Some(CssLength::Percent(sign * f * 100.0))
+    } else {
+      None
     }
   }
   match unwrap_paren_var(v) {
@@ -493,24 +509,28 @@ fn parse_length_val(
         )
       }
       match s.strip_suffix("%") {
-        Some(p) =>
-          return match parse_double_opt(p) {
-            Some(pct) => Some(CssLength::Percent(sign * pct))
-            None => None
+        Some(p) => {
+          let pct = parse_double_nan(p)
+          return if !pct.is_nan() {
+            Some(CssLength::Percent(sign * pct))
+          } else {
+            None
           }
+        }
         None => ()
       }
       match s.strip_suffix("ch") {
-        Some(n) =>
-          match parse_double_opt(n) {
-            Some(val) => return Some(CssLength::Ch(sign * val))
-            None => ()
+        Some(n) => {
+          let val = parse_double_nan(n)
+          if !val.is_nan() {
+            return Some(CssLength::Ch(sign * val))
           }
+        }
         None => ()
       }
-      match parse_css_length_px(s) {
-        Some(px) => return Some(CssLength::Points(sign * px))
-        None => ()
+      let px = parse_css_length_px(s)
+      if !px.is_nan() {
+        return Some(CssLength::Points(sign * px))
       }
       match parse_css_raw_unit_length(s, neg) {
         Some(raw_len) => return Some(raw_len)
@@ -533,14 +553,13 @@ let css_raw_length_units : FixedArray[String] = [
 fn parse_css_raw_unit_length(s : StringView, neg : Bool) -> CssLength? {
   for u in css_raw_length_units {
     match s.strip_suffix(u) {
-      Some(num_s) =>
-        match parse_double_opt(num_s) {
-          Some(v) => {
-            let signed = if neg { -v } else { v }
-            return Some(CssLength::Raw("\{signed}\{u}"))
-          }
-          None => ()
+      Some(num_s) => {
+        let v = parse_double_nan(num_s)
+        if !v.is_nan() {
+          let signed = if neg { -v } else { v }
+          return Some(CssLength::Raw("\{signed}\{u}"))
         }
+      }
       None => ()
     }
   }
@@ -615,23 +634,23 @@ fn normalize_css_math_spaces(s : StringView) -> String {
 }
 
 ///|
-fn parse_radius_px(design : DesignSystemSpec, v : String) -> Double? {
+fn parse_radius_px(design : DesignSystemSpec, v : StringView) -> Double {
   if v == "none" {
-    return Some(0.0)
+    return 0.0
   }
   if v == "full" {
-    return Some(9999.0)
+    return 9999.0
   }
-  match design.tokens.radii.get(v) {
-    Some(r) => return Some(r)
+  match design.tokens.radii.get(v.to_owned()) {
+    Some(r) => return r
     None => ()
   }
   match unwrap_paren_var(v) {
     Some((hint, var_name)) => {
       if hint is Some(h) && h != "length" {
-        return None
+        return f64_nan
       }
-      return design.resolve_number(var_name)
+      return design.resolve_number(var_name).unwrap_or(f64_nan)
     }
     None => ()
   }
@@ -639,28 +658,29 @@ fn parse_radius_px(design : DesignSystemSpec, v : String) -> Double? {
     Some(raw) => {
       let inner = strip_hint_view(raw, "length")
       match unwrap_var_fn(inner) {
-        Some(var_name) => return design.resolve_number(var_name)
+        Some(var_name) =>
+          return design.resolve_number(var_name).unwrap_or(f64_nan)
         None => ()
       }
       return parse_css_length_px(inner)
     }
     None => ()
   }
-  None
+  f64_nan
 }
 
 ///|
-fn parse_border_width_px(design : DesignSystemSpec, v : StringView) -> Double? {
+fn parse_border_width_px(design : DesignSystemSpec, v : StringView) -> Double {
   match parse_bare_nonneg_int(v) {
-    Some(n) => return Some(n.to_double())
+    Some(n) => return n.to_double()
     None => ()
   }
   match unwrap_paren_var(v) {
     Some((hint, var_name)) => {
       if hint is Some(h) && h != "length" {
-        return None
+        return f64_nan
       }
-      return design.resolve_number(var_name)
+      return design.resolve_number(var_name).unwrap_or(f64_nan)
     }
     None => ()
   }
@@ -668,17 +688,16 @@ fn parse_border_width_px(design : DesignSystemSpec, v : StringView) -> Double? {
     Some(raw) => {
       let inner = strip_hint_view(raw, "length")
       match unwrap_var_fn(inner) {
-        Some(var_name) => return design.resolve_number(var_name)
+        Some(var_name) =>
+          return design.resolve_number(var_name).unwrap_or(f64_nan)
         None => ()
       }
-      return match parse_css_length_px(inner) {
-        Some(w) => if w >= 0.0 { Some(w) } else { None }
-        None => None
-      }
+      let w = parse_css_length_px(inner)
+      return if !w.is_nan() && w >= 0.0 { w } else { f64_nan }
     }
     None => ()
   }
-  None
+  f64_nan
 }
 
 ///|
@@ -694,31 +713,42 @@ fn parse_grid_track_list(raw : StringView) -> Array[GridTrackSpec]? {
       tracks.push(GridTrackSpec::Auto)
     } else {
       match tok.strip_suffix("fr") {
-        Some(v) =>
-          match parse_double_opt(v) {
-            Some(n) if n >= 0.0 => tracks.push(GridTrackSpec::Fr(n))
-            _ => return None
+        Some(v) => {
+          let n = parse_double_nan(v)
+          if !n.is_nan() && n >= 0.0 {
+            tracks.push(GridTrackSpec::Fr(n))
+          } else {
+            return None
           }
+        }
         None =>
           match tok.strip_suffix("px") {
-            Some(v) =>
-              match parse_double_opt(v) {
-                Some(n) if n >= 0.0 => tracks.push(GridTrackSpec::Px(n))
-                _ => return None
+            Some(v) => {
+              let n = parse_double_nan(v)
+              if !n.is_nan() && n >= 0.0 {
+                tracks.push(GridTrackSpec::Px(n))
+              } else {
+                return None
               }
+            }
             None =>
               match tok.strip_suffix("%") {
-                Some(v) =>
-                  match parse_double_opt(v) {
-                    Some(n) if n >= 0.0 =>
-                      tracks.push(GridTrackSpec::Percent(n / 100.0))
-                    _ => return None
+                Some(v) => {
+                  let n = parse_double_nan(v)
+                  if !n.is_nan() && n >= 0.0 {
+                    tracks.push(GridTrackSpec::Percent(n / 100.0))
+                  } else {
+                    return None
                   }
-                None =>
-                  match parse_double_opt(tok) {
-                    Some(n) if n >= 0.0 => tracks.push(GridTrackSpec::Px(n))
-                    _ => return None
+                }
+                None => {
+                  let n = parse_double_nan(tok)
+                  if !n.is_nan() && n >= 0.0 {
+                    tracks.push(GridTrackSpec::Px(n))
+                  } else {
+                    return None
                   }
+                }
               }
           }
       }
@@ -728,35 +758,33 @@ fn parse_grid_track_list(raw : StringView) -> Array[GridTrackSpec]? {
 }
 
 ///|
-fn parse_angle_deg(v : StringView, neg : Bool) -> Double? {
+fn parse_angle_deg(v : StringView, neg : Bool) -> Double {
   let sign = if neg { -1.0 } else { 1.0 }
-  match parse_bare_nonneg_num(v) {
-    Some(d) => return Some(sign * d)
-    None => ()
+  let d = parse_bare_nonneg_num(v)
+  if !d.is_nan() {
+    return sign * d
   }
   match unwrap_bracket(v) {
     Some(raw) => {
       let t = raw.trim()
       match t.strip_suffix("deg") {
-        Some(n) =>
-          return match parse_double_opt(n) {
-            Some(d) => Some(sign * d)
-            None => None
-          }
+        Some(n) => {
+          let dv = parse_double_nan(n)
+          return if !dv.is_nan() { sign * dv } else { f64_nan }
+        }
         None => ()
       }
       match t.strip_suffix("turn") {
-        Some(n) =>
-          return match parse_double_opt(n) {
-            Some(d) => Some(sign * d * 360.0)
-            None => None
-          }
+        Some(n) => {
+          let dv = parse_double_nan(n)
+          return if !dv.is_nan() { sign * dv * 360.0 } else { f64_nan }
+        }
         None => ()
       }
     }
     None => ()
   }
-  None
+  f64_nan
 }
 
 ///|
@@ -764,29 +792,27 @@ fn parse_scale_factor(
   design : DesignSystemSpec,
   v : StringView,
   neg : Bool,
-) -> Double? {
+) -> Double {
   let sign = if neg { -1.0 } else { 1.0 }
-  match parse_bare_nonneg_num(v) {
-    Some(n) => return Some(sign * n / 100.0)
-    None => ()
+  let n = parse_bare_nonneg_num(v)
+  if !n.is_nan() {
+    return sign * n / 100.0
   }
   match unwrap_paren_var(v) {
     Some((_, var_name)) =>
       return match design.resolve_number(var_name) {
-        Some(n) => Some(sign * n)
-        None => None
+        Some(nv) => sign * nv
+        None => f64_nan
       }
     None => ()
   }
   match unwrap_bracket(v) {
     Some(raw) => {
       let s = strip_hint_view(raw, "number").trim()
-      return match parse_double_opt(s) {
-        Some(n) => Some(sign * n)
-        None => None
-      }
+      let nv = parse_double_nan(s)
+      return if !nv.is_nan() { sign * nv } else { f64_nan }
     }
     None => ()
   }
-  None
+  f64_nan
 }

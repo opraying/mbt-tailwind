@@ -5,76 +5,77 @@ priv struct AccumParts {
   mut borders : BorderSides?
   mut corners : CornerRadiiSpec?
   mut outline_touched : Bool
-  mut outline_width : Double?
-  mut outline_offset : Double?
+  mut outline_width : Double
+  mut outline_offset : Double
   mut outline_color : UInt32?
   mut outline_style : BorderLineStyle?
   mut shadows : Array[BoxShadowSpec]?
   mut shadow_color : UInt32?
   mut inset_shadows : Array[BoxShadowSpec]?
   mut inset_shadow_color : UInt32?
-  mut ring_width : Double?
+  mut ring_width : Double
   mut ring_inset : Bool
   mut ring_color : UInt32?
-  mut ring_offset : Double?
+  mut ring_offset : Double
   mut ring_offset_color : UInt32?
-  mut inset_ring_width : Double?
+  mut inset_ring_width : Double
   mut inset_ring_color : UInt32?
   mut gradient_kind : GradientKindSpec?
   mut gradient_override : GradientSpec?
   mut gradient_cleared : Bool
   mut from_color : UInt32?
-  mut from_pos : Double?
+  mut from_pos : Double
   mut via_color : UInt32?
-  mut via_pos : Double?
+  mut via_pos : Double
   mut to_color : UInt32?
-  mut to_pos : Double?
+  mut to_pos : Double
   mut filter : FilterSpec?
   mut backdrop_filter : FilterSpec?
   transforms : Array[TransformOp]
   mut transforms_cleared : Bool
-  mut trans_dur : Double?
-  mut trans_del : Double?
+  mut trans_dur : Double
+  mut trans_del : Double
   mut trans_spring : (Double, Double, Double)?
   mut trans_cleared : Bool
 }
 
 ///|
 fn AccumParts::empty() -> AccumParts {
+  let nan = f64_nan
   {
     borders: None,
     corners: None,
     outline_touched: false,
-    outline_width: None,
-    outline_offset: None,
+    outline_width: nan,
+    outline_offset: nan,
     outline_color: None,
     outline_style: None,
     shadows: None,
     shadow_color: None,
     inset_shadows: None,
     inset_shadow_color: None,
-    ring_width: None,
+    ring_width: nan,
     ring_inset: false,
     ring_color: None,
-    ring_offset: None,
+    ring_offset: nan,
     ring_offset_color: None,
-    inset_ring_width: None,
+    inset_ring_width: nan,
     inset_ring_color: None,
     gradient_kind: None,
     gradient_override: None,
     gradient_cleared: false,
     from_color: None,
-    from_pos: None,
+    from_pos: nan,
     via_color: None,
-    via_pos: None,
+    via_pos: nan,
     to_color: None,
-    to_pos: None,
+    to_pos: nan,
     filter: None,
     backdrop_filter: None,
     transforms: [],
     transforms_cleared: false,
-    trans_dur: None,
-    trans_del: None,
+    trans_dur: nan,
+    trans_del: nan,
     trans_spring: None,
     trans_cleared: false,
   }
@@ -333,7 +334,7 @@ fn apply_parts_decl(
   ctx : TwContext,
   design : DesignSystemSpec,
   style : ResolvedStyle,
-  props : ClassProps,
+  props_opt : ClassProps?,
   parts : AccumParts,
   current : UInt32,
 ) -> Unit {
@@ -438,7 +439,7 @@ fn apply_parts_decl(
     }
     SetOutlineWidth(w) => {
       parts.outline_touched = true
-      parts.outline_width = Some(w)
+      parts.outline_width = w
       if w <= 0.0 {
         parts.outline_style = Some(BorderLineStyle::None)
       } else if parts.outline_style == Some(BorderLineStyle::None) {
@@ -447,7 +448,7 @@ fn apply_parts_decl(
     }
     SetOutlineOffset(o) => {
       parts.outline_touched = true
-      parts.outline_offset = Some(o)
+      parts.outline_offset = o
     }
     SetOutlineColor(c) => {
       parts.outline_touched = true
@@ -469,14 +470,14 @@ fn apply_parts_decl(
       parts.outline_touched = true
       parts.outline_style = Some(st)
       if st == BorderLineStyle::None {
-        parts.outline_width = Some(0.0)
+        parts.outline_width = 0.0
       }
     }
     SetShadow(layers) => parts.shadows = Some(layers.copy())
     SetShadowColor(c) => parts.shadow_color = Some(c)
     SetInsetShadow(layers) => parts.inset_shadows = Some(layers.copy())
     SetInsetShadowColor(c) => parts.inset_shadow_color = Some(c)
-    SetRingWidth(w) => parts.ring_width = Some(w)
+    SetRingWidth(w) => parts.ring_width = w
     SetRingInset(b) => parts.ring_inset = b
     SetRingColor(c) => parts.ring_color = Some(c)
     SetRingCurrent(a) =>
@@ -488,9 +489,9 @@ fn apply_parts_decl(
       )
       parts.ring_color = Some(c)
     }
-    SetRingOffset(w) => parts.ring_offset = Some(w)
+    SetRingOffset(w) => parts.ring_offset = w
     SetRingOffsetColor(c) => parts.ring_offset_color = Some(c)
-    SetInsetRingWidth(w) => parts.inset_ring_width = Some(w)
+    SetInsetRingWidth(w) => parts.inset_ring_width = w
     SetInsetRingColor(c) => parts.inset_ring_color = Some(c)
     SetInsetRingCurrent(a) =>
       parts.inset_ring_color = Some(@tokens.rgba_u32_with_alpha(current, a))
@@ -535,7 +536,7 @@ fn apply_parts_decl(
     SetGradientFrom(c, pos) => {
       parts.from_color = Some(c)
       match pos {
-        Some(p) => parts.from_pos = Some(p)
+        Some(p) => parts.from_pos = p
         None => ()
       }
     }
@@ -551,7 +552,7 @@ fn apply_parts_decl(
     SetGradientVia(c, pos) => {
       parts.via_color = Some(c)
       match pos {
-        Some(p) => parts.via_pos = Some(p)
+        Some(p) => parts.via_pos = p
         None => ()
       }
     }
@@ -567,7 +568,7 @@ fn apply_parts_decl(
     SetGradientTo(c, pos) => {
       parts.to_color = Some(c)
       match pos {
-        Some(p) => parts.to_pos = Some(p)
+        Some(p) => parts.to_pos = p
         None => ()
       }
     }
@@ -580,9 +581,9 @@ fn apply_parts_decl(
     }
     SetGradientToCurrent(a) =>
       parts.to_color = Some(@tokens.rgba_u32_with_alpha(current, a))
-    SetGradientFromPos(p) => parts.from_pos = Some(p)
-    SetGradientViaPos(p) => parts.via_pos = Some(p)
-    SetGradientToPos(p) => parts.to_pos = Some(p)
+    SetGradientFromPos(p) => parts.from_pos = p
+    SetGradientViaPos(p) => parts.via_pos = p
+    SetGradientToPos(p) => parts.to_pos = p
     SetDropShadow(ds) => {
       let f = ensure_filter(parts)
       if ds == "none" {
@@ -649,7 +650,10 @@ fn apply_parts_decl(
       upsert_filter_op(bf, Sepia(v))
     }
     SetBlur(r) => {
-      props.blur_radius = Some(r)
+      match props_opt {
+        Some(props) => props.blur_radius = Some(r)
+        None => ()
+      }
       let f = ensure_filter(parts)
       if r > 0.0 {
         f.blur_px = Some(r)
@@ -702,14 +706,14 @@ fn apply_parts_decl(
     SetTransition(dur, del, spring) =>
       if dur == 0.0 && del == 0.0 && spring is None {
         parts.trans_cleared = true
-        parts.trans_dur = None
-        parts.trans_del = None
+        parts.trans_dur = f64_nan
+        parts.trans_del = f64_nan
         parts.trans_spring = None
       } else {
         parts.trans_cleared = false
-        parts.trans_dur = Some(dur)
+        parts.trans_dur = dur
         if del > 0.0 {
-          parts.trans_del = Some(del)
+          parts.trans_del = del
         }
         if spring is Some(_) {
           parts.trans_spring = spring
@@ -717,11 +721,11 @@ fn apply_parts_decl(
       }
     SetTransitionDuration(dur) => {
       parts.trans_cleared = false
-      parts.trans_dur = Some(dur)
+      parts.trans_dur = dur
     }
     SetTransitionDelay(del) => {
       parts.trans_cleared = false
-      parts.trans_del = Some(del)
+      parts.trans_del = del
     }
     _ => ()
   }

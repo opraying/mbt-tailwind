@@ -20,7 +20,7 @@ pub fn BorderLineStyle::default() -> BorderLineStyle {
 ///|
 /// Parse a CSS border-style keyword.
 pub fn BorderLineStyle::parse(s : StringView) -> BorderLineStyle? {
-  match s.to_owned() {
+  match s {
     "solid" => Some(Solid)
     "dashed" => Some(Dashed)
     "dotted" => Some(Dotted)

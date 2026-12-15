@@ -274,7 +274,10 @@ pub fn TwContext::diff_deps(before : TwContext, after : TwContext) -> UInt32 {
     dirty = dirty | TW_DEP_HEIGHT
   }
   if before.container_width != after.container_width ||
-    before.container_widths != after.container_widths {
+    (
+      !physical_equal(before.container_widths, after.container_widths) &&
+      before.container_widths != after.container_widths
+    ) {
     dirty = dirty | TW_DEP_CONTAINER
   }
   if before.rtl != after.rtl {
@@ -288,21 +291,37 @@ pub fn TwContext::diff_deps(before : TwContext, after : TwContext) -> UInt32 {
     dirty = dirty | TW_DEP_WINDOW_ACTIVE
   }
   if (state_diff & TW_STATE_WINDOW_INACTIVE.lnot()) != 0U ||
-    before.aria_attrs != after.aria_attrs {
+    (
+      !physical_equal(before.aria_attrs, after.aria_attrs) &&
+      before.aria_attrs != after.aria_attrs
+    ) {
     dirty = dirty | TW_DEP_STATE
   }
   if before.position != after.position {
     dirty = dirty | TW_DEP_POSITION
   }
-  if before.group_states != after.group_states ||
-    before.group_attrs != after.group_attrs {
+  if (
+      !physical_equal(before.group_states, after.group_states) &&
+      before.group_states != after.group_states
+    ) ||
+    (
+      !physical_equal(before.group_attrs, after.group_attrs) &&
+      before.group_attrs != after.group_attrs
+    ) {
     dirty = dirty | TW_DEP_GROUP
   }
-  if before.peer_states != after.peer_states ||
-    before.peer_attrs != after.peer_attrs {
+  if (
+      !physical_equal(before.peer_states, after.peer_states) &&
+      before.peer_states != after.peer_states
+    ) ||
+    (
+      !physical_equal(before.peer_attrs, after.peer_attrs) &&
+      before.peer_attrs != after.peer_attrs
+    ) {
     dirty = dirty | TW_DEP_PEER
   }
-  if before.data_attrs != after.data_attrs {
+  if !physical_equal(before.data_attrs, after.data_attrs) &&
+    before.data_attrs != after.data_attrs {
     dirty = dirty | TW_DEP_DATA
   }
   if before.current_color != after.current_color {
@@ -317,6 +336,7 @@ pub fn TwContext::diff_deps(before : TwContext, after : TwContext) -> UInt32 {
 ///|
 /// Sort key for a single variant in Tailwind v4's deterministic cascade order.
 #derive(Eq, Debug)
+#unsafe_cycle_free
 pub(all) struct RankKey {
   order : Int32
   unit : Int32
@@ -352,6 +372,7 @@ pub fn RankKey::compare(self : RankKey, other : RankKey) -> Int32 {
 ///|
 /// Compound variant cascade rank: keys sorted highest-first and compared lexicographically.
 #derive(Eq, Debug)
+#unsafe_cycle_free
 pub(all) struct VariantRank {
   keys : Array[RankKey]
 }
@@ -408,6 +429,7 @@ pub fn VariantRank::compare(self : VariantRank, other : VariantRank) -> Int32 {
 ///|
 /// Named or anonymous container query constraint (`@md:`, `@max-lg/card:`).
 #derive(Eq, Debug)
+#unsafe_cycle_free
 pub(all) struct ContainerConstraint {
   name : String
   min_width : Double?

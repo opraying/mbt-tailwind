@@ -110,7 +110,7 @@ pub fn SemanticPalette::with_slot(
   name : StringView,
   rgba : UInt32,
 ) -> SemanticPalette {
-  match name.to_owned() {
+  match name {
     "canvas" => { ..self, canvas: rgba, }
     "surface" => { ..self, surface: rgba, }
     "panel" => { ..self, panel: rgba, }

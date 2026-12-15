@@ -1,17 +1,22 @@
 /// - **Overlay**: builder-values — Zero-alloc `StringView`-scanning conflict-group Tailwind class deduplication preserving variant prefixes and important modifiers.
 
 ///|
+#inline
 fn is_ws_cu(cu : UInt16) -> Bool {
   cu == 32 || cu == 9 || cu == 10 || cu == 13
 }
 
 ///|
-/// Index of the last top-level `:` in `token` (outside `[...]` / `(...)`),
-/// or `-1`; the variant prefix is `token[:i]` and the utility body `token[i+1:]`.
-fn last_top_level_colon(token : StringView) -> Int32 {
+/// Single-pass scan for top-level `:` in `token` (outside `[...]` / `(...)`).
+/// Returns `-1` when no top-level `:` exists; otherwise returns `last_colon`
+/// in low 30 bits with bit 30 (`0x40000000`) set if more than one top-level
+/// `:` was seen (chained variant prefix).
+#inline
+fn scan_top_level_colons(token : StringView) -> Int32 {
   let len = token.length()
   let mut depth = 0
   let mut last_colon = -1
+  let mut multi = false
   for i in 0..<len {
     let cu = token.unsafe_get(i)
     if cu == 91 || cu == 40 {
@@ -21,10 +26,19 @@ fn last_top_level_colon(token : StringView) -> Int32 {
         depth = depth - 1
       }
     } else if cu == 58 && depth == 0 {
+      if last_colon >= 0 {
+        multi = true
+      }
       last_colon = i
     }
   }
-  last_colon
+  if last_colon < 0 {
+    -1
+  } else if multi {
+    last_colon | 0x40000000
+  } else {
+    last_colon
+  }
 }
 
 ///|
@@ -42,32 +56,13 @@ fn has_text_lh_modifier(body : StringView) -> Bool {
 }
 
 ///|
-/// `true` when a variant prefix chains several variants (`md:hover`).
-fn has_top_level_colon(prefix : StringView) -> Bool {
-  let mut depth = 0
-  for i in 0..<prefix.length() {
-    let cu = prefix.unsafe_get(i)
-    if cu == 91 || cu == 40 {
-      depth = depth + 1
-    } else if cu == 93 || cu == 41 {
-      if depth > 0 {
-        depth = depth - 1
-      }
-    } else if cu == 58 && depth == 0 {
-      return true
-    }
-  }
-  false
-}
-
-///|
 /// Canonicalize a chained variant prefix (`hover:md` and `md:hover` -> `hover:md:`)
 /// so differently ordered equivalent variant chains deduplicate properly.
 /// Callers pass a non-empty prefix with a top-level `:`; a single variant's
 /// canonical form is just `prefix:` and is taken from the token directly.
 fn canonicalize_prefix_colon(prefix : StringView) -> String {
   let len = prefix.length()
-  let segs : Array[String] = []
+  let segs : Array[StringView] = Array(capacity=4)
   let mut seg_start = 0
   let mut depth = 0
   for i in 0..<len {
@@ -79,13 +74,18 @@ fn canonicalize_prefix_colon(prefix : StringView) -> String {
         depth = depth - 1
       }
     } else if cu == 58 && depth == 0 {
-      segs.push(prefix.clamped_view(start=seg_start, end=i).to_owned())
+      segs.push(prefix.clamped_view(start=seg_start, end=i))
       seg_start = i + 1
     }
   }
-  segs.push(prefix.clamped_view(start=seg_start).to_owned())
+  segs.push(prefix.clamped_view(start=seg_start))
   segs.sort_by(fn(a, b) { a.compare(b) })
-  segs.join(":") + ":"
+  let buf = StringBuilder(capacity=len + 1)
+  for i = 0; i < segs.length(); i = i + 1 {
+    buf.write_view(segs[i])
+    buf.write_char(':')
+  }
+  buf.to_string()
 }
 
 ///|
@@ -107,8 +107,9 @@ fn key_cu(canon : StringView, family : String, i : Int32) -> Int32 {
 ///|
 /// Bucket of the virtual conflict key `canon ++ family`, where `canon` is the
 /// canonical variant prefix including its trailing `:` (or `""`). Depends only
-/// on the concatenated text (length and edge code units), never on where it is
-/// split, so it matches the previous `prefix_colon + family` string key.
+/// on the concatenated text (length, edge, and mid code units), never on where
+/// it is split, so it matches the concatenated key hash.
+#inline
 fn key_bucket(canon : StringView, family : String) -> Int32 {
   let len = canon.length() + family.length()
   if len == 0 {
@@ -116,6 +117,7 @@ fn key_bucket(canon : StringView, family : String) -> Int32 {
   }
   let h = len * 31 +
     key_cu(canon, family, 0) +
+    key_cu(canon, family, len >> 1) * 13 +
     key_cu(canon, family, len - 1) * 7 +
     (if len > 1 { key_cu(canon, family, len - 2) * 3 } else { 0 })
   h & (MERGE_BUCKETS - 1)
@@ -123,6 +125,7 @@ fn key_bucket(canon : StringView, family : String) -> Int32 {
 
 ///|
 /// `canon_a ++ family_a == canon_b ++ family_b` without building either string.
+#inline
 fn key_eq(
   canon_a : StringView,
   family_a : String,
@@ -148,8 +151,7 @@ fn key_eq(
 ///|
 /// Merge state shared by `cn_merge` / `cn_merge_all`: a small chained hash
 /// table over the kept tokens, keyed by the virtual conflict key
-/// `canon ++ family` (the string the previous implementation allocated and
-/// stored in a `Map`). `meta[i]` packs `(next + 1) << 2 | important << 1 | alive`;
+/// `canon ++ family`. `meta[i]` packs `(next + 1) << 2 | important << 1 | alive`;
 /// dropped tokens stay in their chain with `alive` cleared.
 priv struct MergeState {
   kept : Array[StringView]
@@ -157,7 +159,10 @@ priv struct MergeState {
   family : Array[String]
   meta : Array[Int32]
   head : FixedArray[Int32]
+  dirty_buckets : Array[Int32]
   mut live : Int32
+  mut had_drop : Bool
+  mut in_use : Bool
 }
 
 ///|
@@ -168,8 +173,64 @@ fn MergeState::new(tokens : Int32) -> MergeState {
     family: Array(capacity=tokens),
     meta: Array(capacity=tokens),
     head: FixedArray::make(MERGE_BUCKETS, -1),
+    dirty_buckets: Array(capacity=tokens),
     live: 0,
+    had_drop: false,
+    in_use: false,
   }
+}
+
+///|
+priv struct MergeScratch {
+  mut state : MergeState?
+}
+
+///|
+let merge_scratch : MergeScratch = { state: None, }
+
+///|
+fn acquire_merge_state(tokens : Int32) -> MergeState {
+  match merge_scratch.state {
+    None => {
+      let st = MergeState::new(16)
+      st.in_use = true
+      merge_scratch.state = Some(st)
+      st
+    }
+    Some(st) =>
+      if !st.in_use {
+        st.in_use = true
+        st
+      } else {
+        MergeState::new(tokens)
+      }
+  }
+}
+
+///|
+fn release_merge_state(st : MergeState) -> Unit {
+  match merge_scratch.state {
+    Some(s) if physical_equal(st, s) => {
+      st.reset()
+      st.in_use = false
+    }
+    _ => ()
+  }
+}
+
+///|
+fn MergeState::reset(self : MergeState) -> Unit {
+  for i = 0; i < self.dirty_buckets.length(); i = i + 1 {
+    let b = self.dirty_buckets[i]
+    self.head.unsafe_set(b, -1)
+  }
+  self.dirty_buckets.clear()
+  self.kept.clear()
+  self.canon.clear()
+  self.family.clear()
+  self.meta.clear()
+  self.live = 0
+  self.had_drop = false
 }
 
 ///|
@@ -202,6 +263,7 @@ fn MergeState::is_important_at(self : MergeState, at : Int32) -> Bool {
 fn MergeState::drop_at(self : MergeState, at : Int32) -> Unit {
   self.meta.unsafe_set(at, self.meta.unsafe_get(at) & -2)
   self.live = self.live - 1
+  self.had_drop = true
 }
 
 ///|
@@ -214,35 +276,52 @@ fn MergeState::push(
   important : Bool,
 ) -> Unit {
   let at = self.kept.length()
+  let prev_head = self.head.unsafe_get(bucket)
+  if prev_head < 0 {
+    self.dirty_buckets.push(bucket)
+  }
   self.kept.push(token)
   self.canon.push(canon)
   self.family.push(family)
-  self.meta.push(
-    ((self.head.unsafe_get(bucket) + 1) << 2) |
-    (if important { 2 } else { 0 }) |
-    1,
-  )
+  self.meta.push(((prev_head + 1) << 2) | (if important { 2 } else { 0 }) | 1)
   self.head.unsafe_set(bucket, at)
   self.live = self.live + 1
 }
 
 ///|
-fn merge_into(input : StringView, st : MergeState) -> Unit {
+/// Merge tokens from `input` into `st`. Returns `true` iff `input` has no
+/// leading/trailing whitespace and every separator is a single ASCII space.
+fn merge_into(input : StringView, st : MergeState) -> Bool {
   let len = input.length()
   let mut i = 0
+  let mut norm_ws = true
+  let mut prev_end = -1
   while i < len {
+    let ws_start = i
     while i < len && is_ws_cu(input.unsafe_get(i)) {
       i = i + 1
     }
     if i >= len {
+      if i > ws_start {
+        norm_ws = false
+      }
       break
+    }
+    if prev_end < 0 {
+      if i > 0 {
+        norm_ws = false
+      }
+    } else if i - prev_end != 1 || input.unsafe_get(prev_end) != 32 {
+      norm_ws = false
     }
     let start = i
     while i < len && !is_ws_cu(input.unsafe_get(i)) {
       i = i + 1
     }
+    prev_end = i
     let token = input.clamped_view(start~, end=i)
-    let colon = last_top_level_colon(token)
+    let packed = scan_top_level_colons(token)
+    let colon = if packed < 0 { -1 } else { packed & 0x3FFFFFFF }
     let body = if colon >= 0 {
       token.clamped_view(start=colon + 1)
     } else {
@@ -252,13 +331,10 @@ fn merge_into(input : StringView, st : MergeState) -> Unit {
     // `prefix:` for a single variant, sorted segments for a chain.
     let canon : StringView = if colon <= 0 {
       ""
+    } else if (packed & 0x40000000) != 0 {
+      canonicalize_prefix_colon(token.clamped_view(end=colon))
     } else {
-      let prefix = token.clamped_view(end=colon)
-      if has_top_level_colon(prefix) {
-        canonicalize_prefix_colon(prefix)
-      } else {
-        token.clamped_view(end=colon + 1)
-      }
+      token.clamped_view(end=colon + 1)
     }
     let incoming = is_important_view(body)
     let family = body_family(body)
@@ -267,6 +343,7 @@ fn merge_into(input : StringView, st : MergeState) -> Unit {
     if found >= 0 {
       if @TailwindKernel.merge_blocked(st.is_important_at(found), incoming) {
         // An earlier important utility blocks this plain one.
+        st.had_drop = true
         continue
       }
       st.drop_at(found)
@@ -289,6 +366,7 @@ fn merge_into(input : StringView, st : MergeState) -> Unit {
     }
     st.push(token, canon, family, bucket, incoming)
   }
+  norm_ws
 }
 
 ///|
@@ -308,29 +386,6 @@ fn join_kept(st : MergeState, size_hint : Int32) -> String {
 }
 
 ///|
-/// Number of whitespace-separated tokens in `input` (`-1` when `input` is
-/// one token with no whitespace at all).
-fn count_tokens(input : StringView) -> Int32 {
-  let mut n = 0
-  let mut in_token = false
-  let mut saw_ws = false
-  for i in 0..<input.length() {
-    if is_ws_cu(input.unsafe_get(i)) {
-      in_token = false
-      saw_ws = true
-    } else if !in_token {
-      in_token = true
-      n = n + 1
-    }
-  }
-  if saw_ws {
-    n
-  } else {
-    -1
-  }
-}
-
-///|
 /// Deduplicate conflicting Tailwind utility classes in a whitespace-separated string.
 /// Later tokens win within the same variant prefix and conflict group.
 /// An earlier `!utility` or `utility!` important token is preserved over a later plain utility.
@@ -338,20 +393,17 @@ pub fn cn_merge(input : StringView) -> String {
   if input.length() == 0 {
     return ""
   }
-  // A lone token can never conflict with anything: it is the result.
-  let tokens = count_tokens(input)
-  if tokens < 0 {
-    return input.to_owned()
+  let st = acquire_merge_state(32)
+  let norm_ws = merge_into(input, st)
+  let out = if st.live == 0 {
+    ""
+  } else if norm_ws && !st.had_drop {
+    input.to_owned()
+  } else {
+    join_kept(st, input.length())
   }
-  if tokens == 0 {
-    return ""
-  }
-  let st = MergeState::new(tokens)
-  merge_into(input, st)
-  if st.live == 0 {
-    return ""
-  }
-  join_kept(st, input.length())
+  release_merge_state(st)
+  out
 }
 
 ///|
@@ -360,21 +412,23 @@ pub fn cn_merge_all(inputs : ArrayView[String]) -> String {
   if inputs.length() == 0 {
     return ""
   }
+  if inputs.length() == 1 {
+    return cn_merge(inputs[0])
+  }
   let mut tokens = 0
   for i in 0..<inputs.length() {
     tokens = tokens + inputs[i].length() / 4 + 1
   }
-  let st = MergeState::new(tokens)
+  let st = acquire_merge_state(tokens)
   let mut total = 0
   for i in 0..<inputs.length() {
     let chunk = inputs[i]
     if chunk.length() > 0 {
-      merge_into(chunk, st)
+      ignore(merge_into(chunk, st))
       total = total + chunk.length() + 1
     }
   }
-  if st.live == 0 {
-    return ""
-  }
-  join_kept(st, total)
+  let out = if st.live == 0 { "" } else { join_kept(st, total) }
+  release_merge_state(st)
+  out
 }

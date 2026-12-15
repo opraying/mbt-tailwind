@@ -253,16 +253,53 @@ fn ref_needs_css_escape(cu : UInt16) -> Bool {
 }
 
 ///|
+fn wb_parse_keyword_utility(u : StringView, head : Int32) -> Array[TwDecl]? {
+  let out : Array[TwDecl] = []
+  if parse_keyword_utility_into(u, head, out) {
+    Some(out)
+  } else {
+    None
+  }
+}
+
+///|
+fn wb_parse_bare_utility(
+  design : DesignSystemSpec,
+  head : Int32,
+) -> Array[TwDecl]? {
+  let out : Array[TwDecl] = []
+  if parse_bare_utility_into(design, head, out) {
+    Some(out)
+  } else {
+    None
+  }
+}
+
+///|
+fn[V] wb_match_prefix_table(
+  table : ReadOnlyArray[(String, V)],
+  u : String,
+) -> (V, String)? {
+  let idx = match_prefix_table_idx(table, u)
+  if idx >= 0 {
+    let entry = table[idx]
+    Some((entry.1, u.clamped_view(start=entry.0.length()).to_owned()))
+  } else {
+    None
+  }
+}
+
+///|
 test "parity: hashed keyword/bare index matches the binary-search lookups" {
   let design = @tokens.default_design_system()
   let mut hits = 0
   for tok in parity_corpus() {
     let u = tok[:]
     let head = utility_head_index.get(u).unwrap_or(-1)
-    let got_kw = parse_keyword_utility(u, head)
+    let got_kw = wb_parse_keyword_utility(u, head)
     let want_kw = ref_parse_keyword_utility(u)
     assert_eq(@debug.to_string(got_kw), @debug.to_string(want_kw))
-    let got_bare = parse_bare_utility(design, head)
+    let got_bare = wb_parse_bare_utility(design, head)
     let want_bare = ref_parse_bare_utility(design, u)
     assert_eq(@debug.to_string(got_bare), @debug.to_string(want_bare))
     if got_kw is Some(_) || got_bare is Some(_) {
@@ -298,27 +335,27 @@ test "parity: indexed prefix scans match the iterator scans" {
     let u = if tok.has_prefix("-") { tok[1:].to_owned() } else { tok }
     // Remainders identify the matched entry (two prefixes of one length cannot both match).
     assert_eq(
-      match_prefix_table(size_prop_table, u).map(p => p.1),
+      wb_match_prefix_table(size_prop_table, u).map(p => p.1),
       ref_match_prefix_table(size_prop_table, u).map(p => p.1),
     )
     assert_eq(
-      match_prefix_table(grid_pos_table, u).map(p => p.1),
+      wb_match_prefix_table(grid_pos_table, u).map(p => p.1),
       ref_match_prefix_table(grid_pos_table, u).map(p => p.1),
     )
     assert_eq(
-      match_prefix_table(translate_prefix_table, u).map(p => p.1),
+      wb_match_prefix_table(translate_prefix_table, u).map(p => p.1),
       ref_match_prefix_table(translate_prefix_table, u).map(p => p.1),
     )
     assert_eq(
-      match_prefix_table(border_prefix_table, u).map(p => p.1),
+      wb_match_prefix_table(border_prefix_table, u).map(p => p.1),
       ref_match_prefix_table(border_prefix_table, u).map(p => p.1),
     )
     assert_eq(
-      match_prefix_table(rounded_prefix_table, u).map(p => p.1),
+      wb_match_prefix_table(rounded_prefix_table, u).map(p => p.1),
       ref_match_prefix_table(rounded_prefix_table, u).map(p => p.1),
     )
   }
-  assert_true(match_prefix_table(size_prop_table, "") is None)
+  assert_true(wb_match_prefix_table(size_prop_table, "") is None)
 }
 
 ///|
@@ -336,7 +373,7 @@ test "parity: needs_css_escape bitmask equals the comparison chain for every UTF
 
 ///|
 test "parity: font stack memo returns normalize_font_family_stack results" {
-  let memo : FontStackMemo = { key: "", value: "", valid: false, }
+  let memo = FontStackMemo::new()
   let stacks = [
     "ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji'", "\"Inter\", ui-sans-serif",
     "mono", "  serif ", "Menlo", "", "Custom Font", "'SF Pro Rounded', ui-rounded",

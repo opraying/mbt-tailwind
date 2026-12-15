@@ -42,30 +42,41 @@ fn ArenaLru::clear(self : ArenaLru) -> Unit {
 }
 
 ///|
+#inline
 fn ArenaLru::len(self : ArenaLru) -> Int32 {
   self.index.length()
 }
 
 ///|
+#inline
 fn ArenaLru::move_to_head(self : ArenaLru, slot : Int32) -> Unit {
   if self.head == slot {
     return
   }
-  let p = self.prev[slot]
-  let n = self.next[slot]
-  if p >= 0 {
-    self.next[p] = n
+  let n_len = self.prev.length()
+  guard slot >= 0 && slot < n_len else { return }
+  // SAFETY: `slot` is bounds-checked against `self.prev.length()` (`prev`/`next` share identical arena length).
+  let p = self.prev.unsafe_get(slot)
+  // SAFETY: `slot` is bounds-checked and `next` has the same arena length as `prev`.
+  let n = self.next.unsafe_get(slot)
+  if p >= 0 && p < n_len {
+    // SAFETY: `p` is explicitly bounds-checked.
+    self.next.unsafe_set(p, n)
   }
-  if n >= 0 {
-    self.prev[n] = p
-  } else {
+  if n >= 0 && n < n_len {
+    // SAFETY: `n` is explicitly bounds-checked.
+    self.prev.unsafe_set(n, p)
+  } else if n < 0 {
     self.tail = p
   }
   let old_head = self.head
-  self.prev[slot] = -1
-  self.next[slot] = old_head
-  if old_head >= 0 {
-    self.prev[old_head] = slot
+  // SAFETY: `slot` is bounds-checked above.
+  self.prev.unsafe_set(slot, -1)
+  // SAFETY: `slot` is bounds-checked above.
+  self.next.unsafe_set(slot, old_head)
+  if old_head >= 0 && old_head < n_len {
+    // SAFETY: `old_head` is explicitly bounds-checked.
+    self.prev.unsafe_set(old_head, slot)
   }
   self.head = slot
   if self.tail < 0 {
@@ -74,11 +85,17 @@ fn ArenaLru::move_to_head(self : ArenaLru, slot : Int32) -> Unit {
 }
 
 ///|
+#inline
 fn ArenaLru::get(self : ArenaLru, key : StringView) -> CompiledClassList? {
   match self.index.get(key) {
     Some(slot) => {
       self.move_to_head(slot)
-      Some(self.vals[slot])
+      if slot >= 0 && slot < self.vals.length() {
+        // SAFETY: `slot` is explicitly bounds-checked against `self.vals.length()`.
+        Some(self.vals.unsafe_get(slot))
+      } else {
+        None
+      }
     }
     None => None
   }
@@ -170,24 +187,28 @@ pub fn TailwindCompiler::clear_cache(self : TailwindCompiler) -> Unit {
 
 ///|
 /// Return the number of entries currently stored in the bounded LRU cache.
+#inline
 pub fn TailwindCompiler::cache_len(self : TailwindCompiler) -> Int32 {
   self.lru.len()
 }
 
 ///|
 /// Return the cumulative number of LRU cache hits.
+#inline
 pub fn TailwindCompiler::hits(self : TailwindCompiler) -> Int64 {
   self.hit_count
 }
 
 ///|
 /// Return the cumulative number of LRU cache misses.
+#inline
 pub fn TailwindCompiler::misses(self : TailwindCompiler) -> Int64 {
   self.miss_count
 }
 
 ///|
 /// Compile a Tailwind v4 class string using this compiler's O(1) bounded LRU cache.
+#inline
 pub fn TailwindCompiler::compile(
   self : TailwindCompiler,
   cls : StringView,
@@ -232,28 +253,52 @@ let custom_design_lrus : Map[String, ArenaLru] = Map([])
 let custom_design_order : Array[String] = []
 
 ///|
+priv struct LastDesignLruSlot {
+  mut spec : DesignSystemSpec?
+  mut lru : ArenaLru
+}
+
+///|
+let last_design_lru : LastDesignLruSlot = {
+  spec: None,
+  lru: default_global_tw_lru,
+}
+
+///|
 fn get_design_lru(design : DesignSystemSpec) -> ArenaLru {
   if physical_equal(design, default_design_system()) {
     return default_global_tw_lru
   }
-  let dkey = design.cache_key()
-  if dkey == default_design_key {
-    return default_global_tw_lru
-  }
-  match custom_design_lrus.get(dkey) {
-    Some(lru) => lru
-    None => {
-      if custom_design_lrus.length() >= MAX_CUSTOM_DESIGN_CACHES &&
-        custom_design_order.length() > 0 {
-        let oldest = custom_design_order.remove(0)
-        ignore(custom_design_lrus.remove(oldest))
+  match last_design_lru.spec {
+    Some(last_spec) =>
+      if physical_equal(design, last_spec) {
+        return last_design_lru.lru
       }
-      let lru = ArenaLru::new(DEFAULT_CACHE_MAX)
-      custom_design_lrus[dkey] = lru
-      custom_design_order.push(dkey)
-      lru
+    None => ()
+  }
+  let dkey = design.cache_key()
+  let lru = if dkey == default_design_key {
+    default_global_tw_lru
+  } else {
+    match custom_design_lrus.get(dkey) {
+      Some(hit) => hit
+      None => {
+        if custom_design_lrus.length() >= MAX_CUSTOM_DESIGN_CACHES &&
+          custom_design_order.length() > 0 {
+          let oldest = custom_design_order.remove(0)
+          ignore(custom_design_lrus.remove(oldest))
+          last_design_lru.spec = None
+        }
+        let created = ArenaLru::new(DEFAULT_CACHE_MAX)
+        custom_design_lrus[dkey] = created
+        custom_design_order.push(dkey)
+        created
+      }
     }
   }
+  last_design_lru.spec = Some(design)
+  last_design_lru.lru = lru
+  lru
 }
 
 ///|

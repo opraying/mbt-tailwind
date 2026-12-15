@@ -287,17 +287,17 @@ fn write_rule_css(
   hover_media~ : Bool = false,
 ) -> Bool {
   let imp = if rule.important { " !important" } else { "" }
-  let props : Array[String] = []
   let mut has_child_comb = false
+  let mut has_props = false
   for d in rule.decls {
     if is_child_combinator_decl(d) {
       has_child_comb = true
     }
-    for line in css_decl_lines(d, design, imp) {
-      props.push(line)
+    if decl_emits_css(d) {
+      has_props = true
     }
   }
-  if props.length() == 0 {
+  if !has_props {
     return false
   }
   let cond = rule.cond
@@ -442,11 +442,9 @@ fn write_rule_css(
   let selector = build_selector(sel_base, cond, has_child_comb, dark_strategy~)
   out.write_string(selector)
   out.write_string(" { ")
-  for i = 0; i < props.length(); i = i + 1 {
-    if i > 0 {
-      out.write_char(' ')
-    }
-    out.write_string(props[i])
+  let mut wrote = false
+  for d in rule.decls {
+    wrote = write_css_decl(out, d, design, imp, wrote)
   }
   out.write_string(" }")
   for _c = 0; _c < closers; _c = _c + 1 {
@@ -563,16 +561,23 @@ pub fn TailwindSheet::clear(self : TailwindSheet) -> Unit {
 }
 
 ///|
+#valtype
+priv struct SheetEntry {
+  rule : CompiledRule
+  layer : Int32
+}
+
+///|
 fn append_used_keyframes(
   out : StringBuilder,
-  entries : Array[(CompiledRule, Int32)],
+  entries : Array[SheetEntry],
 ) -> Unit {
   let mut has_spin = false
   let mut has_ping = false
   let mut has_pulse = false
   let mut has_bounce = false
   for entry in entries {
-    let (r, _) = entry
+    let r = entry.rule
     for d in r.decls {
       match d {
         SetAnimation(a) =>
@@ -627,17 +632,17 @@ pub fn TailwindSheet::to_css_with_options(
   self : TailwindSheet,
   options : TailwindSheetOptions,
 ) -> String {
-  let entries : Array[(CompiledRule, Int32)] = []
+  let entries : Array[SheetEntry] = Array(capacity=self.tokens.length())
   for tok in self.tokens {
     match self.seen.get(tok) {
-      Some(r) => entries.push((r, rule_property_layer(r)))
+      Some(r) => entries.push({ rule: r, layer: rule_property_layer(r), })
       None => ()
     }
   }
   // Tailwind v4 cascade sort: non-important before important, VariantRank, shorthand-before-longhand layer, then token lexicographic
   entries.sort_by(fn(ea, eb) {
-    let (a, la) = ea
-    let (b, lb) = eb
+    let a = ea.rule
+    let b = eb.rule
     if a.important != b.important {
       if a.important {
         1
@@ -649,7 +654,7 @@ pub fn TailwindSheet::to_css_with_options(
       if rc != 0 {
         rc
       } else {
-        let lc = la.compare(lb)
+        let lc = ea.layer.compare(eb.layer)
         if lc != 0 {
           lc
         } else {
@@ -680,7 +685,7 @@ pub fn TailwindSheet::to_css_with_options(
     out.write_string("@layer utilities {\n")
   }
   for entry in entries {
-    let (rule, _) = entry
+    let rule = entry.rule
     let sel_base = "." + css_escape_class(rule.raw_token)
     if write_rule_css(
         out,

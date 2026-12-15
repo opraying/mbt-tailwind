@@ -1281,13 +1281,14 @@ test "parity: classifier helpers match the tuple-returning originals" {
     for v in merge_variants {
       let token = if v.length() > 0 { v + ":" + b } else { b }
       let (ref_prefix, ref_body) = ref_split_prefix_body_view(token)
-      let colon = last_top_level_colon(token)
+      let packed = scan_top_level_colons(token)
+      let colon = if packed < 0 { -1 } else { packed & 0x3FFFFFFF }
       let got_body = if colon >= 0 { token[colon + 1:] } else { token[:] }
       let got_prefix = if colon > 0 { token[:colon] } else { "" }
       assert_eq(got_body, ref_body)
       assert_eq(got_prefix, ref_prefix)
       if got_prefix.length() > 0 {
-        let canon = if has_top_level_colon(got_prefix) {
+        let canon = if (packed & 0x40000000) != 0 {
           canonicalize_prefix_colon(got_prefix)
         } else {
           token[:colon + 1].to_owned()

@@ -50,160 +50,253 @@ let mask_css_prop_table : ReadOnlyArray[(String, String, String)] = [
 ]
 
 ///|
-fn parse_mask_utility(u : String, neg : Bool) -> Array[TwDecl]? {
+fn parse_mask_utility(u : StringView, neg : Bool, out : Array[TwDecl]) -> Bool {
   if u == "mask-none" && !neg {
-    return Some([SetMaskImage("none")])
+    out.push(SetMaskImage("none"))
+    return true
   }
-  if starts_with(u, "mask-linear-") {
-    let vs = slice_after(u, "mask-linear-")
-    match parse_angle_deg(vs, neg) {
-      Some(d) =>
-        return Some([
+  match u.strip_prefix("mask-linear-") {
+    Some(vs) => {
+      let d = parse_angle_deg(vs, neg)
+      if !d.is_nan() {
+        out.push(
           SetMaskImage(
             "linear-gradient(\{d}deg, var(--tw-mask-linear-from-color, black) var(--tw-mask-linear-from-position, 0%), var(--tw-mask-linear-to-color, transparent) var(--tw-mask-linear-to-position, 100%))",
           ),
-        ])
-      None => ()
+        )
+        return true
+      }
+      if !neg {
+        match vs.strip_prefix("from-") {
+          Some(p) => {
+            out.push(SetCssProp("--tw-mask-linear-from-position", p.to_owned()))
+            return true
+          }
+          None => ()
+        }
+        match vs.strip_prefix("to-") {
+          Some(p) => {
+            out.push(SetCssProp("--tw-mask-linear-to-position", p.to_owned()))
+            return true
+          }
+          None => ()
+        }
+      }
+      return false
     }
-    if !neg && starts_with(vs, "from-") {
-      return Some([
-        SetCssProp("--tw-mask-linear-from-position", slice_after(vs, "from-")),
-      ])
-    }
-    if !neg && starts_with(vs, "to-") {
-      return Some([
-        SetCssProp("--tw-mask-linear-to-position", slice_after(vs, "to-")),
-      ])
-    }
-    return None
+    None => ()
   }
   if neg {
-    return None
+    return false
   }
   if u == "mask-radial" {
-    return Some([
+    out.push(
       SetMaskImage(
         "radial-gradient(var(--tw-mask-radial-from-color, black) var(--tw-mask-radial-from-position, 0%), var(--tw-mask-radial-to-color, transparent) var(--tw-mask-radial-to-position, 100%))",
       ),
-    ])
+    )
+    return true
   }
-  if starts_with(u, "mask-radial-") {
-    let vs = slice_after(u, "mask-radial-")
-    match unwrap_bracket(vs) {
-      Some(raw) =>
-        return Some([
-          SetMaskImage(
-            "radial-gradient(\{raw}, var(--tw-mask-radial-from-color, black), var(--tw-mask-radial-to-color, transparent))",
-          ),
-        ])
-      None => ()
+  match u.strip_prefix("mask-radial-") {
+    Some(vs) => {
+      match unwrap_bracket(vs) {
+        Some(raw) => {
+          out.push(
+            SetMaskImage(
+              "radial-gradient(\{raw}, var(--tw-mask-radial-from-color, black), var(--tw-mask-radial-to-color, transparent))",
+            ),
+          )
+          return true
+        }
+        None => ()
+      }
+      match vs.strip_prefix("at-") {
+        Some(at_v) => {
+          let pos = at_v.to_owned().replace_all(old="-", new=" ")
+          out.push(
+            SetMaskImage(
+              "radial-gradient(at \{pos}, var(--tw-mask-radial-from-color, black), var(--tw-mask-radial-to-color, transparent))",
+            ),
+          )
+          return true
+        }
+        None => ()
+      }
+      match vs.strip_prefix("from-") {
+        Some(p) => {
+          out.push(SetCssProp("--tw-mask-radial-from-position", p.to_owned()))
+          return true
+        }
+        None => ()
+      }
+      match vs.strip_prefix("to-") {
+        Some(p) => {
+          out.push(SetCssProp("--tw-mask-radial-to-position", p.to_owned()))
+          return true
+        }
+        None => return false
+      }
     }
-    if starts_with(vs, "at-") {
-      let pos = slice_after(vs, "at-").replace_all(old="-", new=" ")
-      return Some([
-        SetMaskImage(
-          "radial-gradient(at \{pos}, var(--tw-mask-radial-from-color, black), var(--tw-mask-radial-to-color, transparent))",
-        ),
-      ])
-    }
-    if starts_with(vs, "from-") {
-      return Some([
-        SetCssProp("--tw-mask-radial-from-position", slice_after(vs, "from-")),
-      ])
-    }
-    if starts_with(vs, "to-") {
-      return Some([
-        SetCssProp("--tw-mask-radial-to-position", slice_after(vs, "to-")),
-      ])
-    }
-    return None
-  }
-  match bsearch_sv_kv2(mask_css_prop_table, u) {
-    Some((prop, val)) => return Some([SetCssProp(prop, val)])
     None => ()
   }
-  if starts_with(u, "mask-size-") {
-    return unwrap_bracket(slice_after(u, "mask-size-")).map(fn(raw) {
-      [SetCssProp("mask-size", raw)]
-    })
+  let midx = bsearch_sv_kv2_idx(mask_css_prop_table, u)
+  if midx >= 0 {
+    let (_, prop, val) = mask_css_prop_table[midx]
+    out.push(SetCssProp(prop, val))
+    return true
   }
-  if starts_with(u, "mask-position-") {
-    return unwrap_bracket(slice_after(u, "mask-position-")).map(fn(raw) {
-      [SetCssProp("mask-position", raw)]
-    })
+  match u.strip_prefix("mask-size-") {
+    Some(vs) =>
+      return match unwrap_bracket(vs) {
+        Some(raw) => {
+          out.push(SetCssProp("mask-size", raw))
+          true
+        }
+        None => false
+      }
+    None => ()
   }
-  if starts_with(u, "mask-") {
-    return unwrap_bracket(slice_after(u, "mask-")).map(fn(raw) {
-      [SetMaskImage(raw)]
-    })
+  match u.strip_prefix("mask-position-") {
+    Some(vs) =>
+      return match unwrap_bracket(vs) {
+        Some(raw) => {
+          out.push(SetCssProp("mask-position", raw))
+          true
+        }
+        None => false
+      }
+    None => ()
   }
-  None
+  match u.strip_prefix("mask-") {
+    Some(vs) =>
+      match unwrap_bracket(vs) {
+        Some(raw) => {
+          out.push(SetMaskImage(raw))
+          true
+        }
+        None => false
+      }
+    None => false
+  }
 }
 
 ///|
-fn parse_backdrop_v4(u : String, neg : Bool) -> Array[TwDecl]? {
-  if starts_with(u, "backdrop-hue-rotate-") {
-    return parse_angle_deg(slice_after(u, "backdrop-hue-rotate-"), neg).map(fn(
-      d,
-    ) {
-      [SetBackdropHueRotate(d)]
-    })
+fn parse_backdrop_v4(u : StringView, neg : Bool, out : Array[TwDecl]) -> Bool {
+  match u.strip_prefix("backdrop-hue-rotate-") {
+    Some(vs) => {
+      let d = parse_angle_deg(vs, neg)
+      return if !d.is_nan() {
+        out.push(SetBackdropHueRotate(d))
+        true
+      } else {
+        false
+      }
+    }
+    None => ()
   }
   if neg {
-    return None
+    return false
   }
   match u {
-    "backdrop-grayscale" => return Some([SetBackdropGrayscale(1.0)])
-    "backdrop-invert" => return Some([SetBackdropInvert(1.0)])
-    "backdrop-sepia" => return Some([SetBackdropSepia(1.0)])
+    "backdrop-grayscale" => {
+      out.push(SetBackdropGrayscale(1.0))
+      return true
+    }
+    "backdrop-invert" => {
+      out.push(SetBackdropInvert(1.0))
+      return true
+    }
+    "backdrop-sepia" => {
+      out.push(SetBackdropSepia(1.0))
+      return true
+    }
     _ => ()
   }
-  if starts_with(u, "backdrop-brightness-") {
-    return parse_bare_nonneg_num(slice_after(u, "backdrop-brightness-")).map(fn(
-      n,
-    ) {
-      [SetBackdropBrightness(n / 100.0)]
-    })
+  match u.strip_prefix("backdrop-brightness-") {
+    Some(vs) => {
+      let n = parse_bare_nonneg_num(vs)
+      return if !n.is_nan() {
+        out.push(SetBackdropBrightness(n / 100.0))
+        true
+      } else {
+        false
+      }
+    }
+    None => ()
   }
-  if starts_with(u, "backdrop-contrast-") {
-    return parse_bare_nonneg_num(slice_after(u, "backdrop-contrast-")).map(fn(
-      n,
-    ) {
-      [SetBackdropContrast(n / 100.0)]
-    })
+  match u.strip_prefix("backdrop-contrast-") {
+    Some(vs) => {
+      let n = parse_bare_nonneg_num(vs)
+      return if !n.is_nan() {
+        out.push(SetBackdropContrast(n / 100.0))
+        true
+      } else {
+        false
+      }
+    }
+    None => ()
   }
-  if starts_with(u, "backdrop-grayscale-") {
-    return parse_bare_nonneg_num(slice_after(u, "backdrop-grayscale-")).map(fn(
-      n,
-    ) {
-      [SetBackdropGrayscale((n / 100.0).clamp(min=0.0, max=1.0))]
-    })
+  match u.strip_prefix("backdrop-grayscale-") {
+    Some(vs) => {
+      let n = parse_bare_nonneg_num(vs)
+      return if !n.is_nan() {
+        out.push(SetBackdropGrayscale((n / 100.0).clamp(min=0.0, max=1.0)))
+        true
+      } else {
+        false
+      }
+    }
+    None => ()
   }
-  if starts_with(u, "backdrop-invert-") {
-    return parse_bare_nonneg_num(slice_after(u, "backdrop-invert-")).map(fn(n) {
-      [SetBackdropInvert((n / 100.0).clamp(min=0.0, max=1.0))]
-    })
+  match u.strip_prefix("backdrop-invert-") {
+    Some(vs) => {
+      let n = parse_bare_nonneg_num(vs)
+      return if !n.is_nan() {
+        out.push(SetBackdropInvert((n / 100.0).clamp(min=0.0, max=1.0)))
+        true
+      } else {
+        false
+      }
+    }
+    None => ()
   }
-  if starts_with(u, "backdrop-opacity-") {
-    return parse_bare_nonneg_num(slice_after(u, "backdrop-opacity-")).map(fn(
-      n,
-    ) {
-      [SetBackdropOpacity((n / 100.0).clamp(min=0.0, max=1.0))]
-    })
+  match u.strip_prefix("backdrop-opacity-") {
+    Some(vs) => {
+      let n = parse_bare_nonneg_num(vs)
+      return if !n.is_nan() {
+        out.push(SetBackdropOpacity((n / 100.0).clamp(min=0.0, max=1.0)))
+        true
+      } else {
+        false
+      }
+    }
+    None => ()
   }
-  if starts_with(u, "backdrop-saturate-") {
-    return parse_bare_nonneg_num(slice_after(u, "backdrop-saturate-")).map(fn(
-      n,
-    ) {
-      [SetBackdropSaturate(n / 100.0)]
-    })
+  match u.strip_prefix("backdrop-saturate-") {
+    Some(vs) => {
+      let n = parse_bare_nonneg_num(vs)
+      return if !n.is_nan() {
+        out.push(SetBackdropSaturate(n / 100.0))
+        true
+      } else {
+        false
+      }
+    }
+    None => ()
   }
-  if starts_with(u, "backdrop-sepia-") {
-    return parse_bare_nonneg_num(slice_after(u, "backdrop-sepia-")).map(fn(n) {
-      [SetBackdropSepia((n / 100.0).clamp(min=0.0, max=1.0))]
-    })
+  match u.strip_prefix("backdrop-sepia-") {
+    Some(vs) => {
+      let n = parse_bare_nonneg_num(vs)
+      return if !n.is_nan() {
+        out.push(SetBackdropSepia((n / 100.0).clamp(min=0.0, max=1.0)))
+        true
+      } else {
+        false
+      }
+    }
+    None => ()
   }
-  None
+  false
 }
 
 ///|
@@ -243,41 +336,59 @@ let bg_extra_prop_table : ReadOnlyArray[(String, String, String)] = [
 ]
 
 ///|
-fn parse_bg_extras(u : String) -> Array[TwDecl]? {
-  match bsearch_sv_kv2(bg_extra_prop_table, u) {
-    Some((prop, val)) => return Some([SetCssProp(prop, val)])
-    None => ()
+fn parse_bg_extras(u : StringView, out : Array[TwDecl]) -> Bool {
+  let bidx = bsearch_sv_kv2_idx(bg_extra_prop_table, u)
+  if bidx >= 0 {
+    let (_, prop, val) = bg_extra_prop_table[bidx]
+    out.push(SetCssProp(prop, val))
+    return true
   }
-  if starts_with(u, "bg-blend-") {
-    let mode = slice_after(u, "bg-blend-")
-    match mode {
-      "normal"
-      | "multiply"
-      | "screen"
-      | "overlay"
-      | "darken"
-      | "lighten"
-      | "color-dodge"
-      | "color-burn"
-      | "hard-light"
-      | "soft-light"
-      | "difference"
-      | "exclusion"
-      | "hue"
-      | "saturation"
-      | "color"
-      | "luminosity" => Some([SetCssProp("background-blend-mode", mode)])
-      _ => None
-    }
-  } else if starts_with(u, "bg-size-") {
-    unwrap_bracket(slice_after(u, "bg-size-")).map(fn(raw) {
-      [SetCssProp("background-size", raw)]
-    })
-  } else if starts_with(u, "bg-position-") {
-    unwrap_bracket(slice_after(u, "bg-position-")).map(fn(raw) {
-      [SetCssProp("background-position", raw)]
-    })
-  } else {
-    None
+  match u.strip_prefix("bg-blend-") {
+    Some(mode) =>
+      match mode {
+        "normal"
+        | "multiply"
+        | "screen"
+        | "overlay"
+        | "darken"
+        | "lighten"
+        | "color-dodge"
+        | "color-burn"
+        | "hard-light"
+        | "soft-light"
+        | "difference"
+        | "exclusion"
+        | "hue"
+        | "saturation"
+        | "color"
+        | "luminosity" => {
+          out.push(SetCssProp("background-blend-mode", mode.to_owned()))
+          true
+        }
+        _ => false
+      }
+    None =>
+      match u.strip_prefix("bg-size-") {
+        Some(vs) =>
+          match unwrap_bracket(vs) {
+            Some(raw) => {
+              out.push(SetCssProp("background-size", raw))
+              true
+            }
+            None => false
+          }
+        None =>
+          match u.strip_prefix("bg-position-") {
+            Some(vs) =>
+              match unwrap_bracket(vs) {
+                Some(raw) => {
+                  out.push(SetCssProp("background-position", raw))
+                  true
+                }
+                None => false
+              }
+            None => false
+          }
+      }
   }
 }
