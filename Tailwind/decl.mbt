@@ -409,6 +409,8 @@ pub fn CompiledClassList::has_baked_parse_color(
         | SetAccentColor(_)
         | SetRingOffsetColor(_)
         | SetShadowColor(_)
+        | SetTextShadowColor(_)
+        | SetDropShadowColor(_)
         | SetInsetShadowColor(_)
         | SetDivideColor(_) => return true
         _ => ()

@@ -157,3 +157,28 @@ test "color-only design updates preserve compiler LRU except baked parse colors"
   comp.set_design(ds3)
   assert_eq(comp.cache_len(), 0)
 }
+
+///|
+test "Wave3E P1-4: text-shadow-primary and drop-shadow-primary mark has_baked_parse_color and evict on color-only update" {
+  let base = @Tailwind.default_design_system()
+  let ds1 = base.extend_spec(tokens_patch={
+    ..@Tailwind.DesignTokensPatch::empty(),
+    light: Some(Map([("primary", 0x112233FFU)])),
+  })
+  let ds2 = base.extend_spec(tokens_patch={
+    ..@Tailwind.DesignTokensPatch::empty(),
+    light: Some(Map([("primary", 0xEE5522FFU)])),
+  })
+  let comp = @Tailwind.TailwindCompiler::new(design=ds1)
+  let c_ts = comp.compile("text-shadow-primary")
+  let c_ds = comp.compile("drop-shadow-primary")
+  assert_true(c_ts.has_baked_parse_color())
+  assert_true(c_ds.has_baked_parse_color())
+  assert_eq(comp.cache_len(), 2)
+  comp.set_design(ds2)
+  assert_eq(comp.cache_len(), 0)
+  let r_ts = comp.resolve("text-shadow-primary", @Tailwind.TwContext::default())
+  assert_eq(r_ts.custom_props["--tw-text-shadow-color"], "rgb(238, 85, 34)")
+  let r_ds = comp.resolve("drop-shadow-primary", @Tailwind.TwContext::default())
+  assert_eq(r_ds.custom_props["--tw-drop-shadow-color"], "rgb(238, 85, 34)")
+}
