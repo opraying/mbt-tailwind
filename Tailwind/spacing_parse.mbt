@@ -401,7 +401,7 @@ fn parse_spacing_inset_transform(
           let sign = if neg { -1.0 } else { 1.0 }
           match @tokens.tracking_em(vs) {
             Some(em) => {
-              out.push(SetLetterSpacing(sign * em * 16.0))
+              out.push(SetLetterSpacingEm(sign * em))
               true
             }
             None =>

@@ -67,10 +67,15 @@ test "gap, sizing, flex-1, overflow, grid, negative utilities, and arbitrary val
     @Tailwind.TransformOp::TranslateXPercent(-50.0),
     @Tailwind.TransformOp::RotateDeg(-45.0),
   ])
-  match s.letter_spacing {
+  assert_eq(s.letter_spacing_em, Some(-0.025))
+  match s.resolved_letter_spacing_points(fallback_font_size=16.0) {
     Some(ls) => assert_true((ls + 0.4).abs() < 0.001)
     None => fail("expected negative tracking")
   }
+  let sheet = @Tailwind.TailwindSheet::new()
+  sheet.add_classes("tracking-tight -tracking-wide")
+  let tw_css = sheet.to_css()
+  assert_true(tw_css.contains("letter-spacing: -0.025em;"))
   match s.aspect_ratio {
     Some(r) => assert_true((r - 16.0 / 9.0).abs() < 0.0001)
     None => fail("expected aspect-video")
