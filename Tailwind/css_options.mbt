@@ -16,6 +16,7 @@ pub(all) enum DarkStrategy {
 #unsafe_cycle_free
 pub(all) struct TailwindSheetOptions {
   include_theme_vars : Bool
+  include_preflight : Bool
   use_layers : Bool
   include_properties : Bool
   dark_strategy : DarkStrategy
@@ -27,6 +28,7 @@ pub(all) struct TailwindSheetOptions {
 pub fn TailwindSheetOptions::default() -> TailwindSheetOptions {
   {
     include_theme_vars: false,
+    include_preflight: false,
     use_layers: false,
     include_properties: false,
     dark_strategy: DarkStrategy::ClassLegacy,
@@ -39,11 +41,84 @@ pub fn TailwindSheetOptions::default() -> TailwindSheetOptions {
 pub fn TailwindSheetOptions::tailwind_v4() -> TailwindSheetOptions {
   {
     include_theme_vars: true,
+    include_preflight: false,
     use_layers: true,
     include_properties: true,
     dark_strategy: DarkStrategy::ClassWhere,
     hover_media: true,
   }
+}
+
+///|
+/// Return Tailwind CSS v4 recommended `TailwindSheetOptions` including the built-in
+/// Tailwind v4 Preflight CSS reset inside `@layer base`.
+pub fn TailwindSheetOptions::tailwind_v4_with_preflight() -> TailwindSheetOptions {
+  { ..TailwindSheetOptions::tailwind_v4(), include_preflight: true, }
+}
+
+///|
+const TW_PREFLIGHT_CSS : String =
+  #|*, ::after, ::before, ::backdrop, ::file-selector-button {
+  #|  box-sizing: border-box;
+  #|  margin: 0;
+  #|  padding: 0;
+  #|  border: 0 solid;
+  #|}
+  #|html, :host {
+  #|  line-height: 1.5;
+  #|  -webkit-text-size-adjust: 100%;
+  #|  tab-size: 4;
+  #|  font-family: var(--font-sans, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+  #|  -webkit-tap-highlight-color: transparent;
+  #|}
+  #|body { line-height: inherit; }
+  #|hr { height: 0; color: inherit; border-top-width: 1px; }
+  #|abbr:where([title]) { -webkit-text-decoration: underline dotted; text-decoration: underline dotted; }
+  #|h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
+  #|a { color: inherit; -webkit-text-decoration: inherit; text-decoration: inherit; }
+  #|b, strong { font-weight: bolder; }
+  #|code, kbd, samp, pre { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace); font-feature-settings: normal; font-variation-settings: normal; font-size: 1em; }
+  #|small { font-size: 80%; }
+  #|sub, sup { font-size: 75%; line-height: 0; position: relative; vertical-align: baseline; }
+  #|sub { bottom: -0.25em; }
+  #|sup { top: -0.5em; }
+  #|table { text-indent: 0; border-color: inherit; border-collapse: collapse; }
+  #|:-moz-focusring { outline: auto; }
+  #|progress { vertical-align: baseline; }
+  #|summary { display: list-item; }
+  #|ol, ul, menu { list-style: none; }
+  #|img, svg, video, canvas, audio, iframe, embed, object { display: block; vertical-align: middle; }
+  #|img, video { max-width: 100%; height: auto; }
+  #|button, input, select, optgroup, textarea, ::file-selector-button {
+  #|  font: inherit;
+  #|  font-feature-settings: inherit;
+  #|  font-variation-settings: inherit;
+  #|  letter-spacing: inherit;
+  #|  color: inherit;
+  #|  border-radius: 0;
+  #|  background-color: transparent;
+  #|  opacity: 1;
+  #|}
+  #|:where(select:is([multiple], [size])) optgroup { font-weight: bolder; }
+  #|:where(select:is([multiple], [size])) optgroup option { padding-inline-start: 20px; }
+  #|::file-selector-button { margin-inline-end: 4px; }
+  #|::placeholder { opacity: 1; color: color-mix(in oklab, currentColor 50%, transparent); }
+  #|textarea { resize: vertical; }
+  #|::-webkit-search-decoration { -webkit-appearance: none; }
+  #|::-webkit-date-and-time-value { min-height: 1lh; text-align: inherit; }
+  #|::-webkit-datetime-edit { display: inline-flex; }
+  #|::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+  #|::-webkit-datetime-edit, ::-webkit-datetime-edit-year-field, ::-webkit-datetime-edit-month-field, ::-webkit-datetime-edit-day-field, ::-webkit-datetime-edit-hour-field, ::-webkit-datetime-edit-minute-field, ::-webkit-datetime-edit-second-field, ::-webkit-datetime-edit-millisecond-field, ::-webkit-datetime-edit-meridiem-field { padding-block: 0; }
+  #|:-moz-ui-invalid { box-shadow: none; }
+  #|button, input:where([type="button"], [type="reset"], [type="submit"]), ::file-selector-button { appearance: button; }
+  #|::-webkit-inner-spin-button, ::-webkit-outer-spin-button { height: auto; }
+  #|[hidden]:where(:not([hidden="until-found"])) { display: none !important; }
+
+///|
+/// Return the built-in Tailwind CSS v4 Preflight reset stylesheet (unwrapped rules,
+/// suitable for embedding inside `@layer reset` or `@layer base`).
+pub fn preflight_css() -> String {
+  TW_PREFLIGHT_CSS
 }
 
 ///|

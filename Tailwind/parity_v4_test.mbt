@@ -292,6 +292,15 @@ test "Tailwind 0.3.0 cascade ordering, TailwindSheetOptions, oklab color-mix, an
     dark_strategy: @Tailwind.DarkStrategy::Media,
   })
   assert_true(media_css.contains("@media (prefers-color-scheme: dark)"))
+
+  let preflight_v4 = s2.to_css_with_options(
+    @Tailwind.TailwindSheetOptions::tailwind_v4_with_preflight(),
+  )
+  assert_true(preflight_v4.contains("@layer base {"))
+  assert_true(preflight_v4.contains("box-sizing: border-box;"))
+  assert_true(preflight_v4.contains("border: 0 solid;"))
+  assert_true(preflight_v4.find("@layer base {") < preflight_v4.find("@layer utilities {"))
+  assert_true(@Tailwind.preflight_css().contains("[hidden]:where(:not([hidden=\"until-found\"]))"))
 }
 
 ///|

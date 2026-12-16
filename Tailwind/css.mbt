@@ -681,6 +681,16 @@ pub fn TailwindSheet::to_css_with_options(
       out.write_string("\n")
     }
   }
+  if options.include_preflight {
+    if options.use_layers {
+      out.write_string("@layer base {\n")
+      out.write_string(TW_PREFLIGHT_CSS)
+      out.write_string("\n}\n")
+    } else {
+      out.write_string(TW_PREFLIGHT_CSS)
+      out.write_string("\n")
+    }
+  }
   if options.use_layers {
     out.write_string("@layer utilities {\n")
   }
