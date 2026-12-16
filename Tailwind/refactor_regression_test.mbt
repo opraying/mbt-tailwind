@@ -220,15 +220,11 @@ test "Wave6A: all 10 deferred Set*Theme utilities resolve dynamically without ca
   let st_shadow = comp.resolve("shadow-sm shadow-primary", light_ctx)
   assert_true(st_shadow.box_shadows.length() >= 1)
   assert_eq(st_shadow.box_shadows[0].color, 0xEE5522FFU)
-  let st_inset = comp.resolve(
-    "inset-shadow-sm inset-shadow-primary",
-    light_ctx,
-  )
+  let st_inset = comp.resolve("inset-shadow-sm inset-shadow-primary", light_ctx)
   assert_true(st_inset.box_shadows.length() >= 1)
   assert_eq(st_inset.box_shadows[0].color, 0xEE5522FFU)
   let st_ring = comp.resolve(
-    "ring-2 ring-primary ring-offset-2 ring-offset-primary",
-    light_ctx,
+    "ring-2 ring-primary ring-offset-2 ring-offset-primary", light_ctx,
   )
   assert_true(st_ring.box_shadows.length() >= 2)
   for s in st_ring.box_shadows {
@@ -236,7 +232,9 @@ test "Wave6A: all 10 deferred Set*Theme utilities resolve dynamically without ca
   }
 
   let cp_light = @Tailwind.ClassProps::default()
-  comp.compile("divide-primary").apply_with_props(
+  comp
+  .compile("divide-primary")
+  .apply_with_props(
     light_ctx,
     ds2,
     @Tailwind.ResolvedStyle::default(),
@@ -245,16 +243,15 @@ test "Wave6A: all 10 deferred Set*Theme utilities resolve dynamically without ca
   assert_eq(cp_light.divide_color, Some(0xEE5522FFU))
 
   let cp_dark = @Tailwind.ClassProps::default()
-  comp.compile("divide-primary").apply_with_props(
-    dark_ctx,
-    ds2,
-    @Tailwind.ResolvedStyle::default(),
-    cp_dark,
-  )
+  comp
+  .compile("divide-primary")
+  .apply_with_props(dark_ctx, ds2, @Tailwind.ResolvedStyle::default(), cp_dark)
   assert_eq(cp_dark.divide_color, Some(0x2288EEFFU))
 
   let sheet = @Tailwind.TailwindSheet::new(design=ds2)
-  sheet.add_classes("fill-primary stroke-primary caret-primary accent-primary shadow-primary divide-primary")
+  sheet.add_classes(
+    "fill-primary stroke-primary caret-primary accent-primary shadow-primary divide-primary",
+  )
   let css = sheet.to_css()
   assert_true(css.contains("fill:"))
   assert_true(css.contains("--tw-shadow-color:"))
