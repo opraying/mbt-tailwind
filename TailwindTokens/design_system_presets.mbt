@@ -136,7 +136,7 @@ fn build_shadcn_design_system() -> DesignSystemSpec {
     (
       "select.panel", "w-[200] flex-col gap-1 p-1 rounded-(--radius-panel) bg-surface border border-line shadow-md",
     ),
-    ("checkbox.indicator", "rounded-[4] border border-line bg-canvas"),
+    ("checkbox.indicator", "rounded-[4] border bg-canvas"),
     ("switch.track", "bg-elevated border border-line"),
   ])
   let spec = default_design_system().extend_spec(

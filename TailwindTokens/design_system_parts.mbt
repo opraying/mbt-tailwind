@@ -118,7 +118,7 @@ pub fn default_design_parts() -> Map[String, String] {
       "checkbox.control", "shrink-0 flex-row items-center cursor-pointer disabled:opacity-40",
     ),
     (
-      "checkbox.indicator", "w-[16] h-[16] shrink-0 flex-row items-center justify-center rounded-[4] border-(length:--border-w-control) border-input bg-field checked:bg-primary checked:border-primary hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
+      "checkbox.indicator", "w-[16] h-[16] shrink-0 flex-row items-center justify-center rounded-[4] border-(length:--border-w-control) border-muted-foreground/70 bg-field checked:bg-primary checked:border-primary hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
     ),
     ("checkbox.mark", "text-[10px] font-bold text-primary-foreground"),
 
@@ -188,7 +188,7 @@ pub fn default_design_parts() -> Map[String, String] {
     ("radio.root", "flex-col gap-2"),
     ("radio.option", "flex-row items-center gap-2.5 bg-transparent py-0.5"),
     (
-      "radio.control", "w-[16] h-[16] shrink-0 flex-row items-center justify-center rounded-full border-[2] border-input bg-field checked:border-primary hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
+      "radio.control", "w-[16] h-[16] shrink-0 flex-row items-center justify-center rounded-full border-[2] border-muted-foreground/70 bg-field checked:border-primary hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
     ),
     ("radio.dot", "w-[8] h-[8] rounded-full bg-primary"),
     (
