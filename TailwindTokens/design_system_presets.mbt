@@ -41,6 +41,18 @@ fn build_shadcn_design_system() -> DesignSystemSpec {
     ("destructive", 0xEF4444FFU),
     ("destructive-foreground", 0xFAFAFAFFU),
     ("ring", 0x18181BFFU),
+    // Surfaces/lines the default (slate) token set defines; restated on-palette
+    // so `extend_spec` does not leak slate/navy into this preset.
+    ("surface-under", 0xF4F4F5FFU),
+    ("sidebar", 0xFAFAFAFFU),
+    ("panel", 0xF4F4F5FFU),
+    ("raised", 0xE4E4E7FFU),
+    ("field", 0xFFFFFFFFU),
+    ("control", 0xFFFFFFFFU),
+    ("border-soft", 0xECECEEFFU),
+    ("tertiary-foreground", 0xA1A1AAFFU),
+    ("text-accent", 0x18181BFFU),
+    ("bubble", 0xF4F4F5FFU),
   ])
   let dark : Map[String, UInt32] = Map([
     ("canvas", 0x09090BFFU),
@@ -70,6 +82,18 @@ fn build_shadcn_design_system() -> DesignSystemSpec {
     ("destructive", 0xDC2626FFU),
     ("destructive-foreground", 0xFAFAFAFFU),
     ("ring", 0xD4D4D8FFU),
+    // Surfaces/lines the default (slate) token set defines; restated on-palette
+    // so `extend_spec` does not leak slate/navy into this preset.
+    ("surface-under", 0x111113FFU),
+    ("sidebar", 0x18181BFFU),
+    ("panel", 0x27272AFFU),
+    ("raised", 0x3F3F46FFU),
+    ("field", 0x141416FFU),
+    ("control", 0x18181BFFU),
+    ("border-soft", 0x1F1F23FFU),
+    ("tertiary-foreground", 0x71717AFFU),
+    ("text-accent", 0xFAFAFAFFU),
+    ("bubble", 0x27272AFFU),
   ])
   let radii : Map[String, Double] = Map([
     ("control", 6.0),
@@ -176,6 +200,18 @@ fn build_eightbit_design_system() -> DesignSystemSpec {
     ("destructive-foreground", 0xFFFFFFFFU),
     ("success", 0x169C48FFU),
     ("ring", 0x1B1B1BFFU),
+    // Surfaces/lines the default (slate) token set defines; restated on-palette
+    // so `extend_spec` does not leak slate/navy into this preset.
+    ("surface-under", 0xEBE4C8FFU),
+    ("sidebar", 0xEBE4C8FFU),
+    ("panel", 0xEBE4C8FFU),
+    ("raised", 0xE0D8B6FFU),
+    ("field", 0xFFFDF5FFU),
+    ("control", 0xFFFDF5FFU),
+    ("border-soft", 0xC8BE96FFU),
+    ("tertiary-foreground", 0x8A846CFFU),
+    ("text-accent", 0xC24E00FFU),
+    ("bubble", 0xEBE4C8FFU),
   ])
   let dark : Map[String, UInt32] = Map([
     ("canvas", 0x12101CFFU),
@@ -206,6 +242,18 @@ fn build_eightbit_design_system() -> DesignSystemSpec {
     ("destructive-foreground", 0xFFFFFFFFU),
     ("success", 0x2EC4B6FFU),
     ("ring", 0xFFE66DFFU),
+    // Surfaces/lines the default (slate) token set defines; restated on-palette
+    // so `extend_spec` does not leak slate/navy into this preset.
+    ("surface-under", 0x0D0B15FFU),
+    ("sidebar", 0x0D0B15FFU),
+    ("panel", 0x2B2642FFU),
+    ("raised", 0x352F52FFU),
+    ("field", 0x12101CFFU),
+    ("control", 0x1E1A2EFFU),
+    ("border-soft", 0x4A4270FFU),
+    ("tertiary-foreground", 0x7E77A0FFU),
+    ("text-accent", 0xFF9F1CFFU),
+    ("bubble", 0x2B2642FFU),
   ])
   let radii : Map[String, Double] = Map([
     ("control", 0.0),
