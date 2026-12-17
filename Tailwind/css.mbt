@@ -301,8 +301,26 @@ fn write_rule_css(
     return false
   }
   let cond = rule.cond
+  // A stylesheet runs on the web: other platforms' rules never apply.
+  if cond.platform is Some(p) && p != "web" {
+    return false
+  }
   let mut closers = 0
   // Stream wrapper at-rules from outermost to innermost into `out`
+  // `desktop:` / `mobile:` on the web: a fine hovering pointer is a desktop.
+  match cond.desktop {
+    Some(true) => {
+      out.write_string("@media (hover: hover) and (pointer: fine) { ")
+      closers = closers + 1
+    }
+    Some(false) => {
+      out.write_string(
+        "@media not all and (hover: hover) and (pointer: fine) { ",
+      )
+      closers = closers + 1
+    }
+    None => ()
+  }
   if cond.print_media {
     out.write_string("@media print { ")
     closers = closers + 1

@@ -149,6 +149,8 @@ priv enum VariantAction {
   ReduceMotion(Bool)
   ContrastMore(Bool)
   Landscape(Bool)
+  Platform(String)
+  Desktop(Bool)
   Flag(VariantFlag)
 }
 
@@ -158,6 +160,7 @@ let simple_variant_table : ReadOnlyArray[(String, VariantAction, Int32)] = [
   ("**", ChildScope(2), 6),
   ("active", State(TW_STATE_PRESSED), 37),
   ("after", Pseudo("::after"), 13),
+  ("android", Platform("android"), 68),
   ("any-pointer-coarse", AtRule("@media (any-pointer: coarse)"), 57),
   ("any-pointer-fine", AtRule("@media (any-pointer: fine)"), 57),
   ("aria-busy", State(TW_STATE_BUSY), 40),
@@ -175,6 +178,7 @@ let simple_variant_table : ReadOnlyArray[(String, VariantAction, Int32)] = [
   ("contrast-more", ContrastMore(true), 55),
   ("dark", Dark(true), 64),
   ("default", Pseudo(":default"), 26),
+  ("desktop", Desktop(true), 67),
   ("details-content", Pseudo("::details-content"), 16),
   ("disabled", State(TW_STATE_DISABLED), 39),
   ("empty", State(TW_STATE_EMPTY), 25),
@@ -195,11 +199,15 @@ let simple_variant_table : ReadOnlyArray[(String, VariantAction, Int32)] = [
   ("inert", State(TW_STATE_INERT), 40),
   ("invalid", State(TW_STATE_INVALID), 43),
   ("inverted-colors", AtRule("@media (inverted-colors: inverted)"), 57),
+  ("ios", Platform("ios"), 68),
   ("landscape", Landscape(true), 61),
   ("last", Pos(TW_POS_LAST), 21),
   ("light", Dark(false), 64),
+  ("linux", Platform("linux"), 68),
   ("ltr", Rtl(false), 62),
+  ("macos", Platform("macos"), 68),
   ("marker", Pseudo("::marker"), 16),
+  ("mobile", Desktop(false), 67),
   ("motion-reduce", ReduceMotion(true), 48),
   ("motion-safe", ReduceMotion(false), 47),
   ("noscript", AtRule("@media (scripting: none)"), 57),
@@ -226,7 +234,9 @@ let simple_variant_table : ReadOnlyArray[(String, VariantAction, Int32)] = [
   ("user-valid", Pseudo(":user-valid"), 26),
   ("valid", Pseudo(":valid"), 26),
   ("visited", Pseudo(":visited"), 26),
+  ("web", Platform("web"), 68),
   ("window-inactive", State(TW_STATE_WINDOW_INACTIVE), 66),
+  ("windows", Platform("windows"), 68),
 ]
 
 ///|
@@ -402,6 +412,8 @@ fn parse_variant(v_view : StringView, cond : VariantCondition) -> RankKey? {
       ReduceMotion(b) => cond.reduce_motion = Some(b)
       ContrastMore(b) => cond.contrast_more = Some(b)
       Landscape(b) => cond.landscape = Some(b)
+      Platform(p) => cond.platform = Some(p)
+      Desktop(b) => cond.desktop = Some(b)
       Flag(ForcedColors) => cond.forced_colors = true
       Flag(PrintMedia) => cond.print_media = true
       Flag(StartingStyle) => cond.starting_style = true

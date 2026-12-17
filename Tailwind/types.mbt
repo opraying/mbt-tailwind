@@ -169,6 +169,10 @@ pub const TW_DEP_SAFE_AREA : UInt32 = 8192U
 pub const TW_DEP_WINDOW_ACTIVE : UInt32 = 16384U
 
 ///|
+/// Dependency bit: platform (`ios:` .. `web:`, `desktop:` / `mobile:`).
+pub const TW_DEP_PLATFORM : UInt32 = 32768U
+
+///|
 /// Typography cascade ownership bit: explicit text color (`text-<color>`, `text-(--token)`).
 pub const OWN_TEXT_COLOR : Int32 = 1
 
@@ -233,6 +237,11 @@ pub(all) struct TwContext {
   aria_attrs : Map[String, String]
   current_color : UInt32
   safe_area : (Double, Double, Double, Double)
+  /// OS name the platform variants test (`"ios"`, `"android"`, `"macos"`,
+  /// `"windows"`, `"linux"`, `"web"`; `""` = unknown, matching none).
+  platform : String
+  /// Desktop vs mobile form (`desktop:` / `mobile:`).
+  desktop : Bool
 }
 
 ///|
@@ -256,6 +265,8 @@ pub fn TwContext::default() -> TwContext {
     aria_attrs: Map([]),
     current_color: 0x000000FFU,
     safe_area: (0.0, 0.0, 0.0, 0.0),
+    platform: current_platform().0,
+    desktop: current_platform().1,
   }
 }
 
@@ -285,6 +296,9 @@ pub fn TwContext::diff_deps(before : TwContext, after : TwContext) -> UInt32 {
   }
   if before.reduce_motion != after.reduce_motion {
     dirty = dirty | TW_DEP_MOTION
+  }
+  if before.platform != after.platform || before.desktop != after.desktop {
+    dirty = dirty | TW_DEP_PLATFORM
   }
   let state_diff = before.states ^ after.states
   if (state_diff & TW_STATE_WINDOW_INACTIVE) != 0U {
@@ -461,6 +475,10 @@ pub(all) struct VariantCondition {
   mut child_scope : Int32
   mut print_media : Bool
   mut contrast_more : Bool?
+  /// `ios:` / `android:` / `macos:` / `windows:` / `linux:` / `web:`.
+  mut platform : String?
+  /// `desktop:` (true) / `mobile:` (false).
+  mut desktop : Bool?
   mut forced_colors : Bool
   mut starting_style : Bool
   extra_pseudos : Array[String]
@@ -494,6 +512,8 @@ pub fn VariantCondition::default() -> VariantCondition {
     child_scope: 0,
     print_media: false,
     contrast_more: None,
+    platform: None,
+    desktop: None,
     forced_colors: false,
     starting_style: false,
     extra_pseudos: [],
@@ -528,6 +548,8 @@ pub fn VariantCondition::copy(self : VariantCondition) -> VariantCondition {
     child_scope: self.child_scope,
     print_media: self.print_media,
     contrast_more: self.contrast_more,
+    platform: self.platform,
+    desktop: self.desktop,
     forced_colors: self.forced_colors,
     starting_style: self.starting_style,
     extra_pseudos: self.extra_pseudos.copy(),
@@ -664,6 +686,14 @@ pub fn VariantCondition::matches(
     Some(rm) => if rm != ctx.reduce_motion { return false }
     None => ()
   }
+  match self.platform {
+    Some(p) => if p != ctx.platform { return false }
+    None => ()
+  }
+  match self.desktop {
+    Some(d) => if d != ctx.desktop { return false }
+    None => ()
+  }
   if (ctx.states & self.states) != self.states {
     return false
   }
@@ -753,6 +783,9 @@ pub fn VariantCondition::deps(self : VariantCondition) -> UInt32 {
   }
   if self.reduce_motion is Some(_) {
     d = d | TW_DEP_MOTION
+  }
+  if self.platform is Some(_) || self.desktop is Some(_) {
+    d = d | TW_DEP_PLATFORM
   }
   if ((self.states | self.not_states) & TW_STATE_WINDOW_INACTIVE) != 0U {
     d = d | TW_DEP_WINDOW_ACTIVE

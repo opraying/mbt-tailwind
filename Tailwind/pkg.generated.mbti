@@ -46,6 +46,8 @@ pub const TW_DEP_MOTION : UInt32 = 128
 
 pub const TW_DEP_PEER : UInt32 = 4096
 
+pub const TW_DEP_PLATFORM : UInt32 = 32768
+
 pub const TW_DEP_POSITION : UInt32 = 64
 
 pub const TW_DEP_RTL : UInt32 = 8
@@ -114,6 +116,8 @@ pub const TW_STATE_SELECTED : UInt32 = 32
 
 pub const TW_STATE_WINDOW_INACTIVE : UInt32 = 1048576
 
+pub fn clear_platform_source() -> Unit
+
 pub fn cn_merge(StringView) -> String
 
 pub fn cn_merge_all(ArrayView[String]) -> String
@@ -123,6 +127,8 @@ pub fn compile_tw_classes(StringView, design? : @TailwindTokens.DesignSystemSpec
 pub fn css_escape_class(StringView) -> String
 
 pub fn cupertino_glass_design_system() -> @TailwindTokens.DesignSystemSpec
+
+pub fn current_platform() -> (String, Bool)
 
 pub fn default_design_system() -> @TailwindTokens.DesignSystemSpec
 
@@ -138,11 +144,15 @@ pub fn parse_css_gradient_spec(StringView, design? : @TailwindTokens.DesignSyste
 
 pub fn parse_tw_classes(StringView, design? : @TailwindTokens.DesignSystemSpec) -> CompiledClassList
 
+pub let platform_variant_names : ReadOnlyArray[String]
+
 pub fn preflight_css() -> String
 
 pub fn semantic_design_system(light_scheme~ : @ColorsDesign.SurfaceScheme, dark_scheme~ : @ColorsDesign.SurfaceScheme, light? : @TailwindTokens.SemanticPalette, dark? : @TailwindTokens.SemanticPalette, name? : String, tokens_patch? : @TailwindTokens.DesignTokensPatch, shape? : @TailwindTokens.ThemeShape) -> @TailwindTokens.DesignSystemSpec
 
 pub fn semantic_family_palette(@TailwindTokens.SemanticFamily, dark~ : Bool) -> @TailwindTokens.SemanticPalette
+
+pub fn set_platform_source(() -> (String, Bool)) -> Unit
 
 pub fn shadcn_design_system() -> @TailwindTokens.DesignSystemSpec
 
@@ -480,6 +490,8 @@ pub(all) struct TwContext {
   aria_attrs : Map[String, String]
   current_color : UInt32
   safe_area : (Double, Double, Double, Double)
+  platform : String
+  desktop : Bool
 }
 pub fn TwContext::default() -> Self
 pub fn TwContext::diff_deps(Self, Self) -> UInt32
@@ -727,6 +739,8 @@ pub(all) struct VariantCondition {
   mut child_scope : Int32
   mut print_media : Bool
   mut contrast_more : Bool?
+  mut platform : String?
+  mut desktop : Bool?
   mut forced_colors : Bool
   mut starting_style : Bool
   extra_pseudos : Array[String]
