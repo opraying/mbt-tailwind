@@ -18,6 +18,9 @@ pub fn default_design_parts() -> Map[String, String] {
     ),
     ("select.optionText", "text-xs text-foreground"),
     ("select.optionTextSelected", "text-xs font-bold text-foreground"),
+    (
+      "menu.root", "min-w-[180px] flex-col gap-1 p-1 rounded-(--radius-panel) corner-continuous bg-card border-(length:--border-w-card) border-border shadow-(--shadow-card)",
+    ),
 
     // Card
     (
