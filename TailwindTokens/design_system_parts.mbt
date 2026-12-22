@@ -34,61 +34,61 @@ pub fn default_design_parts() -> Map[String, String] {
 
     // Button (sm / md + semantic variants)
     (
-      "button.root.primary.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-primary text-primary-foreground shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:ring-2 focus-visible:ring-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-45",
+      "button.root.primary.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-primary text-primary-foreground shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-45",
     ),
     (
-      "button.root.secondary.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-secondary text-secondary-foreground border-(length:--border-w-control) border-border shadow-(--shadow-control) hover:bg-hover hover:shadow-(--shadow-control-hover) focus-visible:ring-2 focus-visible:ring-ring active:bg-selection active:shadow-(--shadow-control-pressed) disabled:opacity-45",
+      "button.root.secondary.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-secondary text-secondary-foreground border-(length:--border-w-control) border-border shadow-(--shadow-control) hover:bg-hover hover:shadow-(--shadow-control-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-selection active:shadow-(--shadow-control-pressed) disabled:opacity-45",
     ),
     (
-      "button.root.outline.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-transparent text-foreground border-(length:--border-w-control) border-border hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring active:bg-selection disabled:opacity-45",
+      "button.root.outline.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-transparent text-foreground border-(length:--border-w-control) border-border hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-selection disabled:opacity-45",
     ),
     (
-      "button.root.ghost.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-transparent text-foreground hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring active:bg-selection disabled:opacity-45",
+      "button.root.ghost.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-transparent text-foreground hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-selection disabled:opacity-45",
     ),
     (
-      "button.root.danger.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-destructive text-destructive-foreground shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:ring-2 focus-visible:ring-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-45",
+      "button.root.danger.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-destructive text-destructive-foreground shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-45",
     ),
     (
-      "button.root.destructive.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-destructive text-destructive-foreground shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:ring-2 focus-visible:ring-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-45",
+      "button.root.destructive.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-destructive text-destructive-foreground shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-45",
     ),
     (
-      "button.root.success.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-success text-success-foreground shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:ring-2 focus-visible:ring-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-45",
+      "button.root.success.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-success text-success-foreground shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-45",
     ),
     (
-      "button.root.warning.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-warning text-warning-foreground shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:ring-2 focus-visible:ring-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-45",
+      "button.root.warning.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-warning text-warning-foreground shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-45",
     ),
     (
-      "button.root.info.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-info text-info-foreground shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:ring-2 focus-visible:ring-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-45",
+      "button.root.info.sm", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-info text-info-foreground shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-45",
     ),
     (
-      "button.root.primary.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-primary text-primary-foreground font-medium shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:ring-2 focus-visible:ring-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-50",
+      "button.root.primary.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-primary text-primary-foreground font-medium shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-50",
     ),
     (
-      "button.root.secondary.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-secondary text-secondary-foreground border-(length:--border-w-control) border-border font-medium shadow-(--shadow-control) hover:bg-hover hover:shadow-(--shadow-control-hover) focus-visible:ring-2 focus-visible:ring-ring active:bg-selection active:shadow-(--shadow-control-pressed) disabled:opacity-50",
+      "button.root.secondary.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-secondary text-secondary-foreground border-(length:--border-w-control) border-border font-medium shadow-(--shadow-control) hover:bg-hover hover:shadow-(--shadow-control-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-selection active:shadow-(--shadow-control-pressed) disabled:opacity-50",
     ),
     (
-      "button.root.outline.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-transparent text-foreground border-(length:--border-w-control) border-border font-medium hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring active:bg-selection disabled:opacity-50",
+      "button.root.outline.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-transparent text-foreground border-(length:--border-w-control) border-border font-medium hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-selection disabled:opacity-50",
     ),
     (
-      "button.root.ghost.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-transparent text-foreground font-medium hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring active:bg-selection disabled:opacity-50",
+      "button.root.ghost.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-transparent text-foreground font-medium hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-selection disabled:opacity-50",
     ),
     (
-      "button.root.danger.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-destructive text-destructive-foreground font-medium shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:ring-2 focus-visible:ring-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-50",
+      "button.root.danger.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-destructive text-destructive-foreground font-medium shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-50",
     ),
     (
-      "button.root.destructive.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-destructive text-destructive-foreground font-medium shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:ring-2 focus-visible:ring-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-50",
+      "button.root.destructive.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-destructive text-destructive-foreground font-medium shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-50",
     ),
     (
-      "button.root.success.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-success text-success-foreground font-medium shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:ring-2 focus-visible:ring-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-50",
+      "button.root.success.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-success text-success-foreground font-medium shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-50",
     ),
     (
-      "button.root.warning.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-warning text-warning-foreground font-medium shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:ring-2 focus-visible:ring-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-50",
+      "button.root.warning.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-warning text-warning-foreground font-medium shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-50",
     ),
     (
-      "button.root.info.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-info text-info-foreground font-medium shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:ring-2 focus-visible:ring-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-50",
+      "button.root.info.md", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-info text-info-foreground font-medium shadow-(--shadow-control) hover:opacity-90 hover:shadow-(--shadow-control-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:opacity-80 active:shadow-(--shadow-control-pressed) disabled:opacity-50",
     ),
     (
-      "button.root", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-primary text-primary-foreground font-medium shadow-(--shadow-control) hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring active:opacity-80 disabled:opacity-50",
+      "button.root", "h-(--control-h-md) px-4 shrink-0 flex-row items-center justify-center gap-2 rounded-(--radius-control) corner-continuous bg-primary text-primary-foreground font-medium shadow-(--shadow-control) hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:opacity-80 disabled:opacity-50",
     ),
     ("button.label.primary", "text-xs font-semibold text-primary-foreground"),
     (
@@ -111,23 +111,23 @@ pub fn default_design_parts() -> Map[String, String] {
       "switch.control", "shrink-0 flex-row items-center cursor-pointer disabled:opacity-40",
     ),
     (
-      "switch.track", "w-[40] h-[24] p-[2] shrink-0 flex-row items-center rounded-full bg-raised checked:bg-primary hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring active:opacity-80 disabled:opacity-40",
+      "switch.track", "w-[40] h-[24] p-[2] shrink-0 flex-row items-center rounded-full bg-raised checked:bg-primary hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:opacity-80 disabled:opacity-40",
     ),
     ("switch.thumb", "w-[20] h-[20] rounded-full bg-card shadow-sm"),
     (
-      "checkbox.root", "flex-row items-center gap-2.5 bg-transparent disabled:opacity-40",
+      "checkbox.root", "group/option flex-row items-center gap-2.5 bg-transparent disabled:opacity-40",
     ),
     (
       "checkbox.control", "shrink-0 flex-row items-center cursor-pointer disabled:opacity-40",
     ),
     (
-      "checkbox.indicator", "w-[16] h-[16] shrink-0 flex-row items-center justify-center rounded-[4] border-(length:--border-w-control) border-muted-foreground/70 bg-field checked:bg-primary checked:border-primary hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
+      "checkbox.indicator", "w-[16] h-[16] shrink-0 flex-row items-center justify-center rounded-[4] border-(length:--border-w-control) border-muted-foreground/70 bg-field checked:bg-primary checked:border-primary group-hover/option:border-primary group-focus-visible/option:outline-2 group-focus-visible/option:outline-offset-2 group-focus-visible/option:outline-ring disabled:opacity-40",
     ),
     ("checkbox.mark", "text-[10px] font-bold text-primary-foreground"),
 
     // Slider & Stepper
     (
-      "slider.root", "relative h-[24] w-full shrink-0 flex-row items-center rounded-full focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
+      "slider.root", "relative h-[24] w-full shrink-0 flex-row items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-40",
     ),
     (
       "slider.track", "w-full h-[6] flex-row items-center rounded-full bg-elevated border-(length:--border-w-control) border-border overflow-visible",
@@ -189,13 +189,15 @@ pub fn default_design_parts() -> Map[String, String] {
 
     // Radio & Chip & Input & Search
     ("radio.root", "flex-col gap-2"),
-    ("radio.option", "flex-row items-center gap-2.5 bg-transparent py-0.5"),
     (
-      "radio.control", "w-[16] h-[16] shrink-0 flex-row items-center justify-center rounded-full border-[2] border-muted-foreground/70 bg-field checked:border-primary hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
+      "radio.option", "group/option flex-row items-center gap-2.5 bg-transparent py-0.5",
+    ),
+    (
+      "radio.control", "w-[16] h-[16] shrink-0 flex-row items-center justify-center rounded-full border-[2] border-muted-foreground/70 bg-field checked:border-primary group-hover/option:border-primary group-focus-visible/option:outline-2 group-focus-visible/option:outline-offset-2 group-focus-visible/option:outline-ring disabled:opacity-40",
     ),
     ("radio.dot", "w-[8] h-[8] rounded-full bg-primary"),
     (
-      "chip.root", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center rounded-full border-(length:--border-w-control) border-border bg-elevated hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring active:bg-selection checked:bg-primary checked:border-primary disabled:opacity-40",
+      "chip.root", "h-(--control-h-sm) px-3 shrink-0 flex-row items-center justify-center rounded-full border-(length:--border-w-control) border-border bg-elevated hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-selection checked:bg-primary checked:border-primary disabled:opacity-40",
     ),
     ("chip.label", "text-xs font-medium text-foreground"),
     ("chip.labelOn", "text-xs font-bold text-primary-foreground"),
