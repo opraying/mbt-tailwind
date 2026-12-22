@@ -93,3 +93,17 @@ test "DesignSystemSpec var(--...) arbitrary CSS properties resolve into typed Re
   let css = sheet.to_css()
   assert_true(css.contains("text-transform: var(--label-case);"))
 }
+
+///|
+test "default design defines the feel tokens its part recipes use" {
+  let design = @Tailwind.default_design_system()
+  let s = @Tailwind.parse_tw_classes(
+    "[font-weight:var(--label-weight)] [scale:var(--press-scale)]",
+    design~,
+  ).resolve(@Tailwind.TwContext::default(), design~)
+  assert_eq(s.font_weight, Some(600))
+  assert_eq(s.transforms, [
+    @Tailwind.TransformOp::ScaleX(0.97),
+    @Tailwind.TransformOp::ScaleY(0.97),
+  ])
+}

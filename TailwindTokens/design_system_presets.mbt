@@ -149,6 +149,7 @@ fn build_shadcn_design_system() -> DesignSystemSpec {
       numbers: Some(numbers),
       corner_curve: Some(CornerCurve::Circular),
       border_widths: Some(border_widths),
+      vars: Some(Map([("label-weight", "500")])),
     },
     parts_patch~,
   )
@@ -367,6 +368,14 @@ fn build_eightbit_design_system() -> DesignSystemSpec {
       border_widths: Some(border_widths),
       fonts: Some(fonts),
       shadows: Some(shadows),
+      // Hard-edge style: no soft press scale or brightness wash.
+      vars: Some(
+        Map([
+          ("label-weight", "700"),
+          ("press-scale", "1"),
+          ("hover-filter", "none"),
+        ]),
+      ),
     },
     parts_patch~,
   )

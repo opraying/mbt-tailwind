@@ -441,8 +441,23 @@ pub fn default_design_tokens() -> DesignTokens {
     shadows: default_shadows(),
     durations,
     springs,
-    vars: Map([]),
+    vars: default_style_vars(),
   }
+}
+
+///|
+/// Feel tokens of the default design (see `ThemeShape::style_vars`). Without
+/// them every `var(--label-weight)` / `var(--press-scale)` /
+/// `var(--hover-filter)` in a part recipe resolves to nothing.
+fn default_style_vars() -> Map[String, String] {
+  Map([
+    ("label-weight", "600"),
+    ("label-case", "none"),
+    ("label-tracking", "normal"),
+    ("press-scale", "0.97"),
+    ("hover-filter", "brightness(1.08)"),
+    ("surface-backdrop", "none"),
+  ])
 }
 
 ///|

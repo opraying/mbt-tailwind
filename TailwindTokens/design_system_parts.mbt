@@ -14,7 +14,7 @@ pub fn default_design_parts() -> Map[String, String] {
       "select.panel", "w-[200] flex-col gap-1 p-1 rounded-(--radius-panel) corner-continuous bg-card border-(length:--border-w-card) border-border shadow-(--shadow-card)",
     ),
     (
-      "select.option", "w-full h-(--control-h-sm) px-2 flex-row items-center rounded-(--radius-control) bg-transparent hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring selected:bg-selection disabled:opacity-40",
+      "select.option", "w-full h-(--control-h-sm) px-2 flex-row items-center rounded-(--radius-control) bg-transparent hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring selected:bg-selection selected:hover:bg-selection disabled:opacity-40",
     ),
     ("select.optionText", "text-xs text-foreground"),
     ("select.optionTextSelected", "text-xs font-bold text-foreground"),
