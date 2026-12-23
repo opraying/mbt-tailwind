@@ -125,6 +125,9 @@ fn write_state_pseudos(buf : StringBuilder, states : UInt32) -> Unit {
   if (states & TW_STATE_INVALID) != 0U {
     buf.write_string(":invalid")
   }
+  if (states & TW_STATE_ARIA_INVALID) != 0U {
+    buf.write_string("[aria-invalid=\"true\"]")
+  }
   if (states & TW_STATE_OPEN) != 0U {
     buf.write_string(":is([open], :popover-open, [data-open])")
   }

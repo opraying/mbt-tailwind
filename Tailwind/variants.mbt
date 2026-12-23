@@ -3,6 +3,10 @@
 ///|
 let rel_state_table : ReadOnlyArray[(String, UInt32, Int32)] = [
   ("active", TW_STATE_PRESSED, 37),
+  ("aria-busy", TW_STATE_BUSY, 40),
+  ("aria-expanded", TW_STATE_EXPANDED, 42),
+  ("aria-invalid", TW_STATE_ARIA_INVALID, 43),
+  ("aria-pressed", TW_STATE_ARIA_PRESSED, 44),
   ("autofill", TW_STATE_AUTOFILL, 29),
   ("checked", TW_STATE_CHECKED, 30),
   ("disabled", TW_STATE_DISABLED, 39),
@@ -166,7 +170,7 @@ let simple_variant_table : ReadOnlyArray[(String, VariantAction, Int32)] = [
   ("aria-busy", State(TW_STATE_BUSY), 40),
   ("aria-checked", State(TW_STATE_CHECKED), 41),
   ("aria-expanded", State(TW_STATE_EXPANDED), 42),
-  ("aria-invalid", State(TW_STATE_INVALID), 43),
+  ("aria-invalid", State(TW_STATE_ARIA_INVALID), 43),
   ("aria-pressed", State(TW_STATE_ARIA_PRESSED), 44),
   ("aria-selected", State(TW_STATE_SELECTED), 45),
   ("autofill", State(TW_STATE_AUTOFILL), 29),

@@ -49,8 +49,12 @@ pub const TW_STATE_ARIA_PRESSED : UInt32 = 1024U
 pub const TW_STATE_BUSY : UInt32 = 2048U
 
 ///|
-/// Interaction state bit: `invalid:` / `aria-invalid:`.
+/// Interaction state bit: `invalid:`.
 pub const TW_STATE_INVALID : UInt32 = 4096U
+
+///|
+/// Interaction state bit: `aria-invalid:`.
+pub const TW_STATE_ARIA_INVALID : UInt32 = 2097152U
 
 ///|
 /// Interaction state bit: `open:` (`[open]` / `data-open`).

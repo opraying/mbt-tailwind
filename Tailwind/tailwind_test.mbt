@@ -723,3 +723,20 @@ test "grow and shrink take any share" {
   assert_eq(s.flex_grow, Some(2.5))
   assert_eq(s.flex_shrink, Some(100.0))
 }
+
+///|
+test "group-aria-invalid is what a group says of itself, not :invalid" {
+  let c = @Tailwind.compile_tw_classes(
+    "group-aria-invalid/field:p-2 peer-aria-expanded:p-4 aria-invalid:m-1",
+  )
+  assert_eq(c.unknown.length(), 0)
+  let css = c.to_css_rules().join("\n")
+  assert_true(css.contains(".group\\/field[aria-invalid=\"true\"] "))
+  assert_true(css.contains(".peer[aria-expanded=\"true\"] ~ "))
+  assert_false(css.contains(":invalid"))
+  let s = c.resolve({
+    ..@Tailwind.TwContext::default(),
+    group_states: Map([("field", @Tailwind.TW_STATE_ARIA_INVALID)]),
+  })
+  assert_eq(s.padding_top, Some(@Tailwind.CssLength::Points(8.0)))
+}

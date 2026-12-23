@@ -72,6 +72,8 @@ pub const TW_POS_ODD : UInt32 = 4
 
 pub const TW_POS_ONLY : UInt32 = 16
 
+pub const TW_STATE_ARIA_INVALID : UInt32 = 2097152
+
 pub const TW_STATE_ARIA_PRESSED : UInt32 = 1024
 
 pub const TW_STATE_AUTOFILL : UInt32 = 262144
