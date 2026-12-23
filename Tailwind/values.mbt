@@ -62,6 +62,15 @@ fn parse_bare_nonneg_num(s : StringView) -> Double {
 }
 
 ///|
+/// The share of `grow-3`, `shrink-0` or `grow-[2.5]`.
+fn parse_flex_share(s : StringView) -> Double {
+  match s {
+    ['[', .. inner, ']'] => parse_bare_nonneg_num(inner)
+    _ => parse_bare_nonneg_num(s)
+  }
+}
+
+///|
 fn parse_bare_nonneg_int(s : StringView) -> Int32? {
   let len = s.length()
   if len == 0 {

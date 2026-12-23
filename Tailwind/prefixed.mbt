@@ -247,7 +247,7 @@ fn parse_sizing_flex_grid_typo(
     115 =>
       match u.strip_prefix("shrink-") {
         Some(vs) => {
-          let n = parse_bare_nonneg_num(vs)
+          let n = parse_flex_share(vs)
           if !n.is_nan() {
             out.push(SetFlexShrink(n))
             true
@@ -390,7 +390,7 @@ fn parse_sizing_flex_grid_typo(
     // 'g' -> grow-*, grid-cols-*, grid-rows-*
     103 =>
       if u.strip_prefix("grow-") is Some(vs) {
-        let n = parse_bare_nonneg_num(vs)
+        let n = parse_flex_share(vs)
         if !n.is_nan() {
           out.push(SetFlexGrow(n))
           true

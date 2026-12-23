@@ -714,3 +714,12 @@ test "TwDecl::is_literal_color, is_theme_color, and CompiledClassList::is_fully_
   assert_true(@Tailwind.CompiledClassList::empty().is_fully_static())
   assert_false(@Tailwind.CompiledClassList::empty().uses_theme_color())
 }
+
+///|
+test "grow and shrink take any share" {
+  let c = @Tailwind.compile_tw_classes("grow-[2.5] shrink-[100]")
+  assert_eq(c.unknown.length(), 0)
+  let s = c.resolve(@Tailwind.TwContext::default())
+  assert_eq(s.flex_grow, Some(2.5))
+  assert_eq(s.flex_shrink, Some(100.0))
+}
