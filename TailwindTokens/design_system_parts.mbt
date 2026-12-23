@@ -127,7 +127,7 @@ pub fn default_design_parts() -> Map[String, String] {
 
     // Slider & Stepper
     (
-      "slider.root", "relative h-[24] w-full shrink-0 flex-row items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-40",
+      "slider.root", "group/slider relative h-[24] w-full shrink-0 flex-row items-center rounded-full disabled:opacity-40",
     ),
     (
       "slider.track", "w-full h-[6] flex-row items-center rounded-full bg-elevated border-(length:--border-w-control) border-border overflow-visible",
@@ -135,7 +135,7 @@ pub fn default_design_parts() -> Map[String, String] {
     ("slider.indicator", "flex-1 h-full relative flex-row items-center"),
     ("slider.range", "h-full rounded-full bg-primary"),
     (
-      "slider.thumb", "w-[16] h-[16] rounded-full bg-card border-[2] border-primary shadow-sm",
+      "slider.thumb", "w-[16] h-[16] rounded-full bg-card border-[2] border-primary shadow-sm group-focus-visible/slider:outline-2 group-focus-visible/slider:outline-offset-2 group-focus-visible/slider:outline-ring",
     ),
     ("stepper.root", "flex-row items-center gap-2"),
     (
